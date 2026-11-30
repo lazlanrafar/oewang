@@ -220,7 +220,7 @@ in browser" box ticked; or a written reason it is not done.
 | TXN-21 | verified in browser by US-018 |
 | TXN-22 | `apps/api/crates/server/src/transactions/tests.rs`, `apps/app/src/routes/(dashboard)/transactions/resave.test.ts` |
 | TXN-23 | `apps/api/crates/server/src/transactions/tests.rs` |
-| TXN-24 | `apps/api/crates/server/src/transactions/tests.rs` |
+| TXN-24 | `apps/api/crates/server/src/ai/tests.rs`, `apps/api/crates/server/src/transactions/tests.rs` |
 | TXN-25 | `apps/app/src/lib/transactions.test.ts` |
 | TXN-26 | `apps/app/src/lib/transactions.test.ts` |
 | TXN-27 | `apps/ai/tests/test_receipt_categorize.py`, `apps/api/crates/server/src/ai/service.rs`, `apps/api/crates/server/src/telegram/update_tests.rs`, `apps/api/crates/server/src/transactions/tests.rs`, `apps/app/src/lib/receipt.test.ts` |

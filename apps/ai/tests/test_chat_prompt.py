@@ -166,10 +166,10 @@ def test_a_turn_with_files_is_told_the_receipt_panel_reads_them() -> None:
     )
 
     assert "## Attached files" in prompt
-    assert "- image/jpeg [id: clxfile1]" in prompt
+    assert "- image/jpeg" in prompt
     assert "Never ask the user to" in prompt
-    # The file is named, never fetched: its address stays out of the prompt.
-    assert "/chunks/" not in prompt
+    # The file is named by type, never fetched: its id and address stay out.
+    assert "clxfile1" not in prompt
     # A turn without files, and a Telegram turn, carry no such section.
     assert "## Attached files" not in build_system_prompt(
         role="owner", context=CONTEXT, settings=AgentSettings()

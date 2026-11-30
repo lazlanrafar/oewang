@@ -217,7 +217,9 @@ def build_system_prompt(
         sections.append(("Saved card", SAVED_CARD))
         sections.append(("Entity links", ENTITY_LINKS))
         if attachments:
-            files = "\n".join(f"- {file.type} [id: {file.vault_file_id}]" for file in attachments)
+            # Type only: no tool takes a vault id, and D24 keeps every file
+            # reference out of what the model reads.
+            files = "\n".join(f"- {file.type}" for file in attachments)
             sections.append(("Attached files", f"{ATTACHED_FILES}\n\n{files}"))
 
     return "\n\n".join(f"## {title}\n\n{body}" for title, body in sections) + "\n"

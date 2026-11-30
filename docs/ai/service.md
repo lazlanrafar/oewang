@@ -225,7 +225,7 @@ Receipts:     [receipt.jpg](#file:FILE_ID)
 Navigation:   [Settings](#navigate:/settings)
 ```
 
-10. **Attached files** (web only, and only on a turn that carries `attachments`). One line per file, its type and vault id, and the note that the model cannot see them, that a receipt is read in the receipt panel beside the conversation, and that it never asks for a re-upload (OEW-135). The file is named, never fetched: the model still reads no file content (D24). A file sent with no words starts no turn at all ([chat](../features/chat.md#receipt-ocr)).
+10. **Attached files** (web only, and only on a turn that carries `attachments`). One line per file, its type only (no vault id: no tool takes one, and D24 keeps file references out of the model's input), and the note that the model cannot see them, that a receipt is read in the receipt panel beside the conversation, and that it never asks for a re-upload (OEW-135). The file is named, never fetched: the model still reads no file content (D24). A file sent with no words starts no turn at all ([chat](../features/chat.md#receipt-ocr)).
 
 The prompt is built in one module with one function, so a change is one diff and one test.
 
