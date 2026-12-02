@@ -9,3 +9,6 @@ export { default as ChatDock } from './chat-dock.svelte';
 export { default as ChatHeader } from './chat-header.svelte';
 export * from './canvas/index.js';
 export { default as ChatActivity } from './chat-activity.svelte';
+export { default as ChatTransactionTable } from './chat-transaction-table.svelte';
+export { default as ChatReceiptStatus, type ReceiptStatus } from './chat-receipt-status.svelte';
+export { default as ChatReceiptSaved } from './chat-receipt-saved.svelte';

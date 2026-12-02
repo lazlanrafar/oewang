@@ -743,6 +743,169 @@ async fn should_store_the_tool_calls_beside_the_reply(pool: PgPool) {
     assert_eq!(attachments["usage"]["output"], json!(4));
 }
 
+async fn create_in_turn(
+    pool: &PgPool,
+    turns: &TurnStore,
+    session_id: &str,
+    call_id: &str,
+    args: Value,
+) -> oewang_domain::Result<crate::ai::tools::ToolOutcome> {
+    crate::ai::tools::execute(
+        pool,
+        turns,
+        oewang_domain::tools::default_max_tool_amount(),
+        crate::ai::tools::ToolRequest {
+            workspace_id: WORKSPACE,
+            user_id: USER,
+            claimed_role: "owner",
+            session_id,
+            turn_id: "turn_a",
+            call_id: Some(call_id),
+            tool: "create_transaction",
+            args: &args,
+        },
+    )
+    .await
+}
+
+/// OEW-135: a create in a web turn answers with a saved card, built by the
+/// API and stored with the reply; a call that failed leaves none. A reload
+/// reads each card's row again, so an edit or a delete shows.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_answer_a_web_create_with_a_saved_card(pool: PgPool) {
+    fixture(&pool).await;
+    ledger_fixture(&pool).await;
+    let session = service::create(&pool, actor(), None).await.unwrap();
+    let turns = TurnStore::new();
+    turns.open("turn_a", crate::owe1::session::now_secs());
+
+    let saved = create_in_turn(
+        &pool,
+        &turns,
+        &session.id,
+        "t1",
+        json!({
+            "type": "expense", "amount": "50000", "wallet_id": "wal_cash",
+            "category_id": "cat_food", "date": "2026-11-03", "name": "Lunch",
+            "items": [{ "name": "Noodles", "amount": "50000" }]
+        }),
+    )
+    .await
+    .unwrap();
+    let transaction_id = saved.result["id"].as_str().unwrap().to_string();
+    // A wallet that does not exist: the call fails and leaves no card.
+    create_in_turn(
+        &pool,
+        &turns,
+        &session.id,
+        "t2",
+        json!({ "type": "expense", "amount": "1000", "wallet_id": "wal_gone" }),
+    )
+    .await
+    .unwrap_err();
+
+    let events = Scripted::new(vec![
+        (
+            "tool_call",
+            json!({ "id": "t1", "name": "create_transaction", "args": {} }),
+        ),
+        (
+            "tool_result",
+            json!({ "id": "t1", "ok": true, "summary": "Created." }),
+        ),
+        (
+            "tool_call",
+            json!({ "id": "t2", "name": "create_transaction", "args": {} }),
+        ),
+        (
+            "tool_result",
+            json!({ "id": "t2", "ok": false, "summary": "Refused." }),
+        ),
+        ("token", json!({ "text": "Saved." })),
+        ("done", json!({ "message_id": null, "usage": null })),
+    ]);
+    let (sender, mut receiver) = mpsc::channel::<Frame>(16);
+    stream::pump(
+        events,
+        sender,
+        pool.clone(),
+        WORKSPACE.to_string(),
+        session.id.clone(),
+        Sealer::new(None),
+        STREAM_DEADLINE,
+        Some(TurnArtifacts {
+            turns: turns.clone(),
+            turn_id: "turn_a".to_string(),
+        }),
+        crate::usage::TurnMeter::for_channel("user", "web"),
+    )
+    .await;
+
+    let mut frames = Vec::new();
+    while let Some(frame) = receiver.recv().await {
+        frames.push(frame);
+    }
+    let names: Vec<&str> = frames.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "tool_call",
+            "tool_result",
+            "artifact",
+            "tool_call",
+            "tool_result",
+            "token",
+            "done"
+        ]
+    );
+
+    let card: Value = serde_json::from_str(&frames[2].data).unwrap();
+    assert_eq!(card["id"], "t1");
+    assert_eq!(card["type"], "transaction");
+    let payload = &card["payload"];
+    assert_eq!(payload["transaction_id"], json!(transaction_id));
+    assert_eq!(payload["name"], "Lunch");
+    assert_eq!(payload["amount_formatted"], "Rp 50.000");
+    assert_eq!(payload["category_id"], "cat_food");
+    assert_eq!(payload["category_name"], "Food");
+    assert_eq!(payload["wallet_id"], "wal_cash");
+    assert_eq!(payload["wallet_name"], "Cash");
+    assert_eq!(payload["date"], "2026-11-03");
+    assert_eq!(payload["items"][0]["amount_formatted"], "Rp 50.000");
+    assert!(payload["month_total_formatted"]
+        .as_str()
+        .unwrap()
+        .starts_with("Rp "));
+    assert_eq!(payload["deleted"], false);
+
+    // Stored with the reply, on the call that made it and no other.
+    let conversation = service::get(&pool, WORKSPACE, &session.id).await.unwrap();
+    let calls = &conversation.messages[0].attachments.as_ref().unwrap()["tool_calls"];
+    assert_eq!(calls[0]["artifact"]["type"], "transaction");
+    assert!(calls[1].get("artifact").is_none());
+
+    // A reload reads the row as it is now.
+    sqlx::query("UPDATE transactions SET name = 'Dinner' WHERE id = $1")
+        .bind(&transaction_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let conversation = service::get(&pool, WORKSPACE, &session.id).await.unwrap();
+    let payload = &conversation.messages[0].attachments.as_ref().unwrap()["tool_calls"][0]
+        ["artifact"]["payload"];
+    assert_eq!(payload["name"], "Dinner");
+
+    sqlx::query("UPDATE transactions SET deleted_at = now() WHERE id = $1")
+        .bind(&transaction_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let conversation = service::get(&pool, WORKSPACE, &session.id).await.unwrap();
+    let payload = &conversation.messages[0].attachments.as_ref().unwrap()["tool_calls"][0]
+        ["artifact"]["payload"];
+    assert_eq!(payload["deleted"], true);
+}
+
 /// A turn cut off between the call and its answer stores the call without a
 /// result, which is what the UI reads as "never answered" rather than as a
 /// finished one.
@@ -880,4 +1043,282 @@ async fn should_store_nothing_when_the_assistant_said_nothing(pool: PgPool) {
 
     let frame = receiver.recv().await.unwrap();
     assert_eq!(frame.name, "error");
+}
+
+/// OEW-135: a message of files only, and the saved card for a receipt
+/// confirmed beside the conversation, through their routes. The AI service
+/// points nowhere: neither route may reach it.
+mod saved_without_a_turn {
+    use axum::{body::Body, http::Request, routing::post, Router};
+    use tower::ServiceExt;
+
+    use super::*;
+    use crate::{ai::handler, auth::token, test_support};
+
+    const MEMBER: &str = "usr_member";
+
+    async fn setup(pool: &PgPool) -> (Router, String, String) {
+        fixture(pool).await;
+        ledger_fixture(pool).await;
+        for sql in [
+            "INSERT INTO users (id, email, password_hash) VALUES ('usr_member', 'm@example.com', 'x')",
+            "INSERT INTO user_workspaces (id, workspace_id, user_id, role)
+             VALUES ('m_member', 'ws_test', 'usr_member', 'member')",
+            "INSERT INTO vault_files (id, workspace_id, name, key, size, type, status)
+             VALUES ('f_ours', 'ws_test', 'receipt.jpg', 'wsp/ws_test/f_ours', 10, 'image/jpeg', 'ready'),
+                    ('f_theirs', 'ws_other', 'x.jpg', 'wsp/ws_other/f_theirs', 10, 'image/jpeg', 'ready')",
+        ] {
+            sqlx::query(sql).execute(pool).await.unwrap();
+        }
+
+        let ours = service::create(pool, actor(), None).await.unwrap().id;
+        let theirs = service::create(pool, Actor::web(OTHER_WORKSPACE, USER), None)
+            .await
+            .unwrap()
+            .id;
+
+        let app = Router::new()
+            .route("/v1/ai/sessions/{id}/files", post(handler::post_files))
+            .route("/v1/ai/sessions/{id}/cards", post(handler::post_card))
+            .with_state(test_support::state(pool.clone(), test_support::NOWHERE));
+        (app, ours, theirs)
+    }
+
+    async fn call(app: &Router, uri: String, user: &str, role: Role, body: Value) -> u16 {
+        let secret = test_support::config().jwt_secret;
+        let scope = Some((WORKSPACE, role));
+        let ttl = std::time::Duration::from_secs(60);
+        let bearer = token::issue_access_token(&secret, user, scope, ttl)
+            .unwrap()
+            .token;
+        let response = app
+            .clone()
+            .oneshot(
+                Request::post(uri)
+                    .header("authorization", format!("Bearer {bearer}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        response.status().as_u16()
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_store_files_without_a_turn(pool: PgPool) {
+        let (app, ours, theirs) = setup(&pool).await;
+        let files = |session: &str| format!("/v1/ai/sessions/{session}/files");
+
+        let body = json!({ "attachment_ids": ["f_ours"] });
+        assert_eq!(
+            call(&app, files(&ours), MEMBER, Role::Member, body.clone()).await,
+            201
+        );
+        assert_eq!(
+            call(&app, files(&theirs), USER, Role::Owner, body).await,
+            404
+        );
+        let theirs_file = json!({ "attachment_ids": ["f_theirs"] });
+        assert_eq!(
+            call(&app, files(&ours), USER, Role::Owner, theirs_file).await,
+            404
+        );
+        let none = json!({ "attachment_ids": [] });
+        assert_eq!(call(&app, files(&ours), USER, Role::Owner, none).await, 422);
+
+        // One user message, no words, its file; and no answer, because no
+        // model was asked.
+        let conversation = service::get(&pool, WORKSPACE, &ours).await.unwrap();
+        assert_eq!(conversation.messages.len(), 1);
+        let message = &conversation.messages[0];
+        assert_eq!(
+            (message.role.as_str(), message.content.as_str()),
+            ("user", "")
+        );
+        let attachments = message.attachments.as_ref().unwrap();
+        assert_eq!(attachments["files"][0]["vault_file_id"], "f_ours");
+        assert_eq!(attachments["files"][0]["name"], "receipt.jpg");
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_answer_a_confirmed_receipt_with_a_saved_card(pool: PgPool) {
+        let (app, ours, theirs) = setup(&pool).await;
+        let turns = TurnStore::new();
+        turns.open("turn_a", crate::owe1::session::now_secs());
+        let saved = create_in_turn(
+            &pool,
+            &turns,
+            &ours,
+            "t1",
+            json!({
+                "type": "expense", "amount": "87500", "wallet_id": "wal_cash",
+                "category_id": "cat_food", "date": "2026-11-03", "name": "Warung Tekko",
+                "items": [
+                    { "name": "Iga bakar", "amount": "45000", "category_id": "cat_food" },
+                    { "name": "Es teh", "amount": "42500" }
+                ]
+            }),
+        )
+        .await
+        .unwrap();
+        let transaction_id = saved.result["id"].as_str().unwrap().to_string();
+        // The receipt the panel saved it from, attached as the panel does.
+        sqlx::query(
+            "INSERT INTO transaction_attachments (id, workspace_id, transaction_id, vault_file_id)
+             VALUES ('att_ours', 'ws_test', $1, 'f_ours')",
+        )
+        .bind(&transaction_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let cards = |session: &str| format!("/v1/ai/sessions/{session}/cards");
+        let body = json!({ "transaction_id": transaction_id });
+
+        assert_eq!(
+            call(&app, cards(&ours), MEMBER, Role::Member, body.clone()).await,
+            403
+        );
+        assert_eq!(
+            call(&app, cards(&theirs), USER, Role::Owner, body.clone()).await,
+            404
+        );
+        let gone = json!({ "transaction_id": "txn_not_ours" });
+        assert_eq!(call(&app, cards(&ours), USER, Role::Owner, gone).await, 404);
+        assert_eq!(call(&app, cards(&ours), USER, Role::Owner, body).await, 201);
+
+        let conversation = service::get(&pool, WORKSPACE, &ours).await.unwrap();
+        assert_eq!(
+            conversation.messages.len(),
+            1,
+            "only the card, nothing refused"
+        );
+        let message = &conversation.messages[0];
+        assert_eq!(
+            (message.role.as_str(), message.content.as_str()),
+            ("assistant", "")
+        );
+        let call = &message.attachments.as_ref().unwrap()["tool_calls"][0];
+        assert_eq!(call["name"], "create_transaction");
+        assert_eq!(call["result"]["ok"], true);
+        assert_eq!(call["artifact"]["type"], "transaction");
+        let payload = &call["artifact"]["payload"];
+        assert_eq!(payload["transaction_id"], json!(transaction_id));
+        assert_eq!(payload["name"], "Warung Tekko");
+        assert_eq!(payload["items"][0]["name"], "Iga Bakar");
+        // What the items table under the card needs: each item's own id and
+        // category (TXN-24), and no quantity where none was given.
+        assert!(payload["items"][0]["id"].as_str().is_some());
+        assert_eq!(payload["items"][0]["category_id"], "cat_food");
+        assert_eq!(payload["items"][0]["category_name"], "Food");
+        assert_eq!(payload["items"][0]["quantity"], Value::Null);
+        assert_eq!(payload["items"][0]["amount"], "45000.0000");
+        assert_eq!(payload["items"][1]["category_id"], Value::Null);
+        assert_eq!(payload["items"][1]["category_name"], Value::Null);
+        // The receipt's file, so the chat knows this receipt is confirmed.
+        assert_eq!(payload["attachment_ids"], json!(["f_ours"]));
+
+        // An item's category changed elsewhere shows after a reload.
+        sqlx::query("UPDATE transaction_items SET category_id = NULL WHERE transaction_id = $1")
+            .bind(&transaction_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        // A file detached elsewhere leaves the card on a reload.
+        sqlx::query("UPDATE transaction_attachments SET deleted_at = now() WHERE id = 'att_ours'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let conversation = service::get(&pool, WORKSPACE, &ours).await.unwrap();
+        let payload = &conversation.messages[0].attachments.as_ref().unwrap()["tool_calls"][0]
+            ["artifact"]["payload"];
+        assert_eq!(payload["items"][0]["category_id"], Value::Null);
+        assert_eq!(payload["attachment_ids"], json!([]));
+        assert!(payload["month_total_formatted"]
+            .as_str()
+            .unwrap()
+            .starts_with("Rp "));
+
+        // Re-read like any card: a delete shows after a reload.
+        sqlx::query("UPDATE transactions SET deleted_at = now() WHERE id = $1")
+            .bind(&transaction_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let conversation = service::get(&pool, WORKSPACE, &ours).await.unwrap();
+        let payload = &conversation.messages[0].attachments.as_ref().unwrap()["tool_calls"][0]
+            ["artifact"]["payload"];
+        assert_eq!(payload["deleted"], true);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_title_an_unnamed_session_from_the_receipt_only(pool: PgPool) {
+        let (app, ours, _) = setup(&pool).await;
+        let named = service::create(&pool, actor(), None).await.unwrap().id;
+        service::rename(&pool, actor(), &named, "Groceries")
+            .await
+            .unwrap();
+        let title = |session: String| {
+            let pool = pool.clone();
+            async move {
+                service::get(&pool, WORKSPACE, &session)
+                    .await
+                    .unwrap()
+                    .session
+                    .title
+            }
+        };
+
+        let files = json!({ "attachment_ids": ["f_ours"] });
+        for session in [&ours, &named] {
+            let uri = format!("/v1/ai/sessions/{session}/files");
+            assert_eq!(call(&app, uri, USER, Role::Owner, files.clone()).await, 201);
+        }
+        assert_eq!(title(ours.clone()).await, service::RECEIPT_TITLE);
+        assert_eq!(title(named.clone()).await, "Groceries");
+
+        let turns = TurnStore::new();
+        turns.open("turn_a", crate::owe1::session::now_secs());
+        let saved = create_in_turn(
+            &pool,
+            &turns,
+            &ours,
+            "t1",
+            json!({
+                "type": "expense", "amount": "87500", "wallet_id": "wal_cash",
+                "date": "2026-11-03", "name": "warung tekko"
+            }),
+        )
+        .await
+        .unwrap();
+        let body = json!({ "transaction_id": saved.result["id"] });
+        for session in [&ours, &named] {
+            let uri = format!("/v1/ai/sessions/{session}/cards");
+            assert_eq!(call(&app, uri, USER, Role::Owner, body.clone()).await, 201);
+        }
+        assert_eq!(
+            title(ours.clone()).await,
+            "Warung Tekko",
+            "the saved name, tidied, replaces the placeholder"
+        );
+        assert_eq!(title(named).await, "Groceries", "a chosen title stays");
+
+        // A second card does not rename what the first one named.
+        let uri = format!("/v1/ai/sessions/{ours}/cards");
+        let saved = create_in_turn(
+            &pool,
+            &turns,
+            &ours,
+            "t2",
+            json!({
+                "type": "expense", "amount": "1000", "wallet_id": "wal_cash",
+                "date": "2026-11-03", "name": "Parkir"
+            }),
+        )
+        .await
+        .unwrap();
+        let body = json!({ "transaction_id": saved.result["id"] });
+        assert_eq!(call(&app, uri, USER, Role::Owner, body).await, 201);
+        assert_eq!(title(ours).await, "Warung Tekko");
+    }
 }

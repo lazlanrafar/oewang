@@ -110,7 +110,7 @@ The workspace context is supplied by the API (CHAT-7). The service does not fetc
 
 `turn_id` is minted by the API, one per user turn, and the service echoes it unchanged on every tool call it makes in that turn ([tool execution](../api/endpoints.md#post-v1internaltoolsexecute-body)). The service never mints one and never reuses one from an earlier turn: the per-turn caps are counted against it, so an id the service produced itself would be a budget the service hands itself.
 
-`attachments[].url` is a path on the API, not a signed storage URL: there are none (D23, VLT-3). It is read back through the API like any other file.
+`attachments[].url` is a path on the API, not a signed storage URL: there are none (D23, VLT-3). It is read back through the API like any other file. The chat loop never reads it: the prompt names each attachment by type and id and no more (D24, [system prompt](#system-prompt)).
 
 `context.timezone` is optional and currently absent: the data model carries no workspace timezone, so `today` is UTC and the prompt drops the timezone line rather than stating one it cannot know.
 
@@ -136,8 +136,8 @@ Twenty-one tools (D17, D88, D103, D120): eleven cut down from thirty-four in the
 
 | Tool | Arguments | Role |
 |---|---|---|
-| `create_transaction` | `type`, `amount`, `to_amount`, `wallet_id`, `to_wallet_id`, `category_id`, `date`, `name`, `description`, `items[]` (optional: `name`, `amount`, `quantity`, `category_id`) | admin+. Items are written with the transaction in one database write (TXN-28) |
-| `update_transaction` | `transaction_id` plus any creatable field, `to_amount` included | admin+ |
+| `create_transaction` | `type`, `amount`, `to_amount`, `wallet_id`, `to_wallet_id`, `category_id`, `date`, `name`, `description`, `items[]` (optional: `name`, `amount`, `quantity`, `category_id`) | admin+. Items are written with the transaction in one database write (TXN-28). The `name` description reads "What it was, as the user said it. The API tidies the spelling, so send their words.": the API, not the model, sets the case and reuses the workspace's spelling of the name and of each item (D129) |
+| `update_transaction` | `transaction_id` plus any creatable field, `to_amount` included | admin+. A changed `name` is tidied the same way; a resent one is left alone |
 | `delete_transaction` | `transaction_id`, `confirmed` | admin+, plus confirmation (CHAT-6) |
 | `add_transaction_items` | `transaction_id`, `items[]` | admin+ |
 | `create_wallet` | `name`, `group_id`, `currency_code` | admin+ |
@@ -203,7 +203,7 @@ Assembled per turn, in this order:
 3. **Accounts and categories.** The workspace's wallets with balances, and categories by type. This is the block that makes `get_workspace_context` rarely necessary (CHAT-7).
 4. **Rules.** In this order, because the first one is the one that matters:
    - **Never invent or guess a number, amount, date, name or ID.** Every figure comes from a tool result.
-   - Use the IDs given. Ask with `present_choices` rather than guessing a wallet or a category.
+   - Use the IDs given. Without a wallet named, record on the default wallet without asking; without a category named, choose the closest existing one and leave it out only when none fits. Ask with `present_choices` only when what the user named matches more than one wallet or category. Asking for a wallet the user left out was dropped on the owner's request (2026-11-28): the default exists for exactly this, and a wrong pick is one message to fix.
    - **ISO 8601 for every tool parameter.** The workspace date format is for display only, never for a tool argument.
    - Amounts are strings, never numbers.
    - Three or more items render as a Markdown table. One or two render as bullets.
@@ -214,7 +214,8 @@ Assembled per turn, in this order:
 6. **Language rule.** From `response_language`: match the user, or force English, or force Indonesian.
 7. **Custom instructions.** The workspace's own text, if any (CHAT-10).
 
-8. **Entity link scheme** (D33). The model writes these, the web app intercepts them:
+8. **Analysis panel and saved card** (web only). After an analysis tool the model answers in one to three sentences, because the panel shows the rest (D88). After a successful `create_transaction` it says at most one short line and repeats nothing the [saved card](../features/chat.md#saved-transaction-cards) shows: name, amount, category, wallet, date, items and the month total (OEW-135). A Telegram turn gets neither section; the bot answers a write with its own reply (TG-6).
+9. **Entity link scheme** (D33, web only). The model writes these, the web app intercepts them:
 
 ```
 Transactions: [Name](#txn:TRANSACTION_ID)
@@ -223,6 +224,8 @@ Categories:   [Food](#cat:CATEGORY_ID)
 Receipts:     [receipt.jpg](#file:FILE_ID)
 Navigation:   [Settings](#navigate:/settings)
 ```
+
+10. **Attached files** (web only, and only on a turn that carries `attachments`). One line per file, its type only (no vault id: no tool takes one, and D24 keeps file references out of the model's input), and the note that the model cannot see them, that a receipt is read in the receipt panel beside the conversation, and that it never asks for a re-upload (OEW-135). The file is named, never fetched: the model still reads no file content (D24). A file sent with no words starts no turn at all ([chat](../features/chat.md#receipt-ocr)).
 
 The prompt is built in one module with one function, so a change is one diff and one test.
 
@@ -260,7 +263,7 @@ A model told its result was truncated asks for the next page. A model handed a q
 | `token` | `{"text": "You spent "}` | A chunk of assistant text |
 | `tool_call` | `{"id": "t1", "name": "get_spending_summary", "args": {…}}` | The model asked for a tool |
 | `tool_result` | `{"id": "t1", "ok": true, "summary": "6 categories"}` | The API answered |
-| `artifact` | `{"id": "t1", "type": "spending", "payload": {…}}` | A canvas artifact for that call (D88). **Sent by the API's stream pump, never by this service**: the API built it during the tool call, holds it in the turn store under the call id this service sends as `call_id`, and injects it after the result. An `artifact` event from this service is dropped |
+| `artifact` | `{"id": "t1", "type": "spending", "payload": {…}}` | A canvas artifact for that call (D88), or with `type: "transaction"` the saved card a successful `create_transaction` left ([chat](../features/chat.md#saved-transaction-cards)). **Sent by the API's stream pump, never by this service**: the API built it during the tool call, holds it in the turn store under the call id this service sends as `call_id`, and injects it after the result. An `artifact` event from this service is dropped |
 | `receipt_draft` | `{"draft": {…}}` | A parsed receipt, pending confirmation |
 | `done` | `{"message_id": "clx…", "usage": {"input": 1204, "output": 311, "model": "claude-sonnet-5-5"}}` | Turn complete. `usage` is summed over every model round in the turn; `model` is `AI_CHAT_MODEL`. The API records it in `ai_usage` (D92) |
 | `error` | `{"code": "TOOL_FAILED", "message": "…"}` | Failure after the stream opened |
@@ -292,7 +295,7 @@ emit done
 Safety rules:
 
 - **Round cap.** On hitting `AI_MAX_STEPS`, the loop stops and returns what it has rather than looping (CHAT-5).
-- **Blast-radius caps.** The API refuses more than 3 write calls, more than 1 delete, or more than 3 created transactions in one turn (D25, D68, SEC-23), counted against the `turn_id` the service echoes on every call. The refusal is `TOOL_CAP_EXCEEDED` and the service relays it.
+- **Blast-radius caps.** The API refuses more than 20 write calls, more than 1 delete, or more than 20 created transactions in one turn (D25, D130, D68, SEC-23), counted against the `turn_id` the service echoes on every call. The refusal is `TOOL_CAP_EXCEEDED` and the service relays it.
 - **Tool errors are data.** A refusal or a failure is appended as a tool result, so the model can explain it. It is never raised as an exception that kills the turn.
 - **No retry on refusal.** `TOOL_FORBIDDEN`, `TOOL_CAP_EXCEEDED` and `CONFIRMATION_REQUIRED` are relayed to the user, not worked around.
 - **No client-side authorization.** The service never decides that a call is allowed. It asks the API and reports the answer.

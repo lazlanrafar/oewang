@@ -13,9 +13,16 @@ another: balances arrive as strings and leave as the same strings.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 
-from app.modules.chat.schemas import AgentSettings, Channel, Role, WorkspaceContext
+from app.modules.chat.schemas import (
+    AgentSettings,
+    Attachment,
+    Channel,
+    Role,
+    WorkspaceContext,
+)
 
 CAPABILITY_BY_ROLE = {
     "owner": (
@@ -45,8 +52,12 @@ RULES = """\
    averages, no conversions, no rounding. Every number is computed, rounded
    and formatted for you before you see it. If a figure has not been computed
    for you, say so rather than working it out.
-3. Use the IDs given above. Ask with present_choices rather than guessing a
-   wallet or a category.
+3. Use the IDs given above. When the user does not name a wallet, record on
+   the default wallet (marked "default" above) without asking: they can move
+   it afterwards. When they do not name a category, choose the closest of the
+   categories above for what was bought, and leave it out only when none
+   fits. Ask with present_choices only when what the user named matches more
+   than one wallet or category.
 4. ISO 8601 (YYYY-MM-DD) for every tool parameter. The workspace date format
    is for display only, never for a tool argument.
 5. Amounts are strings, never numbers.
@@ -89,6 +100,24 @@ charts and tables. After one of
 them, answer in one to three sentences: the headline figure, the comparison
 and the one thing worth noticing. No table, no list of categories or months,
 no figure the result did not give you. The user can already see the rest."""
+
+#: Web only. Telegram answers a saved receipt with its own message (TG-6).
+SAVED_CARD = """\
+Every transaction create_transaction saves appears under your reply as a card
+showing its name, amount, category, wallet, date, items and this month's
+total, with controls to change the category or wallet or delete it. After a
+successful create_transaction, say at most one short line. Do not repeat
+anything the card shows."""
+
+#: Web only, and only on a turn that carries files (OEW-135). The model never
+#: sees a file (D24); without this it answers that nothing was attached while
+#: the receipt panel is reading it.
+ATTACHED_FILES = """\
+The user attached the files below to this message. You cannot see them, and
+you do not need to: a receipt is read in the receipt panel beside the
+conversation, where the user checks and confirms it. Never ask the user to
+upload or send a file again. Answer what the user wrote; if it is about the
+file, say the receipt panel is reading it."""
 
 ENTITY_LINKS = """\
 Transactions: [Name](#txn:TRANSACTION_ID)
@@ -146,11 +175,13 @@ def build_system_prompt(
     context: WorkspaceContext,
     settings: AgentSettings,
     channel: Channel = "web",
+    attachments: Sequence[Attachment] = (),
 ) -> str:
     """The whole system prompt for one turn.
 
     Wallets and categories are in here, which is why the workspace context
-    tool is rarely needed (CHAT-7).
+    tool is rarely needed (CHAT-7). The files the turn carries are named,
+    never read (D24).
     """
     sections = [
         ("Date context", "Computed for you. Never derive a date range yourself.\n\n"
@@ -183,6 +214,12 @@ def build_system_prompt(
 
     if channel == "web":
         sections.append(("Analysis panel", ANALYSIS_PANEL))
+        sections.append(("Saved card", SAVED_CARD))
         sections.append(("Entity links", ENTITY_LINKS))
+        if attachments:
+            # Type only: no tool takes a vault id, and D24 keeps every file
+            # reference out of what the model reads.
+            files = "\n".join(f"- {file.type}" for file in attachments)
+            sections.append(("Attached files", f"{ATTACHED_FILES}\n\n{files}"))
 
     return "\n\n".join(f"## {title}\n\n{body}" for title, body in sections) + "\n"

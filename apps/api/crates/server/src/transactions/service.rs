@@ -11,7 +11,8 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use oewang_db::{
     repositories::{
-        accounts, audit, categories, debts, items, transactions as repo, vault, wallets,
+        accounts, audit, categories, debts, items, receipts as receipt_jobs, transactions as repo,
+        vault, wallets,
     },
     PgPool,
 };
@@ -29,6 +30,7 @@ use sqlx::{Postgres, Transaction};
 use crate::{
     audit::{log, snapshot, Actor},
     fx, offline,
+    transactions::names::{self, NameKind},
 };
 
 pub use oewang_db::repositories::transactions::{
@@ -36,7 +38,7 @@ pub use oewang_db::repositories::transactions::{
     TransactionRow,
 };
 
-const ENTITY: &str = "transaction";
+pub(crate) const ENTITY: &str = "transaction";
 
 /// The most rows one bulk edit or bulk delete may touch (TXN-14).
 pub const BULK_LIMIT: usize = 500;
@@ -194,9 +196,39 @@ pub async fn create_with_items(
     input: TransactionInput<'_>,
     items: &[ItemInput<'_>],
 ) -> Result<TransactionRow> {
-    insert_with_items(pool, actor, &cuid2::create_id(), input, items)
-        .await?
-        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("a generated id was already taken")))
+    match insert_with_items(pool, actor, &cuid2::create_id(), input, items, false).await? {
+        Inserted::Row(row) => Ok(*row),
+        _ => Err(AppError::Internal(anyhow::anyhow!(
+            "a generated id was already taken"
+        ))),
+    }
+}
+
+/// What the receipt reader's save did (D95).
+pub enum ReaderSave {
+    /// The new transaction's id.
+    Created(String),
+    /// A live transaction already carries the file: the user confirmed the
+    /// same receipt while the reader was reading it. Nothing was written.
+    Already(String),
+}
+
+/// The receipt reader's create, for the queue and the bot. Checked under
+/// the receipt job's lock, so a confirm that committed while the reader
+/// was reading is seen and the receipt is not saved twice (OEW-135).
+pub async fn create_read_receipt(
+    pool: &PgPool,
+    actor: Actor<'_>,
+    input: TransactionInput<'_>,
+    items: &[ItemInput<'_>],
+) -> Result<ReaderSave> {
+    match insert_with_items(pool, actor, &cuid2::create_id(), input, items, true).await? {
+        Inserted::Row(row) => Ok(ReaderSave::Created(row.id)),
+        Inserted::Already(id) => Ok(ReaderSave::Already(id)),
+        Inserted::IdTaken => Err(AppError::Internal(anyhow::anyhow!(
+            "a generated id was already taken"
+        ))),
+    }
 }
 
 /// The create `POST /v1/transactions` runs: the row as the list reads it,
@@ -222,10 +254,10 @@ pub async fn create_with_id(
     }
 
     let id = id.map_or_else(cuid2::create_id, str::to_string);
-    match insert_with_items(pool, actor, &id, input, items).await? {
-        Some(_) => Ok((find(pool, actor.workspace_id, &id).await?, true)),
+    match insert_with_items(pool, actor, &id, input, items, false).await? {
+        Inserted::Row(_) => Ok((find(pool, actor.workspace_id, &id).await?, true)),
         // A concurrent create with the same id committed first.
-        None => Ok((repeated(pool, actor.workspace_id, &id).await?, false)),
+        _ => Ok((repeated(pool, actor.workspace_id, &id).await?, false)),
     }
 }
 
@@ -238,29 +270,102 @@ async fn repeated(pool: &PgPool, workspace_id: &str, id: &str) -> Result<Transac
         .ok_or(AppError::IdTaken)
 }
 
-/// `None` when `id` is already taken: the database transaction is dropped,
-/// which rolls back the balance it had moved.
+enum Inserted {
+    Row(Box<TransactionRow>),
+    /// `id` is already taken: the database transaction is dropped, which
+    /// rolls back the balance it had moved.
+    IdTaken,
+    /// Only for the reader: a live transaction already carries the file.
+    Already(String),
+}
+
+/// `by_reader` is the receipt reader saving a queued or sent photo. It
+/// writes nothing when the file is already on a live transaction. Any other
+/// create that attaches a file a receipt job still holds ends that job, so
+/// a queued receipt and a confirmed one never both save (OEW-135).
 async fn insert_with_items(
     pool: &PgPool,
     actor: Actor<'_>,
     id: &str,
     input: TransactionInput<'_>,
     items: &[ItemInput<'_>],
-) -> Result<Option<TransactionRow>> {
+    by_reader: bool,
+) -> Result<Inserted> {
     for item in items {
         validate_item(item)?;
     }
 
+    // The assistant's and the receipt reader's names are tidied (D129).
+    let name = match input.name {
+        Some(name) => Some(names::stored(pool, actor, NameKind::Transaction, name, None).await?),
+        None => None,
+    };
+    let input = TransactionInput {
+        name: name.as_deref(),
+        ..input
+    };
+    let mut item_names = Vec::with_capacity(items.len());
+    for item in items {
+        item_names.push(names::stored(pool, actor, NameKind::Item, item.name, None).await?);
+    }
+    let items: Vec<ItemInput<'_>> = items
+        .iter()
+        .zip(&item_names)
+        .map(|(item, name)| ItemInput {
+            name,
+            ..item.clone()
+        })
+        .collect();
+
     let prepared = prepare(pool, actor.workspace_id, &input).await?;
 
     let mut tx = pool.begin().await.map_err(internal)?;
+    let files = input.attachment_ids.unwrap_or_default();
+    if !files.is_empty() {
+        // Job rows before wallets, on every create, so the two saves of one
+        // receipt wait for each other instead of deadlocking.
+        receipt_jobs::lock_for_files(&mut *tx, actor.workspace_id, files)
+            .await
+            .map_err(internal)?;
+        if by_reader {
+            for file_id in files {
+                if let Some(existing) =
+                    receipt_jobs::transaction_for_file(&mut *tx, actor.workspace_id, file_id)
+                        .await
+                        .map_err(internal)?
+                {
+                    return Ok(Inserted::Already(existing));
+                }
+            }
+        }
+    }
+
     let Some(row) = write_row(&mut tx, actor, id, &input, &prepared).await? else {
-        return Ok(None);
+        return Ok(Inserted::IdTaken);
     };
 
     sync_attachments(&mut tx, actor.workspace_id, &row.id, input.attachment_ids).await?;
 
-    for item in items {
+    if !by_reader && !files.is_empty() {
+        let closed =
+            receipt_jobs::close_for_transaction(&mut *tx, actor.workspace_id, files, &row.id)
+                .await
+                .map_err(internal)?;
+        for job in &closed {
+            log(
+                &mut tx,
+                actor,
+                "receipt_job.closed",
+                "receipt_job",
+                &job.id,
+                None,
+                snapshot(job)?,
+            )
+            .await?;
+        }
+    }
+
+    for item in &items {
         if let Some(category_id) = item.category_id {
             require_category(&mut tx, actor.workspace_id, category_id).await?;
         }
@@ -297,7 +402,7 @@ async fn insert_with_items(
 
     tx.commit().await.map_err(internal)?;
     crate::push::service::budgets_after_write(pool, actor.workspace_id, [row.date]).await;
-    Ok(Some(row))
+    Ok(Inserted::Row(Box::new(row)))
 }
 
 /// Lock the wallets, move the balances and insert the row, on the caller's
@@ -387,6 +492,20 @@ pub async fn update(
     };
     offline::check(if_match, before.updated_at)?;
     refuse_payment_change(&mut tx, actor.workspace_id, &before, &prepared).await?;
+
+    // Only a name this write changes is tidied: a patch that resends the old
+    // one leaves it as it was (D129).
+    let name = match input.name {
+        Some(name) if before.name.as_deref() != Some(name) => {
+            let kind = NameKind::Transaction;
+            Some(names::stored(&mut *tx, actor, kind, name, Some(id)).await?)
+        }
+        other => other.map(str::to_string),
+    };
+    let input = TransactionInput {
+        name: name.as_deref(),
+        ..input
+    };
 
     let old_effect = effect_of(&before)?;
     let moves = net(reverse(&old_effect)
@@ -1349,7 +1468,7 @@ fn internal(error: sqlx::Error) -> AppError {
 
 pub use oewang_db::repositories::vault::{AttachmentRow, ItemRow};
 
-const ITEM_ENTITY: &str = "transaction_item";
+pub(crate) const ITEM_ENTITY: &str = "transaction_item";
 
 /// What one line item holds. Items do not move a balance; only the parent
 /// transaction's `amount` does (TXN-12).
@@ -1396,6 +1515,11 @@ pub async fn add_item(
     input: ItemInput<'_>,
 ) -> Result<ItemRow> {
     validate_item(&input)?;
+    let name = names::stored(pool, actor, NameKind::Item, input.name, None).await?;
+    let input = ItemInput {
+        name: &name,
+        ..input
+    };
 
     let mut tx = pool.begin().await.map_err(internal)?;
     require_transaction(&mut tx, actor.workspace_id, transaction_id).await?;

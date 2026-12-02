@@ -55,6 +55,7 @@ One conversation is one `ai_sessions` row with its `ai_messages` ([data model](.
 
 - The session list is ordered by `updated_at` descending.
 - A title is generated from the first user message (CHAT-8), by a separate short call, not by the main loop.
+- A conversation that starts with a photo and no words has no message to name it from, so the API names it without a model call (OEW-135): `Receipt` when the files-only message is stored, then the saved transaction's tidied name ("PT Adikarya Pangan Freshindo") when the confirmed receipt's saved table is appended. Each applies only while the title is still `New chat`, or `Receipt` for the second, so a title the user or the first message gave is never replaced. The list and the header rerun with every load after either post.
 - Rename and delete are available from the list. Delete is a soft delete and asks for confirmation (UI-4). The messages are marked deleted with their session rather than left behind a deleted parent.
 - Routes: `/chat` opens the newest session or an empty one; `/chat/{id}` opens a specific session.
 - The list is loaded by the `(assistant)` route group's layout, which holds the overview and every conversation (D87), and it opens from the composer's history button on both. A layout cannot own form actions, so rename and delete post to `/chat`'s actions with the page they came from as `back`, and return there; deleting the conversation that is open lands on `/chat`.
@@ -70,7 +71,8 @@ One conversation is one `ai_sessions` row with its `ai_messages` ([data model](.
   "tool_calls": [
     { "id": "t1", "name": "create_transaction",
       "args": { "…": "…" },
-      "result": { "ok": true, "summary": "Created expense 50,000 in Cash." } }
+      "result": { "ok": true, "summary": "Created expense 50,000 in Cash." },
+      "artifact": { "type": "transaction", "payload": { "transaction_id": "clx…", "…": "…" } } }
   ],
   "files": [ { "vault_file_id": "clx…", "name": "receipt.jpg", "type": "image/jpeg" } ],
   "receipt_draft": { "merchant": "…", "date": "2026-11-02", "total": "87500.0000", "items": [] },
@@ -111,7 +113,7 @@ The `role` in the tool-execute body is a claim. The API re-reads the membership 
 
 ### Blast radius
 
-Caps enforced in the API per turn, whatever the model asks for (D25): at most 3 write calls, 1 delete, 3 transactions created, and a configurable ceiling on a tool-created amount. There is no bulk write tool except `split_bill`, which is confirmed first (D122), and no tool that touches members, settings or the workspace. Full reasoning in [AI safety](../security/ai-safety.md#layer-2-blast-radius).
+Caps enforced in the API per turn, whatever the model asks for (D25): at most 20 write calls, 1 delete, 20 transactions created (D130), and a configurable ceiling on a tool-created amount. There is no bulk write tool except `split_bill`, which is confirmed first (D122), and no tool that touches members, settings or the workspace. Full reasoning in [AI safety](../security/ai-safety.md#layer-2-blast-radius).
 
 ### Untrusted text
 
@@ -142,9 +144,38 @@ The capture path that makes the assistant worth using (AI-1 to AI-3).
 3. The web app posts that id to its own `/transactions/receipt`, which calls `POST /v1/ai/receipt/parse`. The browser never calls the API (D5), and the bytes are already in the vault, so only an id travels on this hop.
 4. The API calls the AI service, which returns a structured draft: merchant, date, total, subtotal, tax, currency, line items.
 5. The API returns the draft, the file id and a `quality` report. **Nothing is persisted as a transaction** (AI-2).
-6. The confirmation sheet opens in the [canvas](#canvas) with every field editable. The wallet defaults to the workspace default (WAL-3); the category is preselected when the parsed merchant or a line item matches an existing one, as a whole word and never from an income category.
-7. Confirming posts to `/transactions?/confirmReceipt`, which calls `POST /v1/transactions` with `attachment_ids` and then adds the line items one by one. The create route takes attachments but not items.
+6. The confirmation sheet opens in the [canvas](#canvas) with every field editable. The wallet defaults to the workspace default (WAL-3); the category is preselected when the parsed merchant or a line item matches an existing one, as a whole word and never from an income category. The line items are an editable compact table, the [saved table](#saved-transaction-cards)'s shape: Item, Qty, an in-cell clearable Category picker prefilled with the scan's proposal, a right-aligned Amount kept as a string (D12), and a ⋯ menu with Remove. The cells are `atoms/input`'s `in-cell` and `in-cell-figure` variants; Tab moves across a row, then down. On a phone the table scrolls sideways inside the panel (UI-6).
+7. Confirming posts to `/transactions?/confirmReceipt`, which calls `POST /v1/transactions` with `attachment_ids` and then adds the line items one by one. The create route takes attachments but not items. In the chat's canvas the conversation then answers with the [saved table](#saved-transaction-cards): the page posts `/chat?/card` with the new id, which calls `POST /v1/ai/sessions/{id}/cards`. The manual form in the same canvas does the same. The transactions page's own Scan a receipt has no conversation and posts nothing more.
 8. Cancelling leaves the uploaded file and creates nothing.
+
+**Files sent with no words start no turn** (OEW-135). The model cannot read a file (D24), so a turn for a bare photo only got "I have not received an attachment" while the panel was reading it. The page posts `/chat?/files` instead of the stream, which calls `POST /v1/ai/sessions/{id}/files`: the user message is stored with its files and an empty text, and nothing answers it. An empty message never reaches the model later either, because the history drops blank rows. Regenerate asks the last message that had words.
+
+**The conversation says what the panel is doing** (OEW-135). A read takes 30 to 80 seconds on the gateway, and with no turn running the page looked idle. Under the newest files-only message that carries the file the panel is reading, the page shows one line on the assistant's side, `chat/chat-receipt-status.svelte`. It is not a message and nothing stores it:
+
+| Panel | Line |
+|---|---|
+| Reading | A spinner and "Reading the receipt. A long one can take a minute." |
+| Read | "Read it. Check the receipt on the right and confirm." |
+| Queued (D95) | "The reader is busy. Your receipt is kept and will be saved automatically; I'll show it here." |
+| Unreadable | "I couldn't read it. Enter it by hand on the right." |
+
+The state is the panel's own: `ReceiptCanvas` reports each read through `onStatus(fileId, status)`, and the page keeps the last one after the panel closes, so the receipt is read once. A read that fails outright shows nothing here; the panel says why and offers a retry. A confirmed create clears the line, and the saved table takes its place. A reload reads the receipt again when the URL still opens the panel, so the line comes back with it.
+
+**The receipt's chip opens it** (OEW-135). A files-only message shows each file as a **Receipt** chip rather than a plain file chip, and the status line has no button of its own. The chip has one behaviour whether the receipt is confirmed or not: the `PanelRight` icon, the label "Receipt", pressed (`aria-pressed`) while `?canvas=receipt&id=<file>` is open, the same `chat/chat-canvas-chip.svelte` the analysis toggles use. A click opens the panel, or closes it when it is showing, through the URL (UI-8). It never leaves the chat.
+
+What the panel shows depends on the receipt:
+
+| Receipt | Panel |
+|---|---|
+| Not confirmed | "Check this receipt": `ReceiptCanvas` reads the receipt and shows the confirmation sheet, as above |
+| Confirmed | "Receipt saved", `chat/chat-receipt-saved.svelte`: the receipt image (the server-made thumbnail, as the vault tiles show it; the full file streamed into a read-only panel failed to decode), the saved name, amount, category, wallet and date, the items as the chat's compact items table without pickers, and an "Open in Transactions" button to `/transactions?detail=<transaction id>`. Read-only; changes happen in the chat table or on the transactions page |
+| File deleted | The vault can no longer describe the file (it was deleted): an empty state, "This receipt is no longer in the vault", rather than a read that could only fail. A transaction saved from it stays in Transactions. |
+
+"Confirmed" is read from the conversation, not kept in the page: a live [saved card](#saved-transaction-cards) whose `attachment_ids` carry the file (`receiptCard` in `src/lib/transaction-card.ts`). The chat page derives it for the file in the URL and, when there is one, renders the saved view instead of mounting `ReceiptCanvas`, so a confirmed receipt is never read again (a read takes a minute) and cannot be confirmed twice. A deleted transaction confirms nothing, so its receipt's panel goes back to the confirmation sheet. A message with typed words keeps plain file chips, which open the file in a dialog.
+
+One promise in the queued line is not kept yet: the queue's later save is told by the next page's toast (`GET /v1/receipts/notices`), not by a message in this conversation.
+
+**Files sent with words** start a turn as before, and the turn's prompt names each file by type and id and says the receipt panel reads it, so the model never asks for a re-upload ([system prompt](../ai/service.md#system-prompt)).
 
 The response shape, which the web app checks field by field in `src/lib/receipt.ts` rather than casting:
 
@@ -237,10 +268,36 @@ Mechanics:
 
 Two things on the original list are not built this way, and both were decisions:
 
-- **A `create_transaction` or `update_transaction` tool call does not open the panel.** The `tool_result` event carries `ok` and a summary, not the id of the row it wrote ([streaming protocol](../ai/service.md#streaming-protocol)), and the panel is keyed by an id. Carrying the written id on the result is the change that would enable it.
+- **A `create_transaction` or `update_transaction` tool call does not open the panel.** The `tool_result` event carries `ok` and a summary, not the id of the row it wrote ([streaming protocol](../ai/service.md#streaming-protocol)), and the panel is keyed by an id. A create is answered with a [saved card](#saved-transaction-cards) under the reply instead.
 - **A transaction clicked in an answer opens on the transactions page**, not in the chat canvas, as [entity deep links](#entity-deep-links) already specifies. The detail sheet needs the row's history and its attachments, which that page's load fetches and this one does not.
 
 Why this shape: the canvas is the real editor, so it cannot drift from it, its edits go through the normal validation and mutation path, and the model renders nothing. The old oewang built the opposite, a bespoke artifact system under `components/organisms/chat/canvas/` and `charts/` fed by model-produced payloads, which is more code and more ways to be wrong ([research](../research/midday.md#2-the-canvas)).
+
+### Saved transaction cards
+
+The transactions the assistant records in one web reply are answered with one table, a row per saved transaction, and one closing line (OEW-135). The owner first asked for the Telegram receipt layout (TG-6) as a card per row, then for a table, so a message that records a whole list reads like the list: `chat/chat-transaction-table.svelte`, the line items table's shape (the compact table, the pickers in their cells, a ⋯ menu for delete).
+
+```
+✅ Saved 3 transactions
+| Transaction  |      Amount | Category  | Wallet | Date       | ⋯ |
+| Galon        | Rp  20.000  | Household | Cash   | 2026-11-28 | ⋯ |
+| Cilok        | Rp  15.000  | Food      | Cash   | 2026-11-28 | ⋯ |
+| Ayam Geprek  | Rp  24.000  | Food      | Cash   | 2026-11-28 | ⋯ |
+This month: Rp 1.333.600
+```
+
+A row with items shows a muted "· 21 items" after its name and lists none in the row. Under the table, each saved row that has items gets a table of its own, in the order of the rows, captioned "{name} · {count} items": Item (with quantity and unit when given), Category and Amount, in full. A deleted row collapses to "Deleted {name}" across the row and has no items table. The "This month" line closes the whole block, after the items tables.
+
+The items get a table because each one has its own category (TXN-24, D123): a 21-item receipt stacked under the name made one row a page tall and hid the categories. An item's Category cell is an in-cell `SelectCategory` typed to the transaction's type, clearable ("No category" puts the item back under the transaction's category). It posts the detail sheet's own `/transactions?/saveItem`, which replaces the item whole, so every field goes back as it was read (TXN-27); then every load reruns. It is text for a member, while the reply arrives, and for a transfer.
+
+- **The artifact mechanism, another type.** A successful `create_transaction` builds the card in `ai/card.rs` and leaves it in the turn store under the call id, exactly as an analysis does (D88). The pump sends it as `artifact` with `type: "transaction"` after the call's `tool_result` and stores it on `tool_calls[i].artifact`. A refused or failed call leaves none, because only a written row is built and the pump forwards an artifact only after `ok: true`.
+- **A receipt confirmed in the canvas gets one too** (OEW-135). `POST /v1/ai/sessions/{id}/cards` builds the same card with `card::build` and appends an assistant message with no text and one `create_transaction` call carrying it, so it is stored, re-read and drawn exactly like the model's own. No model is called, and no audit row is written for it: a message is the conversation, not workspace data, as for every chat message; the transaction's own create is audited.
+- **Web only.** Telegram turns pass no artifacts to the pump, so the card is swept with the turn; the bot keeps its own reply. The mobile app shows the text only (see [mobile](mobile.md)).
+- **Payload.** `transaction_id`, `type`, `name`, `amount_formatted`, `category_id`, `category_name`, `wallet_id`, `wallet_name`, `to_wallet_name`, `date` (YYYY-MM-DD), `items[] {id, name, brand, quantity, unit, unit_price, amount, amount_formatted, category_id, category_name, notes}`, `month_total_formatted`, `attachment_ids` (the row's live attachments, by vault file id, which is how the chat knows a [receipt is confirmed](#receipt-ocr)) and `deleted`. Every figure is formatted by the API (D27), in the wallet's currency; the month total is this month's expense total in the workspace currency, from the same summary query as the Telegram reply. No amount is a number (D12). An item's raw `amount`, `unit_price` and `quantity` are decimal strings, carried only so its category can be saved without losing them.
+- **The closing line** is the last card's month total: it was worked out after every earlier write in the turn.
+- **Controls.** An owner or admin gets a category picker (`SelectCategory`, typed to the row), a wallet picker (`SelectAccount`) in their cells, and delete in the row's ⋯ menu behind `ConfirmDialog`. A member sees the table without them, and so does the reply still arriving. Each control posts to the transactions page's own actions, `/transactions?/setCategory`, `?/setWallet` and `?/delete`, the ones its table cells and its delete use, so balances, the wallet lock order (D13), the audit row (D14) and the soft delete (OPS-2) stay in the API service.
+- **Current values.** `GET /v1/ai/sessions/{id}` re-reads each stored card's row by id (`card::refresh`) and lays the current fields over the stored card, so an edit made from the card, or anywhere else, shows after the change and after a reload. A deleted row comes back with `deleted: true` and the card collapses to one "Deleted" line. The month total is not re-read: it is what the reply said. Re-reading was chosen over updating the stored card on each edit, because an edit can come from any screen and only the read sees all of them.
+- **The prompt is told.** After a successful `create_transaction` the model says at most one short line and repeats nothing the card shows ([AI service](../ai/service.md#system-prompt)).
 
 ## Keeping the rest of the app fresh
 
@@ -266,7 +323,7 @@ The map is `src/lib/chat-invalidation.ts`. Each entry is a key a load declares w
 
 The overview (D87) is the screen the last row was waiting for. It declares both keys, so a transaction the assistant writes moves the overview's figures without a reload.
 
-A receipt confirmed from the canvas invalidates the same keys, through `invalidationsForTool('create_transaction')`. The write did not come from a tool, but it moved the same money, and reusing the map is what keeps the two from drifting.
+A receipt confirmed from the canvas reruns every load with `invalidateAll()`, which covers the same keys and also brings the [saved table](#saved-transaction-cards) it appended to the conversation (OEW-135).
 
 Two rules in the collector, both tested:
 
@@ -282,7 +339,7 @@ Invalidating reruns the loads that are mounted, which is how the shell refreshes
 | Session list | Sessions newest first, rename, delete, new chat |
 | Message area | User and assistant messages, tool cards, receipt draft cards, copy and regenerate actions |
 | Canvas | Side panel holding the real form or sheet, driven by URL parameters |
-| Input | Auto-growing textarea, Enter to send, Shift and Enter for a newline, attachment button, stop button while streaming. The attachment button opens the same dropzone the transaction form uses, so a receipt photographed into the chat takes the one upload path there is (D23); the turn then carries the file ids |
+| Input | Auto-growing textarea, Enter to send, Shift and Enter for a newline, attachment button, stop button while streaming. The attachment button opens the same dropzone the transaction form uses, so a receipt photographed into the chat takes the one upload path there is (D23); a message with words carries the file ids into its turn, and files alone are stored with no turn ([receipt OCR](#receipt-ocr)) |
 | Empty state | Suggestion chips: "How much did I spend on food last month?", "Add a 50,000 lunch expense", "What is my biggest expense this month?" |
 | Status | Thinking, calling a tool (with a human label), streaming |
 

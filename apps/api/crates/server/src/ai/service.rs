@@ -21,7 +21,10 @@ use rust_decimal::Decimal;
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::audit::{log, snapshot, Actor};
+use crate::{
+    ai::card,
+    audit::{log, snapshot, Actor},
+};
 
 pub use oewang_db::repositories::ai::{MessageRow, SessionRow, SessionSummaryRow};
 
@@ -41,6 +44,9 @@ const MAX_TITLE: usize = 120;
 
 /// What a session is called before its first message names it (CHAT-8).
 pub const DEFAULT_TITLE: &str = "New chat";
+/// What a still-unnamed session is called once a photo is sent with no
+/// words (OEW-135): there is no message to name it from.
+pub const RECEIPT_TITLE: &str = "Receipt";
 
 pub async fn list(
     pool: &PgPool,
@@ -65,9 +71,11 @@ pub struct Conversation {
 
 pub async fn get(pool: &PgPool, workspace_id: &str, id: &str) -> Result<Conversation> {
     let session = require(pool, workspace_id, id).await?;
-    let messages = ai::list_messages(pool, workspace_id, id)
+    let mut messages = ai::list_messages(pool, workspace_id, id)
         .await
         .map_err(internal)?;
+    // A saved card shows what its row holds now, not only what it held.
+    crate::ai::card::refresh(pool, workspace_id, &mut messages).await;
 
     Ok(Conversation { session, messages })
 }
@@ -423,14 +431,7 @@ pub async fn begin_turn(
     // half-turn behind (PLN-4). The web chat and Telegram both start here.
     crate::usage::ensure_tokens_left(pool, workspace_id).await?;
 
-    let mut attachments = Vec::with_capacity(attachment_ids.len());
-    for id in attachment_ids {
-        let file = vault::find_file(pool, workspace_id, id)
-            .await
-            .map_err(internal)?
-            .ok_or(AppError::FileNotFound)?;
-        attachments.push(file);
-    }
+    let attachments = find_files(pool, workspace_id, attachment_ids).await?;
 
     let workspace = accounts::find_workspace(pool, workspace_id)
         .await
@@ -450,19 +451,13 @@ pub async fn begin_turn(
         .await
         .map_err(internal)?;
 
-    let files: Vec<Value> = attachments
-        .iter()
-        .map(|file| json!({ "vault_file_id": file.id, "name": file.name, "type": file.r#type }))
-        .collect();
-    let stored_attachments = (!files.is_empty()).then(|| json!({ "files": files }));
-
     append_message(
         pool,
         workspace_id,
         session_id,
         "user",
         message,
-        stored_attachments.as_ref(),
+        stored_files(&attachments).as_ref(),
     )
     .await?;
 
@@ -529,6 +524,125 @@ pub async fn begin_turn(
             .collect(),
         channel: CHANNEL_WEB,
     })
+}
+
+/// A message of files and no words, stored without a model turn (OEW-135).
+///
+/// The model cannot read a file (D24), so a turn would only answer that it
+/// sees no attachment while the receipt panel is reading it. Same checks
+/// as a turn's files: each one belongs to the workspace.
+pub async fn post_files(
+    pool: &PgPool,
+    workspace_id: &str,
+    session_id: &str,
+    attachment_ids: &[String],
+) -> Result<MessageRow> {
+    if attachment_ids.is_empty() {
+        return Err(AppError::validation([(
+            "attachment_ids",
+            "At least one file is required.",
+        )]));
+    }
+
+    let files = find_files(pool, workspace_id, attachment_ids).await?;
+    let message = append_message(
+        pool,
+        workspace_id,
+        session_id,
+        "user",
+        "",
+        stored_files(&files).as_ref(),
+    )
+    .await?;
+    title_unnamed(pool, workspace_id, session_id, RECEIPT_TITLE, &[]).await?;
+    Ok(message)
+}
+
+/// Answer a transaction saved beside the conversation, a confirmed receipt
+/// from the canvas, with the saved card a chat create gets (OEW-135).
+///
+/// Stored as one `create_transaction` call carrying the card, so it is
+/// re-read and drawn exactly like the model's own. No model is called.
+/// The card is built first: a transaction outside the workspace is not
+/// found before anything is written.
+pub async fn post_card(
+    pool: &PgPool,
+    workspace_id: &str,
+    session_id: &str,
+    transaction_id: &str,
+) -> Result<MessageRow> {
+    let card = card::build(pool, workspace_id, transaction_id).await?;
+    let attachments = json!({ "tool_calls": [{
+        "id": cuid2::create_id(),
+        "name": "create_transaction",
+        "args": {},
+        "result": { "ok": true, "summary": null },
+        "artifact": { "type": card::KIND, "payload": card },
+    }] });
+
+    let message = append_message(
+        pool,
+        workspace_id,
+        session_id,
+        "assistant",
+        "",
+        Some(&attachments),
+    )
+    .await?;
+    // The saved name, already tidied (D129), replaces only the placeholder a
+    // bare photo left.
+    if let Some(name) = card.get("name").and_then(Value::as_str) {
+        title_unnamed(pool, workspace_id, session_id, name, &[RECEIPT_TITLE]).await?;
+    }
+    Ok(message)
+}
+
+/// Name a session that nobody has named: still the default, or one of
+/// `placeholders`. Taken from what was saved, never asked of a model
+/// (CHAT-8), and never over a title the user or a first message gave.
+async fn title_unnamed(
+    pool: &PgPool,
+    workspace_id: &str,
+    session_id: &str,
+    title: &str,
+    placeholders: &[&str],
+) -> Result<()> {
+    let session = require(pool, workspace_id, session_id).await?;
+    if session.title != DEFAULT_TITLE && !placeholders.contains(&session.title.as_str()) {
+        return Ok(());
+    }
+    if let Ok(title) = clean_title(title) {
+        ai::rename_session(pool, workspace_id, session_id, &title)
+            .await
+            .map_err(internal)?;
+    }
+    Ok(())
+}
+
+/// Each file a message names, checked against the workspace.
+async fn find_files(
+    pool: &PgPool,
+    workspace_id: &str,
+    ids: &[String],
+) -> Result<Vec<vault::VaultFileRow>> {
+    let mut files = Vec::with_capacity(ids.len());
+    for id in ids {
+        let file = vault::find_file(pool, workspace_id, id)
+            .await
+            .map_err(internal)?
+            .ok_or(AppError::FileNotFound)?;
+        files.push(file);
+    }
+    Ok(files)
+}
+
+/// What a message stores about its files (docs/features/chat.md#message-attachments).
+fn stored_files(files: &[vault::VaultFileRow]) -> Option<Value> {
+    let files: Vec<Value> = files
+        .iter()
+        .map(|file| json!({ "vault_file_id": file.id, "name": file.name, "type": file.r#type }))
+        .collect();
+    (!files.is_empty()).then(|| json!({ "files": files }))
 }
 
 /// Persist what the assistant said.

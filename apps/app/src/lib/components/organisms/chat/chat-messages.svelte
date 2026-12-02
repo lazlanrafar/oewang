@@ -4,7 +4,8 @@
 	 *
 	 * Ported from the old app's `chat-messages.tsx`. What it renders per
 	 * message, in order: the tools the assistant used, what it said, the
-	 * files sent with it, and the actions under it.
+	 * cards of the transactions it saved, the files sent with it, and the
+	 * actions under it.
 	 *
 	 * The assistant's text renders as Markdown, the user's never does. A
 	 * message still streaming renders as plain text and becomes Markdown
@@ -29,10 +30,13 @@
 	import { entityTargetFromDataset, type EntityTarget } from '$lib/chat-entities';
 	import { t } from '$lib/i18n';
 	import { renderAssistantMarkdown } from '$lib/markdown';
+	import { closingTotal, type TransactionCard } from '$lib/transaction-card';
 
 	import * as Empty from '../../molecules/empty/index.js';
 	import { artifactTitle } from './canvas/artifact-title.js';
 	import ChatActivity from './chat-activity.svelte';
+	import ChatCanvasChip from './chat-canvas-chip.svelte';
+	import ChatTransactionTable from './chat-transaction-table.svelte';
 	import MessageActions from './message-actions.svelte';
 	import ToolCallGroup from './tool-call-group.svelte';
 
@@ -47,8 +51,13 @@
 		onRegenerate,
 		onArtifact,
 		activeArtifactId = null,
+		onReceipt,
+		activeReceiptId = null,
 		activity = null,
-		emptyActions
+		canEdit = false,
+		emptyActions,
+		noteFor = null,
+		note
 	}: {
 		messages: MessageItem[];
 		emptyTitle?: string;
@@ -64,10 +73,20 @@
 		onArtifact?: (id: string) => void;
 		/** The analysis the canvas is showing, so its toggle reads as pressed. */
 		activeArtifactId?: string | null;
+		/** Toggle a receipt's panel, by its vault file id (OEW-135). */
+		onReceipt?: (fileId: string) => void;
+		/** The receipt the panel is showing, so its chip reads as pressed. */
+		activeReceiptId?: string | null;
 		/** What the answer still arriving is doing, for its live activity lines. */
 		activity?: TurnPhase | null;
+		/** The reader may change what the assistant saved: false for a member. */
+		canEdit?: boolean;
 		/** Suggestion chips, mounted by the page on an empty conversation. */
 		emptyActions?: Snippet;
+		/** The message `note` sits under, on the assistant's side. */
+		noteFor?: string | null;
+		/** A line that is not a stored message: the receipt panel's progress (OEW-135). */
+		note?: Snippet;
 	} = $props();
 
 	const rendered = (message: MessageItem) =>
@@ -77,6 +96,14 @@
 	const lastAssistantId = $derived(
 		[...messages].reverse().find((message) => message.role === 'assistant')?.id ?? null
 	);
+
+	/** The saved cards a message carries (OEW-135). */
+	const cardsOf = (message: MessageItem): TransactionCard[] =>
+		message.toolCalls.flatMap((call) => (call.card ? [call.card] : []));
+
+	/** A message of files alone is a receipt the chat sent to the panel. */
+	const isReceiptMessage = (message: MessageItem) =>
+		onReceipt !== undefined && message.role === 'user' && message.content === '';
 
 	function dispatchEntity(event: MouseEvent) {
 		const origin = event.target;
@@ -156,6 +183,17 @@
 						{/if}
 					{/if}
 
+					{#if cardsOf(message).length > 0}
+						{@const cards = cardsOf(message)}
+						{@const total = closingTotal(cards)}
+						<div class="flex flex-col gap-2">
+							<ChatTransactionTable {cards} canEdit={canEdit && message.id !== streamingId} />
+							{#if total}
+								<p class="text-caption text-subtle">{t('chat.card_month_total', { total })}</p>
+							{/if}
+						</div>
+					{/if}
+
 					{#if message.files.length > 0}
 						<ul
 							class="flex flex-wrap gap-2 {message.role === 'user' ? 'justify-end' : ''}"
@@ -163,15 +201,28 @@
 						>
 							{#each message.files as file (file.id)}
 								<li>
-									<button
-										type="button"
-										class="border-border text-caption flex items-center gap-1.5 border px-2 py-1"
-										title={t('chat.attachment_open', { name: file.name })}
-										onclick={() => onEntity({ kind: 'file', id: file.id })}
-									>
-										<Paperclip class="size-3.5" aria-hidden="true" />
-										<span class="max-w-40 truncate">{file.name}</span>
-									</button>
+									<!-- Confirmed or not, the chip toggles the panel; the page
+									     decides what the panel shows (OEW-135). -->
+									{#if isReceiptMessage(message)}
+										<ChatCanvasChip
+											pressed={file.id === activeReceiptId}
+											title={file.name}
+											onclick={() => onReceipt?.(file.id)}
+										>
+											<PanelRight class="size-3.5" aria-hidden="true" />
+											{t('chat.receipt_chip')}
+										</ChatCanvasChip>
+									{:else}
+										<button
+											type="button"
+											class="border-border text-caption flex items-center gap-1.5 border px-2 py-1"
+											title={t('chat.attachment_open', { name: file.name })}
+											onclick={() => onEntity({ kind: 'file', id: file.id })}
+										>
+											<Paperclip class="size-3.5" aria-hidden="true" />
+											<span class="max-w-40 truncate">{file.name}</span>
+										</button>
+									{/if}
 								</li>
 							{/each}
 						</ul>
@@ -182,18 +233,13 @@
 							{#each message.toolCalls as call (call.id)}
 								{#if call.artifact}
 									<li>
-										<button
-											type="button"
-											class="border-border text-caption hover:border-foreground/40 flex items-center gap-1.5 border px-2 py-1 transition-colors {call.id ===
-											activeArtifactId
-												? 'bg-muted'
-												: ''}"
-											aria-pressed={call.id === activeArtifactId}
+										<ChatCanvasChip
+											pressed={call.id === activeArtifactId}
 											onclick={() => onArtifact(call.id)}
 										>
 											<PanelRight class="size-3.5" aria-hidden="true" />
 											{artifactTitle(call.artifact)}
-										</button>
+										</ChatCanvasChip>
 									</li>
 								{/if}
 							{/each}
@@ -209,6 +255,9 @@
 					{/if}
 				</div>
 			</li>
+			{#if note && message.id === noteFor}
+				<li class="flex">{@render note()}</li>
+			{/if}
 		{/each}
 	</ol>
 {/if}

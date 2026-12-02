@@ -259,6 +259,8 @@ Either `{ "transaction_id" }`, a live `expense` (otherwise `SPLIT_SOURCE_NOT_EXP
 | POST | `/v1/transactions/bulk` | admin+ | Create many. Used by the CSV wizard commit (TXN-11) |
 | POST | `/v1/transactions/bulk-update` | admin+ | Set the category of many; `category_id: null` clears it (TXN-14) |
 | POST | `/v1/transactions/bulk-delete` | admin+ | Soft-delete many, reversing each balance (TXN-14) |
+| GET | `/v1/transactions/tidy-names` | admin+ | Every live transaction and item whose tidied-and-reused name differs: `[{kind: "transaction" \| "item", id, transaction_id, from, to}]`. Writes nothing (D129) |
+| POST | `/v1/transactions/tidy-names` | admin+ | Body `{changes: [{kind, id, from}]}`, at most 5,000. The new name is worked out again on the server; a row whose name is no longer `from`, or needs no change, is skipped. One audit row per rename, all in one database transaction. Answers `{applied, skipped}` (D129) |
 | POST | `/v1/transactions/import` | admin+ | Read an already-uploaded statement image or PDF. Returns `202 {job_id}` (AI-4). *plan: `statement_import`* |
 | POST | `/v1/transactions/import/csv` | admin+ | A file's rows as they came out of it, plus a column mapping. Every figure and date is parsed in Rust (TXN-11, D28). Returns created, duplicate and skipped counts |
 | POST | `/v1/transactions/import/xlsx` | admin+ | An `.xlsx` as base64 in, its first sheet out as column names and rows of text, the shape a parsed CSV has. Writes nothing (TXN-11, D111) |
@@ -490,9 +492,11 @@ Soft-deletes the file and its live `transaction_attachments` rows in one databas
 |---|---|---|---|
 | GET | `/v1/ai/sessions` | any | Sessions, newest activity first |
 | POST | `/v1/ai/sessions` | any | Create a session |
-| GET | `/v1/ai/sessions/{id}` | any | Session with its messages |
+| GET | `/v1/ai/sessions/{id}` | any | Session with its messages. Saved transaction cards are re-read by id ([chat](../features/chat.md#saved-transaction-cards)) |
 | PATCH | `/v1/ai/sessions/{id}` | any | Rename |
 | DELETE | `/v1/ai/sessions/{id}` | any | Soft delete |
+| POST | `/v1/ai/sessions/{id}/files` | any | `{attachment_ids}`, at least one, each in the workspace. Stores a user message of files with no words and starts no turn: no model call (OEW-135). A session still titled `New chat` is renamed `Receipt`. 201 with the message |
+| POST | `/v1/ai/sessions/{id}/cards` | admin+ | `{transaction_id}`. Appends an assistant message carrying the [saved card](../features/chat.md#saved-transaction-cards) for a transaction confirmed beside the conversation, stored as one `create_transaction` call with the card as its artifact. No model call. A session still titled `New chat` or `Receipt` takes the saved transaction's name. 404 for a session or a transaction outside the workspace (OEW-135). 201 with the message |
 | POST | `/v1/ai/chat/stream` | any | Server-sent events. Persists both messages (CHAT-2). *plan: `chat`* |
 | POST | `/v1/ai/receipt/parse` | admin+ | Image to receipt draft. Persists nothing (AI-1, AI-2). *plan: `receipt_scan`* |
 | POST | `/v1/receipts/pending` | admin+ | `{vault_file_id}`. Queue a receipt the reader could not answer for; 202 with `{id, status, next_attempt_at}`. Queuing a file twice returns the same job (AI-12, D95). *plan: `receipt_scan`* |

@@ -31,7 +31,7 @@
 	 * column in the middle, and the composer floating at the bottom with the
 	 * conversation list behind its history button.
 	 */
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { deserialize, enhance, type SubmitFunction } from '$app/forms';
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getContext, onMount, tick } from 'svelte';
@@ -58,7 +58,7 @@
 		type MessageItem
 	} from '$lib/chat';
 	import type { EntityTarget } from '$lib/chat-entities';
-	import { invalidateForToolCalls, invalidationsForTool } from '$lib/chat-invalidation';
+	import { invalidateForToolCalls } from '$lib/chat-invalidation';
 	import { toolLabel } from '$lib/chat-tools';
 	import {
 		ArtifactCanvas,
@@ -70,7 +70,10 @@
 		ChatHistory,
 		ChatInput,
 		ChatMessages,
-		ChatSuggestions
+		ChatReceiptSaved,
+		ChatReceiptStatus,
+		ChatSuggestions,
+		type ReceiptStatus
 	} from '$lib/components/organisms/chat';
 	import {
 		emptyDraft,
@@ -82,11 +85,14 @@
 	import { FilePreview } from '$lib/components/molecules/file-preview';
 	import { filePreview } from '$lib/files';
 	import type { UploadedFile } from '$lib/components/molecules/file-dropzone';
+	import * as Empty from '$lib/components/molecules/empty';
+	import FileX from '@lucide/svelte/icons/file-x';
 	import { messageForCode, readRefusal } from '$lib/errors';
 	import { t } from '$lib/i18n';
 	import { pageTitle } from '$lib/page-title';
 	import type { ReceiptForm } from '$lib/receipt';
 	import { rangeLabel } from '$lib/reports';
+	import { receiptCard } from '$lib/transaction-card';
 	import type { ChatRole } from '$lib/server/chat';
 	import { writeParams } from '$lib/url-state';
 	import { featureGate } from '$lib/workspace-data.svelte';
@@ -209,17 +215,23 @@
 		if (isActive(turn)) return;
 
 		const carrying = attached;
+		if (message === '' && carrying.length === 0) return;
 
 		startedAt = new Date().toISOString();
 		asked = {
 			...local('user', message, 'turn-user'),
 			files: carrying.map((file) => ({ id: file.id, name: file.name, type: file.type }))
 		};
-		turn = advance(turn, { kind: 'send' });
 		draft = '';
 		attached = [];
 		storedBefore = data.conversation.messages.length;
 
+		if (message === '') {
+			await storeFiles(carrying);
+			return;
+		}
+
+		turn = advance(turn, { kind: 'send' });
 		abort = new AbortController();
 
 		try {
@@ -249,6 +261,42 @@
 		} finally {
 			abort = null;
 			await settle();
+		}
+	}
+
+	/**
+	 * Files with no words start no turn (OEW-135). The model cannot read a
+	 * file (D24), so it would only say nothing arrived while the receipt
+	 * panel beside it reads the photo. The message is stored with its files
+	 * and nothing answers it.
+	 */
+	async function storeFiles(files: UploadedFile[]) {
+		const form = new FormData();
+		form.set('session_id', data.conversation.id);
+		for (const file of files) form.append('attachment_ids', file.id);
+
+		const result = await postChatAction('files', form);
+		if (result?.type !== 'success') {
+			const code = result?.type === 'failure' ? String(result.data?.code ?? '') : '';
+			turn = { ...IDLE_TURN, status: 'failed', errorCode: code || 'STREAM_FAILED' };
+		}
+		await settle();
+	}
+
+	/**
+	 * One of `/chat`'s actions, posted the way `use:enhance` would. Null
+	 * when the request itself failed.
+	 */
+	async function postChatAction(name: 'files' | 'card', form: FormData) {
+		try {
+			const response = await fetch(`/chat?/${name}`, {
+				method: 'POST',
+				headers: { 'x-sveltekit-action': 'true' },
+				body: form
+			});
+			return deserialize(await response.text());
+		} catch {
+			return null;
 		}
 	}
 
@@ -337,7 +385,10 @@
 	 * lose a reply the user may still want to compare against.
 	 */
 	function regenerate() {
-		const previous = [...messages].reverse().find((message) => message.role === 'user');
+		// A message of files alone asked nothing (OEW-135).
+		const previous = [...messages]
+			.reverse()
+			.find((message) => message.role === 'user' && message.content !== '');
 		if (previous) void send(previous.content);
 	}
 
@@ -409,7 +460,7 @@
 
 		if (handoff.files.length > 0) attached = handoff.files;
 		await tick();
-		if (handoff.message) void send(handoff.message);
+		if (handoff.message || handoff.files.length > 0) void send(handoff.message);
 	});
 
 	function closeCanvas() {
@@ -460,6 +511,57 @@
 
 	const manualWalletCurrency = $derived(walletCurrencies[manualDraft.accountId] ?? baseCurrency);
 
+	/**
+	 * How the panel's read of a receipt stands, kept after the panel closes
+	 * so the conversation can still say so (OEW-135). Reported by the panel
+	 * itself, so the receipt is read once. Page state, not URL state: it is
+	 * the progress of a request, and a reload reads the receipt again.
+	 */
+	let receiptStatus = $state<{ fileId: string; status: ReceiptStatus } | null>(null);
+
+	function onReceiptStatus(fileId: string, status: 'reading' | ReceiptStatus | 'failed') {
+		// A new read takes the line; a late answer for another file does not.
+		if (status !== 'reading' && receiptStatus?.fileId !== fileId) return;
+		// A failed read says why in the panel, with its retry.
+		receiptStatus = status === 'failed' ? null : { fileId, status };
+	}
+
+	/** A receipt's chip opens its panel, and closes it when it is showing (UI-8). */
+	function toggleReceipt(fileId: string) {
+		if (canvas?.kind === 'receipt' && canvas.id === fileId) void closeCanvas();
+		else void openCanvas('receipt', fileId);
+	}
+
+	/**
+	 * The saved card that confirmed the receipt the panel is on, read from
+	 * the conversation (OEW-135). With one, the panel shows the saved
+	 * receipt and never mounts `ReceiptCanvas`, so it is not read again and
+	 * cannot be confirmed twice. A deleted row confirms nothing.
+	 */
+	const savedReceipt = $derived(
+		canvas?.kind === 'receipt'
+			? receiptCard(
+					messages.flatMap((message) =>
+						message.toolCalls.flatMap((call) => (call.card ? [call.card] : []))
+					),
+					canvas.id
+				)
+			: null
+	);
+
+	/** The newest message of files alone that carries the receipt being read. */
+	const receiptNoteFor = $derived.by(() => {
+		const fileId = receiptStatus?.fileId;
+		if (!fileId) return null;
+		const sent = messages.findLast(
+			(message) =>
+				message.role === 'user' &&
+				message.content === '' &&
+				message.files.some((file) => file.id === fileId)
+		);
+		return sent?.id ?? null;
+	});
+
 	/** A refused write, by code, shown in the panel rather than as a toast. */
 	let canvasError = $state<string | null>(null);
 
@@ -472,9 +574,9 @@
 	 * because applying another route's action result to this page would
 	 * replace the conversation's own `form` data with a transaction's.
 	 *
-	 * The write leaves the rest of the app stale in exactly the way a chat
-	 * write does, so the same map answers for it (D32): a transaction moves
-	 * a wallet balance and every total computed from it, whoever made it.
+	 * The conversation then answers with the saved table a chat create gets
+	 * (OEW-135), and every load reruns: the new message, and the balances
+	 * and totals the transaction moved (D32).
 	 */
 	const afterCreate: SubmitFunction = () => {
 		confirming = true;
@@ -490,8 +592,19 @@
 
 			if (result.type !== 'success') return;
 
+			// The saved table answers the receipt from here on.
+			receiptStatus = null;
 			await closeCanvas();
-			for (const key of invalidationsForTool('create_transaction')) await invalidate(key);
+			const created = result.data?.data?.data?.id;
+			if (typeof created === 'string') {
+				const form = new FormData();
+				form.set('session_id', data.conversation.id);
+				form.set('transaction_id', created);
+				// A card that fails to append loses only the card: the
+				// transaction is saved, and the toast says so.
+				await postChatAction('card', form);
+			}
+			await invalidateAll();
 			toast.success(t('receipt.created'));
 		};
 	};
@@ -519,13 +632,22 @@
 			busy={isActive(turn)}
 			activeArtifactId={activeArtifact?.id ?? null}
 			activity={turnPhase(turn)}
+			canEdit={data.me.role !== 'member'}
 			onEntity={openEntity}
 			onCopy={copy}
 			onRegenerate={regenerate}
 			onArtifact={openArtifact}
+			activeReceiptId={canvas?.kind === 'receipt' ? canvas.id : null}
+			onReceipt={toggleReceipt}
+			noteFor={receiptNoteFor}
 		>
 			{#snippet emptyActions()}
 				<ChatSuggestions disabled={isActive(turn) || chatOff !== null} onSelect={send} />
+			{/snippet}
+			{#snippet note()}
+				{#if receiptStatus}
+					<ChatReceiptStatus status={receiptStatus.status} />
+				{/if}
 			{/snippet}
 		</ChatMessages>
 
@@ -585,14 +707,18 @@
 		? artifactKindTitle(canvas)
 		: canvas?.kind === 'transaction'
 			? t('canvas.transaction_title')
-			: t('canvas.receipt_title')}
+			: savedReceipt
+				? t('canvas.receipt_saved_title')
+				: t('canvas.receipt_title')}
 	description={activeArtifact
 		? rangeLabel(activeArtifact.payload.from, activeArtifact.payload.to)
 		: isArtifactCanvas(canvas)
 			? undefined
 			: canvas?.kind === 'transaction'
 				? t('canvas.transaction_description')
-				: t('canvas.receipt_description')}
+				: savedReceipt
+					? t('canvas.receipt_saved_description')
+					: t('canvas.receipt_description')}
 	onClose={closeCanvas}
 	toolbar={isArtifactCanvas(canvas) && artifacts.length > 1 ? tabs : undefined}
 >
@@ -629,6 +755,18 @@
 			action="/transactions?/create"
 			enhance={(node) => enhance(node, afterCreate)}
 		/>
+	{:else if savedReceipt}
+		<ChatReceiptSaved card={savedReceipt} file={data.canvasFile} />
+	{:else if canvas?.kind === 'receipt' && !data.canvasFile}
+		<!-- The vault cannot describe the file, most often because it was
+		     deleted: reading it again could only fail. -->
+		<Empty.Root class="h-full">
+			<Empty.Header>
+				<Empty.Media><FileX /></Empty.Media>
+				<Empty.Title>{t('canvas.receipt_gone_title')}</Empty.Title>
+				<Empty.Description>{t('canvas.receipt_gone_description')}</Empty.Description>
+			</Empty.Header>
+		</Empty.Root>
 	{:else}
 		<ReceiptCanvas
 			fileId={canvas?.kind === 'receipt' ? canvas.id : null}
@@ -642,6 +780,7 @@
 			onCancel={closeCanvas}
 			onManualEntry={() => openCanvas('transaction', canvas?.id ?? '')}
 			onParsed={(form) => (receiptForm = form)}
+			onStatus={onReceiptStatus}
 		/>
 	{/if}
 </ChatCanvas>
