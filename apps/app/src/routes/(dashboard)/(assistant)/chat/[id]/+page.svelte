@@ -90,7 +90,11 @@
 	import { messageForCode, readRefusal } from '$lib/errors';
 	import { t } from '$lib/i18n';
 	import { pageTitle } from '$lib/page-title';
-	import type { ReceiptForm } from '$lib/receipt';
+	import {
+		fetchReceiptJobs,
+		scanReceipt,
+		type ReceiptJobState
+	} from '$lib/receipt';
 	import { rangeLabel } from '$lib/reports';
 	import { receiptCard } from '$lib/transaction-card';
 	import type { ChatRole } from '$lib/server/chat';
@@ -265,10 +269,9 @@
 	}
 
 	/**
-	 * Files with no words start no turn (OEW-135). The model cannot read a
-	 * file (D24), so it would only say nothing arrived while the receipt
-	 * panel beside it reads the photo. The message is stored with its files
-	 * and nothing answers it.
+	 * Files with no words start no turn (OEW-135) and auto-save directly like
+	 * Telegram (OEW-142). Each uploaded receipt is enqueued immediately with
+	 * this session's id so the API saves it and posts the saved table here.
 	 */
 	async function storeFiles(files: UploadedFile[]) {
 		const form = new FormData();
@@ -279,8 +282,14 @@
 		if (result?.type !== 'success') {
 			const code = result?.type === 'failure' ? String(result.data?.code ?? '') : '';
 			turn = { ...IDLE_TURN, status: 'failed', errorCode: code || 'STREAM_FAILED' };
+			await settle();
+			return;
 		}
+
 		await settle();
+		for (const file of files) {
+			void startReceiptAutoSave(file.id);
+		}
 	}
 
 	/**
@@ -405,8 +414,6 @@
 	const canvas = $derived(readCanvas(page.url));
 
 	let confirming = $state(false);
-	/** What the panel read, kept so the manual form can start from it. */
-	let receiptForm = $state<ReceiptForm | null>(null);
 
 	const baseCurrency = $derived(data.me.workspace.currency_code);
 	const accountItems = $derived(
@@ -464,28 +471,9 @@
 	});
 
 	function closeCanvas() {
-		receiptForm = null;
 		canvasError = null;
 		return writeParams(canvasParams(null), { push: true });
 	}
-
-	/*
-	 * A file dropped into the composer opens the panel (AI-1).
-	 *
-	 * The upload finishes in the dropzone, so the newest entry in
-	 * `attached` is the thing to read. The message it was attached to can
-	 * still be sent: the panel sits beside the conversation rather than
-	 * over it, which is the whole reason it is a canvas.
-	 */
-	let openedFor = '';
-
-	$effect(() => {
-		const newest = attached.at(-1);
-		if (!newest || openedFor === newest.id) return;
-
-		openedFor = newest.id;
-		void openCanvas('receipt', newest.id);
-	});
 
 	/** The manual form behind `?canvas=transaction`, with the file on it. */
 	let manualDraft = $state<TransactionDraft>(emptyDraft());
@@ -495,13 +483,7 @@
 		if (canvas?.kind !== 'transaction') return;
 
 		const wallet = data.wallets.find((candidate) => candidate.is_default) ?? data.wallets[0];
-		const fresh = emptyDraft(wallet?.id ?? '', wallet?.currency_code ?? baseCurrency, '');
-
-		// Whatever the parse did manage to read is better than an empty
-		// form, so the merchant and the total come along when they exist.
-		manualDraft = receiptForm
-			? { ...fresh, name: receiptForm.merchant, amount: receiptForm.total, date: receiptForm.date }
-			: fresh;
+		manualDraft = emptyDraft(wallet?.id ?? '', wallet?.currency_code ?? baseCurrency, '');
 
 		const file = data.canvasFile;
 		manualAttachments = file
@@ -512,19 +494,138 @@
 	const manualWalletCurrency = $derived(walletCurrencies[manualDraft.accountId] ?? baseCurrency);
 
 	/**
-	 * How the panel's read of a receipt stands, kept after the panel closes
-	 * so the conversation can still say so (OEW-135). Reported by the panel
-	 * itself, so the receipt is read once. Page state, not URL state: it is
-	 * the progress of a request, and a reload reads the receipt again.
+	 * Live auto-save state per vault file id, seeded from the server load so a
+	 * reload keeps showing progress until the saved table lands (OEW-142).
 	 */
-	let receiptStatus = $state<{ fileId: string; status: ReceiptStatus } | null>(null);
+	let liveJobs = $state<Record<string, ReceiptJobState>>({});
+	let receiptRefusals = $state<Record<string, { code: string; feature?: string }>>({});
+	const seenJobIds = new Set<string>();
 
-	function onReceiptStatus(fileId: string, status: 'reading' | ReceiptStatus | 'failed') {
-		// A new read takes the line; a late answer for another file does not.
-		if (status !== 'reading' && receiptStatus?.fileId !== fileId) return;
-		// A failed read says why in the panel, with its retry.
-		receiptStatus = status === 'failed' ? null : { fileId, status };
+	const receiptJobsByFile = $derived.by(() => {
+		const merged: Record<string, ReceiptJobState> = {};
+		for (const job of data.receiptJobs ?? []) merged[job.vault_file_id] = job;
+		for (const [fileId, job] of Object.entries(liveJobs)) merged[fileId] = job;
+		return merged;
+	});
+
+	const allCards = $derived(
+		messages.flatMap((message) =>
+			message.toolCalls.flatMap((call) => (call.card ? [call.card] : []))
+		)
+	);
+
+	async function markReceiptJobSeen(jobId: string) {
+		if (!jobId || seenJobIds.has(jobId)) return;
+		seenJobIds.add(jobId);
+		await fetch('/receipts/seen', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ ids: [jobId] })
+		}).catch(() => {});
 	}
+
+	async function startReceiptAutoSave(fileId: string) {
+		if (data.me.role === 'member') {
+			receiptRefusals = { ...receiptRefusals, [fileId]: { code: 'INSUFFICIENT_ROLE' } };
+			return;
+		}
+		const { [fileId]: _drop, ...restRefusals } = receiptRefusals;
+		receiptRefusals = restRefusals;
+
+		const outcome = await scanReceipt(fileId, { sessionId: data.conversation.id }, fetch);
+		if (outcome.ok) {
+			liveJobs = { ...liveJobs, [fileId]: outcome.job };
+			if (outcome.job.status === 'done') {
+				await markReceiptJobSeen(outcome.job.id);
+				await invalidateAll();
+			}
+		} else {
+			receiptRefusals = {
+				...receiptRefusals,
+				[fileId]: { code: outcome.code, feature: outcome.feature }
+			};
+		}
+	}
+
+	const activeReceiptFileIds = $derived(
+		Object.values(receiptJobsByFile)
+			.filter((job) => job.status === 'pending' || job.status === 'processing')
+			.map((job) => job.vault_file_id)
+	);
+
+	$effect(() => {
+		const ids = activeReceiptFileIds;
+		if (ids.length === 0) return;
+
+		let stopped = false;
+		const timer = setInterval(async () => {
+			if (stopped) return;
+			const rows = await fetchReceiptJobs(ids, fetch);
+			if (stopped || rows.length === 0) return;
+
+			let finished = false;
+			const next = { ...liveJobs };
+			for (const row of rows) {
+				next[row.vault_file_id] = row;
+				if (row.status === 'done') {
+					finished = true;
+					void markReceiptJobSeen(row.id);
+				} else if (row.status === 'failed') {
+					void markReceiptJobSeen(row.id);
+				}
+			}
+			liveJobs = next;
+			if (finished) await invalidateAll();
+		}, 2000);
+
+		return () => {
+			stopped = true;
+			clearInterval(timer);
+		};
+	});
+
+	/**
+	 * The newest unfinished or refused receipt in the conversation, shown as a
+	 * status line under its files-only message until the saved card replaces it.
+	 */
+	const receiptNote = $derived.by((): {
+		messageId: string;
+		fileId: string;
+		status: ReceiptStatus;
+		code?: string | null;
+		feature?: string;
+	} | null => {
+		for (let index = messages.length - 1; index >= 0; index -= 1) {
+			const message = messages[index];
+			if (message.role !== 'user' || message.content !== '' || message.files.length === 0) continue;
+
+			for (const file of [...message.files].reverse()) {
+				if (receiptCard(allCards, file.id)) continue;
+				const refusal = receiptRefusals[file.id];
+				if (refusal) {
+					return {
+						messageId: message.id,
+						fileId: file.id,
+						status: 'failed',
+						code: refusal.code,
+						feature: refusal.feature
+					};
+				}
+				const job = receiptJobsByFile[file.id];
+				if (!job) continue;
+				if (job.status === 'failed') {
+					return { messageId: message.id, fileId: file.id, status: 'failed', code: job.code };
+				}
+				if (job.status === 'pending' && job.code) {
+					return { messageId: message.id, fileId: file.id, status: 'queued' };
+				}
+				if (job.status === 'pending' || job.status === 'processing') {
+					return { messageId: message.id, fileId: file.id, status: 'reading' };
+				}
+			}
+		}
+		return null;
+	});
 
 	/** A receipt's chip opens its panel, and closes it when it is showing (UI-8). */
 	function toggleReceipt(fileId: string) {
@@ -534,33 +635,20 @@
 
 	/**
 	 * The saved card that confirmed the receipt the panel is on, read from
-	 * the conversation (OEW-135). With one, the panel shows the saved
-	 * receipt and never mounts `ReceiptCanvas`, so it is not read again and
-	 * cannot be confirmed twice. A deleted row confirms nothing.
+	 * the conversation (OEW-135).
 	 */
 	const savedReceipt = $derived(
-		canvas?.kind === 'receipt'
-			? receiptCard(
-					messages.flatMap((message) =>
-						message.toolCalls.flatMap((call) => (call.card ? [call.card] : []))
-					),
-					canvas.id
-				)
-			: null
+		canvas?.kind === 'receipt' ? receiptCard(allCards, canvas.id) : null
 	);
 
-	/** The newest message of files alone that carries the receipt being read. */
-	const receiptNoteFor = $derived.by(() => {
-		const fileId = receiptStatus?.fileId;
-		if (!fileId) return null;
-		const sent = messages.findLast(
-			(message) =>
-				message.role === 'user' &&
-				message.content === '' &&
-				message.files.some((file) => file.id === fileId)
-		);
-		return sent?.id ?? null;
-	});
+	const activeCanvasJob = $derived(
+		canvas?.kind === 'receipt' ? (receiptJobsByFile[canvas.id] ?? null) : null
+	);
+
+	async function onCanvasReceiptSaved(_transactionId: string, jobId: string) {
+		await markReceiptJobSeen(jobId);
+		await invalidateAll();
+	}
 
 	/** A refused write, by code, shown in the panel rather than as a toast. */
 	let canvasError = $state<string | null>(null);
@@ -592,8 +680,6 @@
 
 			if (result.type !== 'success') return;
 
-			// The saved table answers the receipt from here on.
-			receiptStatus = null;
 			await closeCanvas();
 			const created = result.data?.data?.data?.id;
 			if (typeof created === 'string') {
@@ -639,14 +725,20 @@
 			onArtifact={openArtifact}
 			activeReceiptId={canvas?.kind === 'receipt' ? canvas.id : null}
 			onReceipt={toggleReceipt}
-			noteFor={receiptNoteFor}
+			noteFor={receiptNote?.messageId ?? null}
 		>
 			{#snippet emptyActions()}
 				<ChatSuggestions disabled={isActive(turn) || chatOff !== null} onSelect={send} />
 			{/snippet}
 			{#snippet note()}
-				{#if receiptStatus}
-					<ChatReceiptStatus status={receiptStatus.status} />
+				{#if receiptNote}
+					<ChatReceiptStatus
+						status={receiptNote.status}
+						code={receiptNote.code}
+						feature={receiptNote.feature}
+						onManualEntry={() => openCanvas('transaction', receiptNote.fileId)}
+						onRetry={() => startReceiptAutoSave(receiptNote.fileId)}
+					/>
 				{/if}
 			{/snippet}
 		</ChatMessages>
@@ -770,17 +862,11 @@
 	{:else}
 		<ReceiptCanvas
 			fileId={canvas?.kind === 'receipt' ? canvas.id : null}
-			fileName={data.canvasFile?.name ?? ''}
-			wallets={data.wallets}
-			categories={data.categories}
-			{baseCurrency}
-			saving={confirming}
-			errorCode={canvasError}
-			enhance={(node) => enhance(node, afterCreate)}
+			sessionId={data.conversation.id}
+			initialJob={activeCanvasJob}
 			onCancel={closeCanvas}
 			onManualEntry={() => openCanvas('transaction', canvas?.id ?? '')}
-			onParsed={(form) => (receiptForm = form)}
-			onStatus={onReceiptStatus}
+			onSaved={onCanvasReceiptSaved}
 		/>
 	{/if}
 </ChatCanvas>

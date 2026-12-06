@@ -61,9 +61,9 @@ pub struct Artifact {
     pub payload: Value,
 }
 
-/// How many artifacts one turn may hold. A turn has a step cap already;
-/// this keeps a misbehaving loop from growing memory regardless.
-pub const MAX_ARTIFACTS_PER_TURN: usize = 8;
+/// How many artifacts one turn may hold. Matches `MAX_CREATED_TRANSACTIONS_PER_TURN`
+/// (D130) so a multi-transaction chat list shows every saved card (OEW-143).
+pub const MAX_ARTIFACTS_PER_TURN: usize = 20;
 
 #[derive(Default)]
 struct Inner {

@@ -89,6 +89,7 @@ pub async fn enqueue(
     vault_file_id: &str,
     channel: &str,
     chat_id: Option<i64>,
+    session_id: Option<&str>,
 ) -> Result<ReceiptJobRow> {
     jobs::enqueue(
         &state.db,
@@ -99,6 +100,7 @@ pub async fn enqueue(
             vault_file_id,
             channel,
             chat_id,
+            session_id,
             first_attempt_at: Utc::now() + backoff(1),
         },
     )
@@ -106,13 +108,51 @@ pub async fn enqueue(
     .map_err(internal)
 }
 
+/// Queue a web receipt for immediate auto-save and wake the worker loop so
+/// it starts reading without waiting for the next tick (OEW-142).
+pub async fn enqueue_now(
+    state: &AppState,
+    workspace_id: &str,
+    user_id: &str,
+    vault_file_id: &str,
+    session_id: Option<&str>,
+) -> Result<ReceiptJobRow> {
+    let job = jobs::enqueue(
+        &state.db,
+        jobs::NewReceiptJob {
+            id: &cuid2::create_id(),
+            workspace_id,
+            user_id,
+            vault_file_id,
+            channel: CHANNEL_WEB,
+            chat_id: None,
+            session_id,
+            first_attempt_at: Utc::now(),
+        },
+    )
+    .await
+    .map_err(internal)?;
+    state.receipt_wake.notify_one();
+    Ok(job)
+}
+
 pub fn spawn(state: AppState) {
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(TICK);
         loop {
-            ticker.tick().await;
-            if let Err(error) = tick(&state).await {
-                tracing::warn!(%error, "receipt queue tick failed");
+            tokio::select! {
+                _ = ticker.tick() => {}
+                _ = state.receipt_wake.notified() => {}
+            }
+            loop {
+                match tick(&state).await {
+                    Ok(0) => break,
+                    Ok(_) => {}
+                    Err(error) => {
+                        tracing::warn!(%error, "receipt queue tick failed");
+                        break;
+                    }
+                }
             }
         }
     });
@@ -164,9 +204,13 @@ async fn run(state: &AppState, job: &ReceiptJobRow) -> Result<()> {
 
     match &next {
         Next::Done(transaction_id) => {
-            jobs::mark_done(&state.db, &job.id, transaction_id)
+            let marked = jobs::mark_done(&state.db, &job.id, transaction_id)
                 .await
                 .map_err(internal)?;
+            if !marked {
+                // Closed by another save while the reader was running (OEW-142).
+                return Ok(());
+            }
             tracing::info!(job = %job.id, attempts = job.attempts, "queued receipt saved");
         }
         Next::Retry(at, code) => {
@@ -192,10 +236,31 @@ async fn run(state: &AppState, job: &ReceiptJobRow) -> Result<()> {
     Ok(())
 }
 
-/// Tell the person how it ended, where they sent it. The web is told on its
-/// next page load (`GET /v1/receipts/notices`), so only Telegram is sent
-/// anything here. A message that does not arrive does not undo the save.
+/// Tell the person how it ended, where they sent it. A web chat receipt
+/// posts the saved card directly into its conversation (OEW-142); a message
+/// that does not arrive does not undo the save.
 async fn tell(state: &AppState, job: &ReceiptJobRow, read: &Read) {
+    if job.channel == CHANNEL_WEB {
+        if let (Some(session_id), Read::Saved { transaction_id, .. }) =
+            (job.session_id.as_deref(), read)
+        {
+            if let Err(error) = crate::ai::service::post_card(
+                &state.db,
+                &job.workspace_id,
+                session_id,
+                transaction_id,
+            )
+            .await
+            {
+                tracing::warn!(
+                    job = %job.id,
+                    code = error.code(),
+                    "saved receipt chat card failed"
+                );
+            }
+        }
+        return;
+    }
     if job.channel != CHANNEL_TELEGRAM {
         return;
     }
@@ -207,6 +272,7 @@ async fn tell(state: &AppState, job: &ReceiptJobRow, read: &Read) {
         Read::Saved {
             transaction_id,
             check,
+            ..
         } => match reply::saved(&state.db, &job.workspace_id, transaction_id, check).await {
             Ok(message) => bot
                 .client
@@ -297,6 +363,7 @@ mod tests {
         let read = Read::Saved {
             transaction_id: "t1".into(),
             check: vec![],
+            created: true,
         };
         assert_eq!(decide(&read, 3, at(0), at(2)), Next::Done("t1".into()));
     }
@@ -341,6 +408,7 @@ mod db_tests {
             vault_file_id: file,
             channel: "web",
             chat_id: None,
+            session_id: None,
             first_attempt_at: at,
         }
     }
@@ -579,5 +647,158 @@ mod db_tests {
             "the queue marks it done and tells the person, not the save"
         );
         assert!(audited(&pool, "receipt_job.closed").await.is_empty());
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_not_duplicate_when_panel_confirms_after_the_queue_saved(pool: PgPool) {
+        fixture(&pool).await;
+        jobs::enqueue(
+            &pool,
+            job("j1", "f1", Utc::now() - ChronoDuration::minutes(1)),
+        )
+        .await
+        .unwrap();
+        jobs::claim_due(&pool, 10).await.unwrap();
+
+        let files = files();
+        let queued = match transactions::create_read_receipt(&pool, reader(), receipt(&files), &[])
+            .await
+            .unwrap()
+        {
+            ReaderSave::Created(id) => id,
+            ReaderSave::Already(_) => panic!("expected first save to create"),
+        };
+        assert!(jobs::mark_done(&pool, "j1", &queued).await.unwrap());
+
+        // Panel confirms afterwards with source = receipt (or even web on a queued file).
+        let (again, created) =
+            transactions::create_with_id(&pool, reader(), None, receipt(&files), &[])
+                .await
+                .unwrap();
+        assert!(
+            !created,
+            "a late confirm must not write a second transaction"
+        );
+        assert_eq!(again.id, queued);
+        assert_eq!(saved_with_file(&pool, "f1").await, 1);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_not_duplicate_two_receipt_confirms_without_a_queue_row(pool: PgPool) {
+        fixture(&pool).await;
+        let files = files();
+
+        let (first, created_first) =
+            transactions::create_with_id(&pool, reader(), None, receipt(&files), &[])
+                .await
+                .unwrap();
+        let (second, created_second) =
+            transactions::create_with_id(&pool, reader(), None, receipt(&files), &[])
+                .await
+                .unwrap();
+
+        assert!(created_first);
+        assert!(!created_second);
+        assert_eq!(first.id, second.id);
+        assert_eq!(saved_with_file(&pool, "f1").await, 1);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_not_let_late_mark_done_overwrite_a_closed_job(pool: PgPool) {
+        fixture(&pool).await;
+        jobs::enqueue(
+            &pool,
+            job("j1", "f1", Utc::now() - ChronoDuration::minutes(1)),
+        )
+        .await
+        .unwrap();
+        jobs::claim_due(&pool, 10).await.unwrap();
+
+        let files = files();
+        let confirmed = transactions::create(&pool, Actor::web(WORKSPACE, USER), receipt(&files))
+            .await
+            .unwrap();
+        // Job is already closed to `confirmed.id` by `create`.
+        assert!(
+            !jobs::mark_done(&pool, "j1", &confirmed.id).await.unwrap(),
+            "mark_done only transitions processing rows"
+        );
+        assert_eq!(
+            job_row(&pool).await,
+            ("done".into(), Some(confirmed.id), true)
+        );
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_reset_a_failed_job_on_retry_and_keep_session_id(pool: PgPool) {
+        fixture(&pool).await;
+        sqlx::query(
+            "INSERT INTO ai_sessions (id, workspace_id, title)
+             VALUES ('s1', 'ws_rq', 'Receipt')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let mut initial = job("j1", "f1", Utc::now());
+        initial.session_id = Some("s1");
+        let created = jobs::enqueue(&pool, initial).await.unwrap();
+        assert_eq!(created.session_id.as_deref(), Some("s1"));
+
+        jobs::mark_failed(&pool, "j1", "AI_UNAVAILABLE")
+            .await
+            .unwrap();
+        let retried = jobs::enqueue(&pool, job("j2", "f1", Utc::now()))
+            .await
+            .unwrap();
+        assert_eq!(retried.id, "j1");
+        assert_eq!(retried.status, "pending");
+        assert_eq!(retried.attempts, 0);
+        assert_eq!(retried.last_error, None);
+        assert_eq!(retried.session_id.as_deref(), Some("s1"));
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_post_saved_card_into_the_chat_session_when_web_job_finishes(pool: PgPool) {
+        fixture(&pool).await;
+        sqlx::query(
+            "INSERT INTO ai_sessions (id, workspace_id, title)
+             VALUES ('s1', 'ws_rq', 'Receipt')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let files = files();
+        let tx = transactions::create(&pool, reader(), receipt(&files))
+            .await
+            .unwrap();
+
+        let mut j = job("j1", "f1", Utc::now());
+        j.session_id = Some("s1");
+        let row = jobs::enqueue(&pool, j).await.unwrap();
+
+        let state = crate::test_support::state(pool.clone(), "http://127.0.0.1:1");
+        super::tell(
+            &state,
+            &row,
+            &super::Read::Saved {
+                transaction_id: tx.id.clone(),
+                check: vec![],
+                created: true,
+            },
+        )
+        .await;
+
+        let conversation = crate::ai::service::get(&pool, WORKSPACE, "s1")
+            .await
+            .unwrap();
+        assert_eq!(conversation.session.title, "Warung");
+        assert_eq!(conversation.messages.len(), 1);
+        let card_tx = conversation.messages[0]
+            .attachments
+            .as_ref()
+            .and_then(|v| v["tool_calls"][0]["artifact"]["payload"]["transaction_id"].as_str());
+        assert_eq!(card_tx, Some(tx.id.as_str()));
     }
 }

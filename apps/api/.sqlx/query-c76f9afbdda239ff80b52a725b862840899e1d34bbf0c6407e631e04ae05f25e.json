@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE receipt_jobs\n           SET status = 'done', transaction_id = $2, last_error = NULL, updated_at = now()\n           WHERE id = $1 AND status = 'processing'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c76f9afbdda239ff80b52a725b862840899e1d34bbf0c6407e631e04ae05f25e"
+}

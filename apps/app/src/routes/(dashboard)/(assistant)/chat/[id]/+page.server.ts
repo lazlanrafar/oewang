@@ -6,6 +6,7 @@ import { filesFromAttachments } from '$lib/chat-tools';
 import { ApiError } from '$lib/server/api';
 import * as chat from '$lib/server/chat';
 import * as ledger from '$lib/server/ledger';
+import { receiptJobs, type ReceiptJob } from '$lib/server/receipts';
 import { readFile, type VaultFile } from '$lib/server/vault';
 
 import type { PageServerLoad } from './$types';
@@ -42,11 +43,15 @@ export const load: PageServerLoad = async ({ depends, params, url, locals }) => 
 
 		if (!conversation.data) error(404, 'SESSION_NOT_FOUND');
 
+		const files = await describeFiles(conversation.data.messages, token);
+		const jobs = await loadReceiptJobs(conversation.data.messages, token);
+
 		return {
 			conversation: conversation.data,
 			wallets: wallets.data ?? [],
 			categories: categories.data ?? [],
-			files: await describeFiles(conversation.data.messages, token),
+			files,
+			receiptJobs: jobs,
 			// The file the canvas is open on, so the panel can name it and
 			// the manual form can carry it as an attachment. A file that has
 			// gone leaves this null and the panel says so.
@@ -89,6 +94,23 @@ async function describeFiles(
 	);
 
 	return Object.fromEntries(found.filter((file) => file !== null).map((file) => [file.id, file]));
+}
+
+async function loadReceiptJobs(
+	messages: chat.ChatMessage[],
+	token?: string
+): Promise<ReceiptJob[]> {
+	const ids = new Set<string>();
+	for (const message of messages) {
+		if (message.role !== 'user' || message.content !== '') continue;
+		for (const file of filesFromAttachments(message.attachments)) ids.add(file.id);
+	}
+	if (ids.size === 0) return [];
+	try {
+		return (await receiptJobs([...ids], token)).data ?? [];
+	} catch {
+		return [];
+	}
 }
 
 /**

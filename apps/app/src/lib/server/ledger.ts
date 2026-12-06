@@ -284,9 +284,11 @@ export type ItemPurchase = {
 	currency_code: string;
 	/** The discount lines on this purchase's receipt, summed and negative, or null. */
 	transaction_discount: string | null;
+	/** `'item'` from `transaction_items`, `'transaction'` from a standalone expense. */
+	source?: 'item' | 'transaction';
 };
 
-/** `search`, `key`+`currency`, `sort`, `order` and `page`, passed straight through. */
+/** `search`, `key`+`currency`, `source`, `sort`, `order` and `page`, passed straight through. */
 export function listItems(query: URLSearchParams, token?: string): Promise<Envelope<ItemSummary[]>> {
 	return api<ItemSummary[]>({ path: '/v1/items', query, token });
 }
@@ -295,9 +297,11 @@ export function itemHistory(
 	key: string,
 	currency: string,
 	page: number,
-	token?: string
+	token?: string,
+	source?: string
 ): Promise<Envelope<ItemPurchase[]>> {
 	const query = new URLSearchParams({ key, currency, page: String(page), limit: '100' });
+	if (source && source !== 'all') query.set('source', source);
 	return api<ItemPurchase[]>({ path: '/v1/items/history', query, token });
 }
 

@@ -47,9 +47,10 @@ class Settings(BaseSettings):
     ai_extraction_budget_ms: int = 85_000
     extraction_call_timeout_secs: float = 75.0
     ai_max_steps: int = 8
-    # One turn's ceiling on generated tokens. A bound on the answer is also
-    # a bound on how long the user watches it arrive.
-    ai_max_output_tokens: int = 2048
+    # One turn's ceiling on generated tokens. Sized so up to 20 parallel
+    # create_transaction tool calls fit in one assistant message without
+    # truncating mid-JSON (OEW-143).
+    ai_max_output_tokens: int = 4096
     # One model call's ceiling, in seconds, and how often the SDK retries a
     # transport failure before the call counts as a failed pass.
     model_timeout_secs: float = 20.0

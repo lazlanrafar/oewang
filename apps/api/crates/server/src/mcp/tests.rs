@@ -518,6 +518,7 @@ fn state(pool: &PgPool) -> crate::state::AppState {
             crate::passkeys::service::relying_party(&config.app_url, &config.android_origins)
                 .unwrap(),
         ),
+        receipt_wake: Arc::new(tokio::sync::Notify::new()),
         config: Arc::new(config),
     }
 }

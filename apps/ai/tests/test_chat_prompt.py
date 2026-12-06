@@ -181,3 +181,12 @@ def test_a_turn_with_files_is_told_the_receipt_panel_reads_them() -> None:
         channel="telegram",
         attachments=[receipt],
     )
+
+
+# OEW-143
+def test_prompt_instructs_parallel_multi_transaction_batching_and_idr_shorthand() -> None:
+    prompt = build_system_prompt(role="admin", context=CONTEXT, settings=AgentSettings())
+
+    assert "call\n   create_transaction in parallel in a single round" in prompt
+    assert 'small bare numbers under 1000 (e.g. "40k", "56", "5")' in prompt
+    assert "ask with present_choices before saving any" in prompt

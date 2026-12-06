@@ -4,7 +4,7 @@
 modules. Do not edit by hand: change the configuration and run it
 again.** CI runs `--check` and fails when this file is stale.
 
-Last generated 2026-11-28.
+Last generated 2026-12-06.
 
 A value shown as `secret` is never printed, logged or committed
 (OPS-3). `required` means the process refuses to start without it.
@@ -82,7 +82,7 @@ Read by `apps/ai/app/config.py`. This process is never given
 | `AI_BASE_URL` | `""` |
 | `AI_CHAT_MODEL` | `"claude-sonnet-5-5"` |
 | `AI_EXTRACTION_BUDGET_MS` | `85_000` |
-| `AI_MAX_OUTPUT_TOKENS` | `2048` |
+| `AI_MAX_OUTPUT_TOKENS` | `4096` |
 | `AI_MAX_STEPS` | `8` |
 | `AI_QUALITY_THRESHOLD` | `70` |
 | `AI_SERVICE_API_KEY` | secret |

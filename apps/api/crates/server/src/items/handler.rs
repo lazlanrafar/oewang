@@ -5,7 +5,7 @@ use axum::{
     Json,
 };
 use oewang_db::repositories::items::{
-    ItemFilters, ItemPurchaseRow, ItemSort, ItemSortField, ItemSummaryRow,
+    ItemFilters, ItemPurchaseRow, ItemSort, ItemSortField, ItemSource, ItemSummaryRow,
 };
 use oewang_domain::{validate_currency_code, AppError, Envelope, Page, PageMeta};
 use rust_decimal::Decimal;
@@ -25,6 +25,8 @@ pub struct ItemListQuery {
     pub key: Option<String>,
     /// Items paid for in this currency; with `key`, that one item.
     pub currency: Option<String>,
+    /// `all` (default), `items` (from line items), or `transactions` (standalone expenses).
+    pub source: Option<String>,
     /// `last_bought_at` (default), `name`, `purchases` or `last_price`.
     pub sort: Option<String>,
     /// `desc` (default for `last_bought_at`) or `asc`.
@@ -74,8 +76,21 @@ impl ItemListQuery {
 pub struct HistoryQuery {
     pub key: String,
     pub currency: String,
+    pub source: Option<String>,
     pub page: Option<u32>,
     pub limit: Option<u32>,
+}
+
+fn parse_source(value: &Option<String>) -> oewang_domain::Result<ItemSource> {
+    match non_empty(value) {
+        None | Some("all") => Ok(ItemSource::All),
+        Some("items") => Ok(ItemSource::Items),
+        Some("transactions") => Ok(ItemSource::Transactions),
+        Some(_) => Err(AppError::validation([(
+            "source",
+            "Use all, items or transactions.",
+        )])),
+    }
 }
 
 fn non_empty(value: &Option<String>) -> Option<&str> {
@@ -154,6 +169,9 @@ pub struct PurchaseView {
     /// or null. Not attributed to this item (D97).
     #[serde(with = "rust_decimal::serde::str_option")]
     pub transaction_discount: Option<Decimal>,
+    /// `"item"` when from `transaction_items`, `"transaction"` when from a
+    /// standalone itemless expense (OEW-144).
+    pub source: String,
 }
 
 impl From<ItemPurchaseRow> for PurchaseView {
@@ -172,6 +190,7 @@ impl From<ItemPurchaseRow> for PurchaseView {
             amount: row.amount,
             currency_code: row.currency_code,
             transaction_discount: row.transaction_discount,
+            source: row.source,
         }
     }
 }
@@ -186,10 +205,12 @@ pub async fn list(
 
     let result = async {
         let currency = query.currency()?;
+        let source = parse_source(&query.source)?;
         let filters = ItemFilters {
             search: non_empty(&query.search),
             key: non_empty(&query.key),
             currency: currency.as_deref(),
+            source,
         };
         let sort = query.sort()?;
         let page = Page::new(query.page, query.limit);
@@ -219,13 +240,14 @@ pub async fn history(
 
     let result = async {
         let currency = validate_currency_code("currency", &query.currency)?;
+        let source = parse_source(&query.source)?;
         let key = query.key.trim();
         if key.is_empty() {
             return Err(AppError::validation([("key", "Name the item.")]));
         }
         let page = Page::new(query.page, query.limit);
         let (rows, total) =
-            service::history(&state.db, &auth.workspace_id, key, &currency, page).await?;
+            service::history(&state.db, &auth.workspace_id, key, &currency, source, page).await?;
         Ok::<_, AppError>((rows, total, page))
     }
     .await;

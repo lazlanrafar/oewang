@@ -139,41 +139,36 @@ Workspace-level `custom_instructions` and `response_language` from `ai_agent_set
 
 The capture path that makes the assistant worth using (AI-1 to AI-3).
 
-1. The user attaches a photo, from the chat input or from the transactions page's **Scan a receipt** button. Both open the same dropzone, so there is one upload path (D23).
-2. The file uploads to `POST /v1/vault/files` and gets a `vault_file_id`.
-3. The web app posts that id to its own `/transactions/receipt`, which calls `POST /v1/ai/receipt/parse`. The browser never calls the API (D5), and the bytes are already in the vault, so only an id travels on this hop.
-4. The API calls the AI service, which returns a structured draft: merchant, date, total, subtotal, tax, currency, line items.
-5. The API returns the draft, the file id and a `quality` report. **Nothing is persisted as a transaction** (AI-2).
-6. The confirmation sheet opens in the [canvas](#canvas) with every field editable. The wallet defaults to the workspace default (WAL-3); the category is preselected when the parsed merchant or a line item matches an existing one, as a whole word and never from an income category. The line items are an editable compact table, the [saved table](#saved-transaction-cards)'s shape: Item, Qty, an in-cell clearable Category picker prefilled with the scan's proposal, a right-aligned Amount kept as a string (D12), and a ⋯ menu with Remove. The cells are `atoms/input`'s `in-cell` and `in-cell-figure` variants; Tab moves across a row, then down. On a phone the table scrolls sideways inside the panel (UI-6).
-7. Confirming posts to `/transactions?/confirmReceipt`, which calls `POST /v1/transactions` with `attachment_ids` and then adds the line items one by one. The create route takes attachments but not items. In the chat's canvas the conversation then answers with the [saved table](#saved-transaction-cards): the page posts `/chat?/card` with the new id, which calls `POST /v1/ai/sessions/{id}/cards`. The manual form in the same canvas does the same. The transactions page's own Scan a receipt has no conversation and posts nothing more.
-8. Cancelling leaves the uploaded file and creates nothing.
+1. The user attaches one or more photos in chat (or uses **Scan a receipt** on Transactions). Both upload through `/vault/files` to `POST /v1/vault/files` (D23).
+2. Sending a bare photo message in chat stores the user message via `POST /v1/ai/sessions/{id}/files` and posts each `vault_file_id` (plus `session_id`) to `/transactions/receipt`, which calls `POST /v1/receipts/pending` with `immediate: true` (D131). The API checks `receipt_scan` and token quota up front, enqueues the job for immediate execution, wakes the worker via `tokio::sync::Notify`, and answers `202` in milliseconds so no proxy timeout cuts off a slow OCR read.
+3. The queue worker runs `receipts::service::read_and_save` (shared with Telegram, D86, D95): extraction reads the file with no tools (D24), the API checks arithmetic (D30), tidies merchant and item names (D129), picks the transaction category separately from item categories (D132), saves to the default or matching-currency wallet via `create_read_receipt`, and appends the [saved table](#saved-transaction-cards) to `session_id` via `ai::service::post_card`.
+4. While a job is `pending` or `processing`, the chat page loads its state on server render and polls `/transactions/receipt?files=...` every 2 seconds, showing `chat/chat-receipt-status.svelte` under the photo message. Reloading mid-read keeps the status and resumes polling. Once `done`, the saved table appears inline (where the user can edit category, item categories, wallet or delete) and the job is marked seen; if the user navigated away first, the next layout load shows the saved toast.
+5. Unreadable, no-account or foreign-currency receipts end the job as `failed` with their code (`RECEIPT_UNREADABLE`, `NO_ACCOUNT`, `CURRENCY_MISMATCH`), offering **Enter it by hand** (`?canvas=transaction&id={file}` with the photo still attached, AI-3) and **Retry** where appropriate. Busy reader errors (`AI_UNAVAILABLE`, `EXTRACTION_NO_ANSWER`) stay queued with exponential backoff up to 24 hours (D95, AI-12).
+6. Clicking a saved receipt's **Receipt** chip opens `chat/chat-receipt-saved.svelte` (read-only image preview, saved fields, items, and link to Transactions); clicking an unfinished or failed receipt's chip opens the status panel. `POST /v1/ai/receipt/parse` remains for the mobile app.
 
 **Files sent with no words start no turn** (OEW-135). The model cannot read a file (D24), so a turn for a bare photo only got "I have not received an attachment" while the panel was reading it. The page posts `/chat?/files` instead of the stream, which calls `POST /v1/ai/sessions/{id}/files`: the user message is stored with its files and an empty text, and nothing answers it. An empty message never reaches the model later either, because the history drops blank rows. Regenerate asks the last message that had words.
 
 **The conversation says what the panel is doing** (OEW-135). A read takes 30 to 80 seconds on the gateway, and with no turn running the page looked idle. Under the newest files-only message that carries the file the panel is reading, the page shows one line on the assistant's side, `chat/chat-receipt-status.svelte`. It is not a message and nothing stores it:
 
-| Panel | Line |
+| State | Line |
 |---|---|
-| Reading | A spinner and "Reading the receipt. A long one can take a minute." |
-| Read | "Read it. Check the receipt on the right and confirm." |
+| Reading | A spinner and "Reading and saving the receipt. A long one can take a minute." |
 | Queued (D95) | "The reader is busy. Your receipt is kept and will be saved automatically; I'll show it here." |
-| Unreadable | "I couldn't read it. Enter it by hand on the right." |
+| Failed | Exact refusal message (`RECEIPT_UNREADABLE`, `NO_ACCOUNT`, `CURRENCY_MISMATCH`, plan refusal) with **Enter it by hand** and **Retry** where appropriate |
 
-The state is the panel's own: `ReceiptCanvas` reports each read through `onStatus(fileId, status)`, and the page keeps the last one after the panel closes, so the receipt is read once. A read that fails outright shows nothing here; the panel says why and offers a retry. A confirmed create clears the line, and the saved table takes its place. A reload reads the receipt again when the URL still opens the panel, so the line comes back with it.
+The status is backed by `receipt_jobs` (loaded on page load and polled every 2 seconds while `pending` or `processing`), so reloading mid-read keeps the status and resumes polling until the saved table lands (D131).
 
-**The receipt's chip opens it** (OEW-135). A files-only message shows each file as a **Receipt** chip rather than a plain file chip, and the status line has no button of its own. The chip has one behaviour whether the receipt is confirmed or not: the `PanelRight` icon, the label "Receipt", pressed (`aria-pressed`) while `?canvas=receipt&id=<file>` is open, the same `chat/chat-canvas-chip.svelte` the analysis toggles use. A click opens the panel, or closes it when it is showing, through the URL (UI-8). It never leaves the chat.
+**The receipt's chip opens it** (OEW-135). A files-only message shows each file as a **Receipt** chip rather than a plain file chip. The chip toggles `?canvas=receipt&id=<file>` (`PanelRight` icon, label "Receipt", `aria-pressed` while open) without leaving the chat.
 
 What the panel shows depends on the receipt:
 
 | Receipt | Panel |
 |---|---|
-| Not confirmed | "Check this receipt": `ReceiptCanvas` reads the receipt and shows the confirmation sheet, as above |
-| Confirmed | "Receipt saved", `chat/chat-receipt-saved.svelte`: the receipt image (the server-made thumbnail, as the vault tiles show it; the full file streamed into a read-only panel failed to decode), the saved name, amount, category, wallet and date, the items as the chat's compact items table without pickers, and an "Open in Transactions" button to `/transactions?detail=<transaction id>`. Read-only; changes happen in the chat table or on the transactions page |
-| File deleted | The vault can no longer describe the file (it was deleted): an empty state, "This receipt is no longer in the vault", rather than a read that could only fail. A transaction saved from it stays in Transactions. |
+| Reading or failed | `ReceiptCanvas`: live auto-save status, manual entry fallback (`?canvas=transaction&id=<file>`), and retry for retryable failures |
+| Saved | "Receipt saved", `chat/chat-receipt-saved.svelte`: the receipt thumbnail, the saved name, amount, category, wallet and date, the items table without pickers, and an "Open in Transactions" button to `/transactions?detail=<transaction id>`. Read-only; changes happen in the chat table or on the transactions page |
+| File deleted | The vault can no longer describe the file (it was deleted): an empty state, "This receipt is no longer in the vault". A transaction saved from it stays in Transactions. |
 
-"Confirmed" is read from the conversation, not kept in the page: a live [saved card](#saved-transaction-cards) whose `attachment_ids` carry the file (`receiptCard` in `src/lib/transaction-card.ts`). The chat page derives it for the file in the URL and, when there is one, renders the saved view instead of mounting `ReceiptCanvas`, so a confirmed receipt is never read again (a read takes a minute) and cannot be confirmed twice. A deleted transaction confirms nothing, so its receipt's panel goes back to the confirmation sheet. A message with typed words keeps plain file chips, which open the file in a dialog.
-
-One promise in the queued line is not kept yet: the queue's later save is told by the next page's toast (`GET /v1/receipts/notices`), not by a message in this conversation.
+"Saved" is read from the conversation's live [saved card](#saved-transaction-cards) carrying the file (`receiptCard` in `src/lib/transaction-card.ts`). When the queue finishes a web chat job, it posts that saved card directly into `receipt_jobs.session_id` (`ai::service::post_card`), so both immediate and delayed queue saves appear in the conversation (D131). A message with typed words keeps plain file chips, which open the file in a dialog.
 
 **Files sent with words** start a turn as before, and the turn's prompt names each file by type and id and says the receipt panel reads it, so the model never asks for a re-upload ([system prompt](../ai/service.md#system-prompt)).
 

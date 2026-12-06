@@ -228,6 +228,7 @@ async fn main() -> anyhow::Result<()> {
         rate_limits,
         telegram,
         webauthn,
+        receipt_wake: Arc::new(tokio::sync::Notify::new()),
     };
 
     spawn_rate_refresher(state.clone());
@@ -698,6 +699,7 @@ fn protected_routes(state: AppState) -> Router<AppState> {
             "/v1/receipts/pending",
             post(receipts::handler::queue_receipt),
         )
+        .route("/v1/receipts/jobs", get(receipts::handler::list_jobs))
         .route("/v1/receipts/notices", get(receipts::handler::notices))
         .route(
             "/v1/receipts/notices/seen",

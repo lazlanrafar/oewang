@@ -421,10 +421,33 @@ async function send<T>(options: RequestOptions, active: Session): Promise<Envelo
 
 	const raw = await response.text();
 	if (!raw) {
+		if (!response.ok) {
+			throw new ApiError(response.status, {
+				code: response.status === 408 ? 'EXTRACTION_NO_ANSWER' : 'AI_UNAVAILABLE',
+				message: response.statusText || 'Empty error response',
+				request_id: requestId
+			});
+		}
 		return { data: null, error: null, meta: { request_id: requestId } };
 	}
 
-	const parsed = JSON.parse(raw);
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	let parsed: any;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		if (!response.ok) {
+			throw new ApiError(response.status, {
+				code:
+					response.status === 408 || response.status === 504
+						? 'EXTRACTION_NO_ANSWER'
+						: 'AI_UNAVAILABLE',
+				message: response.statusText || 'Non-JSON error response',
+				request_id: requestId
+			});
+		}
+		throw new owe1.Owe1Error('invalid JSON response from API');
+	}
 
 	// Transport errors answer in plaintext: the caller may hold no key.
 	const sealed = 'n' in parsed && 'c' in parsed;
