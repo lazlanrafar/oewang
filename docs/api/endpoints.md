@@ -417,8 +417,8 @@ Every line item across the workspace's live transactions, read only (D97).
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET | `/v1/items` | any | One row per item, paged (ITM-1). Query: `search`, `currency` (items paid for in it), `key` (one exact item, needs `currency`), `sort` `last_bought_at` (default, newest first), `name`, `purchases` or `last_price`, `order`, `page`, `limit` |
-| GET | `/v1/items/history` | any | One item's purchases, newest first, paged (ITM-2). Query: `key`, `currency` (both required), `page`, `limit` |
+| GET | `/v1/items` | any | One row per item, paged (ITM-1, D134). Merges `transaction_items` and standalone itemless expense transactions (excluding debt payments). Query: `search`, `currency` (items paid for in it), `key` (one exact item, needs `currency`), `source` (`all` default, `items`, `transactions`), `sort` `last_bought_at` (default, newest first), `name`, `purchases` or `last_price`, `order`, `page`, `limit` |
+| GET | `/v1/items/history` | any | One item's purchases, newest first, paged (ITM-2, D134). Each row carries `source` (`item` or `transaction`). Query: `key`, `currency` (both required), `source` (`all`, `items`, `transactions`), `page`, `limit` |
 
 An item row is `{id, key, name, currency_code, purchases, last_bought_at, last_price, last_quantity, last_unit, last_transaction_id, last_discount, min_price, max_price}`; `id` is `{currency_code}:{key}`. A purchase row is `{id, transaction_id, transaction_name, wallet_name, date, name, brand, quantity, unit, price, amount, currency_code, transaction_discount}`. `price` is one unit's price: `unit_price`, else `amount / quantity`, else `amount`.
 

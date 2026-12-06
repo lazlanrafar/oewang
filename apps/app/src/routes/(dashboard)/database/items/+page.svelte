@@ -58,8 +58,8 @@
 		});
 	}
 
-	/** The search and the currency facet, in the URL; a change starts at page one. */
-	const bar = filterBar({ currency: 'currency' }, { resetPage: true });
+	/** The search, currency and source facets, in the URL; a change starts at page one. */
+	const bar = filterBar({ currency: 'currency', source: 'source' }, { resetPage: true });
 
 	const lists = workspaceLists();
 	const currencyOptions = $derived(
@@ -67,8 +67,12 @@
 			.sort()
 			.map((code) => ({ id: code, name: code }))
 	);
+	const sourceOptions = $derived([
+		{ id: 'items', name: t('items.source_items') },
+		{ id: 'transactions', name: t('items.source_transactions') }
+	]);
 
-	const clear = () => writeParams({ search: null, currency: null, page: null });
+	const clear = () => writeParams({ search: null, currency: null, source: null, page: null });
 
 	const sheetOpen = $derived(data.open !== null);
 </script>
@@ -88,6 +92,12 @@
 						label: t('accounts.currency'),
 						options: currencyOptions,
 						multiple: false
+					},
+					{
+						id: 'source',
+						label: t('items.source_label'),
+						options: sourceOptions,
+						multiple: false
 					}
 				]}
 				placeholder={t('items.search_placeholder')}
@@ -99,7 +109,7 @@
 	</div>
 
 	<DatabaseItemsDataTable
-		loading={reloading(['search', 'currency', 'sort', 'order'])}
+		loading={reloading(['search', 'currency', 'source', 'sort', 'order'])}
 		class="min-h-0 flex-1"
 		items={held.rows}
 		{sort}

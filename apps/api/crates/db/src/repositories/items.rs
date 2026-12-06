@@ -40,6 +40,18 @@ const DISCOUNT: &str = "(SELECT sum(d.amount) FROM transaction_items d \
      WHERE d.transaction_id = i.transaction_id AND d.workspace_id = i.workspace_id \
        AND d.deleted_at IS NULL AND d.amount < 0)";
 
+/// Which purchases to include in the items database (OEW-144).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ItemSource {
+    /// Both `transaction_items` rows and standalone expense transactions.
+    #[default]
+    All,
+    /// Only rows from `transaction_items` (receipts and itemized entries).
+    Items,
+    /// Only standalone expense transactions that carry no live line items.
+    Transactions,
+}
+
 /// Which items, before paging.
 #[derive(Debug, Default)]
 pub struct ItemFilters<'a> {
@@ -50,6 +62,8 @@ pub struct ItemFilters<'a> {
     pub key: Option<&'a str>,
     /// Items paid for in this currency.
     pub currency: Option<&'a str>,
+    /// Whether to include line items, standalone expenses, or both.
+    pub source: ItemSource,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,37 +134,97 @@ pub struct ItemPurchaseRow {
     pub currency_code: String,
     /// The discount lines on this purchase's receipt, summed; negative.
     pub transaction_discount: Option<Decimal>,
+    /// `"item"` when from `transaction_items`, `"transaction"` when from a
+    /// standalone itemless expense (OEW-144).
+    pub source: String,
 }
 
-/// The rows every query here starts from: live items on live transactions
-/// in one workspace, with the paying wallet's currency.
-fn push_purchases<'a>(
+/// Append the CTE body `entries` holding every matching purchase row across
+/// line items and/or standalone expense transactions (OEW-144).
+fn push_entries<'a>(
     builder: &mut QueryBuilder<sqlx::Postgres>,
     workspace_id: &'a str,
     filters: &ItemFilters<'a>,
 ) {
-    builder.push(
-        " FROM transaction_items i
-          JOIN transactions t
-            ON t.id = i.transaction_id AND t.workspace_id = i.workspace_id
-          JOIN wallets w
-            ON w.id = t.wallet_id AND w.workspace_id = t.workspace_id
-          WHERE i.workspace_id = ",
-    );
-    builder.push_bind(workspace_id);
-    builder.push(" AND i.deleted_at IS NULL AND t.deleted_at IS NULL AND i.amount >= 0");
+    let include_items = matches!(filters.source, ItemSource::All | ItemSource::Items);
+    let include_transactions = matches!(filters.source, ItemSource::All | ItemSource::Transactions);
 
-    if let Some(search) = filters.search {
-        builder.push(format_args!(" AND {KEY} ILIKE "));
-        builder.push_bind(super::contains_pattern(search));
+    if include_items {
+        builder.push(format!(
+            "SELECT i.id, {KEY} AS key, i.name, t.id AS transaction_id,
+                    t.name AS transaction_name, w.name AS wallet_name, w.currency_code,
+                    t.date, i.created_at, i.brand, i.quantity, i.unit,
+                    {PRICE} AS price, i.amount, {DISCOUNT} AS discount,
+                    'item'::text AS source
+             FROM transaction_items i
+             JOIN transactions t
+               ON t.id = i.transaction_id AND t.workspace_id = i.workspace_id
+             JOIN wallets w
+               ON w.id = t.wallet_id AND w.workspace_id = t.workspace_id
+             WHERE i.workspace_id = "
+        ));
+        builder.push_bind(workspace_id);
+        builder.push(" AND i.deleted_at IS NULL AND t.deleted_at IS NULL AND i.amount >= 0");
+
+        if let Some(search) = filters.search {
+            builder.push(format_args!(" AND {KEY} ILIKE "));
+            builder.push_bind(super::contains_pattern(search));
+        }
+        if let Some(key) = filters.key {
+            builder.push(format_args!(" AND {KEY} = "));
+            builder.push_bind(key);
+        }
+        if let Some(currency) = filters.currency {
+            builder.push(" AND w.currency_code = ");
+            builder.push_bind(currency);
+        }
     }
-    if let Some(key) = filters.key {
-        builder.push(format_args!(" AND {KEY} = "));
-        builder.push_bind(key);
+
+    if include_items && include_transactions {
+        builder.push(" UNION ALL ");
     }
-    if let Some(currency) = filters.currency {
-        builder.push(" AND w.currency_code = ");
-        builder.push_bind(currency);
+
+    if include_transactions {
+        builder.push(
+            "SELECT t.id, lower(btrim(t.name)) AS key, t.name, t.id AS transaction_id,
+                    t.name AS transaction_name, w.name AS wallet_name, w.currency_code,
+                    t.date, t.created_at, NULL::text AS brand,
+                    NULL::numeric AS quantity, NULL::text AS unit,
+                    t.amount AS price, t.amount, NULL::numeric AS discount,
+                    'transaction'::text AS source
+             FROM transactions t
+             JOIN wallets w
+               ON w.id = t.wallet_id AND w.workspace_id = t.workspace_id
+             WHERE t.workspace_id = ",
+        );
+        builder.push_bind(workspace_id);
+        builder.push(
+            " AND t.deleted_at IS NULL AND t.type = 'expense' AND t.amount >= 0
+              AND t.name IS NOT NULL AND btrim(t.name) <> ''
+              AND NOT EXISTS (
+                  SELECT 1 FROM transaction_items ti
+                  WHERE ti.transaction_id = t.id AND ti.workspace_id = t.workspace_id
+                    AND ti.deleted_at IS NULL
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM debt_payments dp
+                  WHERE dp.transaction_id = t.id AND dp.workspace_id = t.workspace_id
+                    AND dp.deleted_at IS NULL
+              )",
+        );
+
+        if let Some(search) = filters.search {
+            builder.push(" AND lower(btrim(t.name)) ILIKE ");
+            builder.push_bind(super::contains_pattern(search));
+        }
+        if let Some(key) = filters.key {
+            builder.push(" AND lower(btrim(t.name)) = ");
+            builder.push_bind(key);
+        }
+        if let Some(currency) = filters.currency {
+            builder.push(" AND w.currency_code = ");
+            builder.push_bind(currency);
+        }
     }
 }
 
@@ -163,19 +237,18 @@ pub async fn list_items(
     limit: i64,
     offset: i64,
 ) -> Result<Vec<ItemSummaryRow>, sqlx::Error> {
-    let mut builder = QueryBuilder::new(format!(
-        "WITH purchases AS (
-             SELECT {KEY} AS key, i.name, w.currency_code, t.date,
-                    t.id AS transaction_id, i.quantity, i.unit,
-                    {PRICE} AS price, {DISCOUNT} AS discount,
-                    row_number() OVER (
-                        PARTITION BY {KEY}, w.currency_code
-                        ORDER BY t.date DESC, i.created_at DESC, i.id DESC
-                    ) AS recency"
-    ));
-    push_purchases(&mut builder, workspace_id, filters);
+    let mut builder = QueryBuilder::new("WITH entries AS (");
+    push_entries(&mut builder, workspace_id, filters);
     builder.push(
-        "), items AS (
+        "), purchases AS (
+             SELECT key, name, currency_code, date, transaction_id, quantity, unit,
+                    price, discount,
+                    row_number() OVER (
+                        PARTITION BY key, currency_code
+                        ORDER BY date DESC, created_at DESC, id DESC
+                    ) AS recency
+             FROM entries
+         ), items AS (
              SELECT key, currency_code,
                     max(name) FILTER (WHERE recency = 1) AS name,
                     count(*) AS purchases,
@@ -206,9 +279,10 @@ pub async fn count_items(
     workspace_id: &str,
     filters: &ItemFilters<'_>,
 ) -> Result<i64, sqlx::Error> {
-    let mut builder = QueryBuilder::new("SELECT count(*) FROM (SELECT 1");
-    push_purchases(&mut builder, workspace_id, filters);
-    builder.push(format_args!(" GROUP BY {KEY}, w.currency_code) items"));
+    let mut builder = QueryBuilder::new("WITH entries AS (");
+    push_entries(&mut builder, workspace_id, filters);
+    builder
+        .push(") SELECT count(*) FROM (SELECT 1 FROM entries GROUP BY key, currency_code) items");
 
     builder.build_query_scalar().fetch_one(executor).await
 }
@@ -219,6 +293,7 @@ pub async fn list_purchases(
     workspace_id: &str,
     key: &str,
     currency_code: &str,
+    source: ItemSource,
     limit: i64,
     offset: i64,
 ) -> Result<Vec<ItemPurchaseRow>, sqlx::Error> {
@@ -226,15 +301,18 @@ pub async fn list_purchases(
         search: None,
         key: Some(key),
         currency: Some(currency_code),
+        source,
     };
-    let mut builder = QueryBuilder::new(format!(
-        "SELECT i.id, t.id AS transaction_id, t.name AS transaction_name,
-                w.name AS wallet_name, t.date, i.name, i.brand, i.quantity, i.unit,
-                {PRICE} AS price, i.amount, w.currency_code,
-                {DISCOUNT} AS transaction_discount"
-    ));
-    push_purchases(&mut builder, workspace_id, &filters);
-    builder.push(" ORDER BY t.date DESC, i.created_at DESC, i.id DESC LIMIT ");
+    let mut builder = QueryBuilder::new("WITH entries AS (");
+    push_entries(&mut builder, workspace_id, &filters);
+    builder.push(
+        ") SELECT id, transaction_id, transaction_name, wallet_name, date, name, brand,
+                  quantity, unit, price, amount, currency_code,
+                  discount AS transaction_discount, source
+           FROM entries
+           ORDER BY date DESC, created_at DESC, id DESC
+           LIMIT ",
+    );
     builder.push_bind(limit);
     builder.push(" OFFSET ");
     builder.push_bind(offset);
@@ -247,14 +325,17 @@ pub async fn count_purchases(
     workspace_id: &str,
     key: &str,
     currency_code: &str,
+    source: ItemSource,
 ) -> Result<i64, sqlx::Error> {
     let filters = ItemFilters {
         search: None,
         key: Some(key),
         currency: Some(currency_code),
+        source,
     };
-    let mut builder = QueryBuilder::new("SELECT count(*)");
-    push_purchases(&mut builder, workspace_id, &filters);
+    let mut builder = QueryBuilder::new("WITH entries AS (");
+    push_entries(&mut builder, workspace_id, &filters);
+    builder.push(") SELECT count(*) FROM entries");
 
     builder.build_query_scalar().fetch_one(executor).await
 }

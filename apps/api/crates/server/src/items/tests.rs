@@ -5,7 +5,7 @@
 use std::str::FromStr;
 
 use chrono::{TimeZone, Utc};
-use oewang_db::repositories::items::{ItemFilters, ItemSort, ItemSortField};
+use oewang_db::repositories::items::{ItemFilters, ItemSort, ItemSortField, ItemSource};
 use oewang_domain::{ledger::TransactionType, Page};
 use rust_decimal::Decimal;
 use sqlx::PgPool;
@@ -197,10 +197,16 @@ async fn should_group_by_name_and_currency_and_price_each_purchase(pool: PgPool)
     assert_eq!(idr.min_price, decimal("14000"));
     assert_eq!(idr.max_price, decimal("15500"));
 
-    let (history, count) =
-        service::history(&pool, WORKSPACE, "beras", "IDR", Page::new(None, None))
-            .await
-            .unwrap();
+    let (history, count) = service::history(
+        &pool,
+        WORKSPACE,
+        "beras",
+        "IDR",
+        ItemSource::All,
+        Page::new(None, None),
+    )
+    .await
+    .unwrap();
     assert_eq!(count, 3);
     let prices: Vec<_> = history
         .iter()
@@ -319,9 +325,185 @@ async fn should_leave_discounts_out_and_report_them_per_receipt(pool: PgPool) {
     let sunco = rows.iter().find(|row| row.key == "sunco 2l").unwrap();
     assert_eq!(sunco.last_discount, Some(decimal("-16000")));
 
-    let (history, _) = service::history(&pool, WORKSPACE, "zen 725", "IDR", Page::new(None, None))
-        .await
-        .unwrap();
+    let (history, _) = service::history(
+        &pool,
+        WORKSPACE,
+        "zen 725",
+        "IDR",
+        ItemSource::All,
+        Page::new(None, None),
+    )
+    .await
+    .unwrap();
     let discounts: Vec<_> = history.iter().map(|row| row.transaction_discount).collect();
     assert_eq!(discounts, [None, Some(decimal("-16000"))]);
+}
+
+/// Standalone expense transactions without line items appear in `/v1/items`
+/// and merge into price history with matching receipt line items (OEW-144).
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_include_standalone_expenses_and_filter_by_source(pool: PgPool) {
+    fixture(&pool).await;
+
+    async fn standalone(
+        pool: &PgPool,
+        kind: TransactionType,
+        name: Option<&str>,
+        amount: &str,
+        day: u32,
+    ) -> oewang_db::repositories::transactions::TransactionRow {
+        ledger::create(
+            pool,
+            Actor::web(WORKSPACE, USER),
+            TransactionInput {
+                kind,
+                wallet_id: "w_idr",
+                to_wallet_id: None,
+                category_id: None,
+                amount: decimal(amount),
+                to_amount: None,
+                original_amount: None,
+                original_currency_code: None,
+                exchange_rate: None,
+                requested_base_rate: None,
+                date: Utc.with_ymd_and_hms(2026, 11, day, 9, 0, 0).unwrap(),
+                name,
+                description: None,
+                attachment_ids: None,
+            },
+        )
+        .await
+        .unwrap()
+    }
+
+    // Standalone expense ("Teh Poci" at 4000) + receipt line item ("Teh Poci" at 4500).
+    let tx_standalone =
+        standalone(&pool, TransactionType::Expense, Some("Teh Poci"), "4000", 1).await;
+    buy(
+        &pool,
+        WORKSPACE,
+        "w_idr",
+        2,
+        &[item("Teh Poci", Some("1"), Some("4500"), "4500")],
+    )
+    .await;
+    // Standalone expense that later gets a line item must not double-count.
+    let tx_later_itemized =
+        standalone(&pool, TransactionType::Expense, Some("Mr DIY"), "56000", 3).await;
+    ledger::add_item(
+        &pool,
+        Actor::web(WORKSPACE, USER),
+        &tx_later_itemized.id,
+        item("Baterai AA", Some("1"), Some("56000"), "56000"),
+    )
+    .await
+    .unwrap();
+    // Income, nameless expense, and debt payment must stay out.
+    standalone(&pool, TransactionType::Income, Some("Gaji"), "5000000", 4).await;
+    standalone(&pool, TransactionType::Expense, None, "10000", 5).await;
+    let tx_debt = standalone(
+        &pool,
+        TransactionType::Expense,
+        Some("Bayar Hutang"),
+        "20000",
+        6,
+    )
+    .await;
+    sqlx::query("INSERT INTO contacts (id, workspace_id, name) VALUES ('c1', $1, 'Budi')")
+        .bind(WORKSPACE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO debts (id, workspace_id, contact_id, type, currency_code, amount, remaining_amount, status)
+         VALUES ('d1', $1, 'c1', 'payable', 'IDR', 20000, 0, 'paid')",
+    )
+    .bind(WORKSPACE)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO debt_payments (id, workspace_id, debt_id, transaction_id, amount, date)
+         VALUES ('dp1', $1, 'd1', $2, 20000, now())",
+    )
+    .bind(WORKSPACE)
+    .bind(&tx_debt.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // Default (All): Teh Poci merges both purchases; Mr DIY is replaced by Baterai AA.
+    let (all, total) = service::list(
+        &pool,
+        WORKSPACE,
+        &ItemFilters::default(),
+        recent(),
+        Page::new(None, None),
+    )
+    .await
+    .unwrap();
+    assert_eq!(total, 2);
+    let keys: Vec<&str> = all.iter().map(|r| r.key.as_str()).collect();
+    assert!(keys.contains(&"teh poci"));
+    assert!(keys.contains(&"baterai aa"));
+    assert!(!keys.contains(&"mr diy"));
+    assert!(!keys.contains(&"gaji"));
+    assert!(!keys.contains(&"bayar hutang"));
+
+    let teh = all.iter().find(|r| r.key == "teh poci").unwrap();
+    assert_eq!(teh.purchases, 2);
+    assert_eq!(teh.min_price, decimal("4000"));
+    assert_eq!(teh.max_price, decimal("4500"));
+    assert_eq!(teh.last_price, decimal("4500"));
+
+    let (history, h_total) = service::history(
+        &pool,
+        WORKSPACE,
+        "teh poci",
+        "IDR",
+        ItemSource::All,
+        Page::new(None, None),
+    )
+    .await
+    .unwrap();
+    assert_eq!(h_total, 2);
+    assert_eq!(history[0].source, "item");
+    assert_eq!(history[1].source, "transaction");
+    assert_eq!(history[1].transaction_id, tx_standalone.id);
+
+    // Filter: Transactions only.
+    let (tx_only, tx_total) = service::list(
+        &pool,
+        WORKSPACE,
+        &ItemFilters {
+            source: ItemSource::Transactions,
+            ..Default::default()
+        },
+        recent(),
+        Page::new(None, None),
+    )
+    .await
+    .unwrap();
+    assert_eq!(tx_total, 1);
+    assert_eq!(tx_only[0].key, "teh poci");
+    assert_eq!(tx_only[0].purchases, 1);
+    assert_eq!(tx_only[0].last_price, decimal("4000"));
+
+    // Filter: Items only.
+    let (items_only, items_total) = service::list(
+        &pool,
+        WORKSPACE,
+        &ItemFilters {
+            source: ItemSource::Items,
+            ..Default::default()
+        },
+        recent(),
+        Page::new(None, None),
+    )
+    .await
+    .unwrap();
+    assert_eq!(items_total, 2);
+    let teh_items = items_only.iter().find(|r| r.key == "teh poci").unwrap();
+    assert_eq!(teh_items.purchases, 1);
+    assert_eq!(teh_items.last_price, decimal("4500"));
 }

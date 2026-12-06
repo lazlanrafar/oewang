@@ -4,7 +4,9 @@
 //! what one purchase cost are defined once, in the repository's SQL.
 
 use oewang_db::{
-    repositories::items::{self, ItemFilters, ItemPurchaseRow, ItemSort, ItemSummaryRow},
+    repositories::items::{
+        self, ItemFilters, ItemPurchaseRow, ItemSort, ItemSource, ItemSummaryRow,
+    },
     PgPool,
 };
 use oewang_domain::{AppError, Page, Result};
@@ -40,6 +42,7 @@ pub async fn history(
     workspace_id: &str,
     key: &str,
     currency_code: &str,
+    source: ItemSource,
     page: Page,
 ) -> Result<(Vec<ItemPurchaseRow>, i64)> {
     let rows = items::list_purchases(
@@ -47,12 +50,13 @@ pub async fn history(
         workspace_id,
         key,
         currency_code,
+        source,
         i64::from(page.limit),
         page.offset(),
     )
     .await
     .map_err(internal)?;
-    let total = items::count_purchases(pool, workspace_id, key, currency_code)
+    let total = items::count_purchases(pool, workspace_id, key, currency_code, source)
         .await
         .map_err(internal)?;
 
