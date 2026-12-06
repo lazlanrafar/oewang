@@ -4,12 +4,15 @@ import {
 	plainDecimal,
 	correctionFor,
 	defaultWalletId,
+	fetchReceiptJobs,
 	fieldFlag,
+	isReceiptRetryable,
 	itemsDisagree,
 	itemsTotal,
 	matchCategoryId,
 	parseReceiptResponse,
 	requestReceipt,
+	scanReceipt,
 	toReceiptForm,
 	type ParsedReceipt,
 	type ReceiptQuality
@@ -452,5 +455,60 @@ describe('plainDecimal', () => {
 		expect(plainDecimal('')).toBe('');
 		expect(plainDecimal('1.000,50')).toBe('1.000,50');
 		expect(plainDecimal('abc')).toBe('abc');
+	});
+});
+
+describe('scanReceipt & fetchReceiptJobs', () => {
+	const job = {
+		id: 'job_1',
+		vault_file_id: 'file_1',
+		status: 'pending' as const,
+		code: null,
+		transaction_id: null,
+		next_attempt_at: '2026-12-06T06:00:00Z'
+	};
+
+	it('posts vault_file_id and session_id to /transactions/receipt', async () => {
+		let sentBody = '';
+		const fetcher = ((_url: string, init?: RequestInit) => {
+			sentBody = String(init?.body ?? '');
+			return Promise.resolve(new Response(JSON.stringify(job), { status: 202 }));
+		}) as unknown as typeof fetch;
+
+		const result = await scanReceipt('file_1', { sessionId: 'sess_1' }, fetcher);
+		expect(result).toEqual({ ok: true, job });
+		expect(JSON.parse(sentBody)).toEqual({ vault_file_id: 'file_1', session_id: 'sess_1' });
+	});
+
+	it('surfaces plan refusals with feature name', async () => {
+		const fetcher = (() =>
+			Promise.resolve(
+				new Response(JSON.stringify({ message: 'FEATURE_NOT_IN_PLAN', feature: 'receipt_scan' }), {
+					status: 403
+				})
+			)) as unknown as typeof fetch;
+
+		expect(await scanReceipt('file_1', {}, fetcher)).toEqual({
+			ok: false,
+			code: 'FEATURE_NOT_IN_PLAN',
+			feature: 'receipt_scan'
+		});
+		expect(isReceiptRetryable('FEATURE_NOT_IN_PLAN')).toBe(false);
+		expect(isReceiptRetryable('AI_UNAVAILABLE')).toBe(true);
+	});
+
+	it('never throws on network failure', async () => {
+		const fetcher = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+		expect(await scanReceipt('file_1', {}, fetcher)).toEqual({ ok: false, code: 'AI_UNAVAILABLE' });
+	});
+
+	it('polls job rows by file ids and skips network errors', async () => {
+		const fetcher = ((url: string) => {
+			expect(url).toBe('/transactions/receipt?files=file_1%2Cfile_2');
+			return Promise.resolve(new Response(JSON.stringify([job])));
+		}) as unknown as typeof fetch;
+
+		expect(await fetchReceiptJobs(['file_1', 'file_2', 'file_1'], fetcher)).toEqual([job]);
+		expect(await fetchReceiptJobs([], fetcher)).toEqual([]);
 	});
 });

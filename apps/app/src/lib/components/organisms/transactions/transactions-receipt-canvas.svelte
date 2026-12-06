@@ -1,190 +1,161 @@
 <script lang="ts">
 	/**
-	 * The receipt panel's contents, for whichever page mounts the canvas
-	 * (AI-1 to AI-3, CHAT-13).
+	 * Auto-save status panel for a receipt uploaded on the web (OEW-142).
 	 *
-	 * The chat page and the transactions page both open the same panel over
-	 * the same confirmation sheet, so the reading, the four states it can be
-	 * in and the retry live here once rather than on each page.
-	 *
-	 * It does ask for the receipt, which a component normally should not do
-	 * (docs/best-practices/svelte-app.md#component-organization). The
-	 * exception is deliberate and narrow: the request is `requestReceipt`,
-	 * which is tested on its own with a stubbed `fetch`, and it goes to this
-	 * app's own server route, never to the API (D5). The alternative was
-	 * the same ten lines of state machine on two pages.
-	 *
-	 * Nothing is persisted by any of this. A transaction exists only once
-	 * the user presses the button, and cancelling leaves the uploaded file
-	 * exactly where it is (AI-2).
+	 * Enqueues the vault file immediately via `/transactions/receipt` (no long
+	 * blocking HTTP request that a proxy can cut off) and polls the job until
+	 * the API saves the expense or reports a refusal that needs manual entry.
 	 */
-	import {
-		requestReceipt,
-		toReceiptForm,
-		type ReceiptForm,
-		type ReceiptRequest
-	} from '$lib/receipt.js';
-	import { localToday } from '$lib/debts.js';
 	import { messageForCode } from '$lib/errors.js';
 	import { t } from '$lib/i18n';
+	import {
+		fetchReceiptJobs,
+		isReceiptRetryable,
+		scanReceipt,
+		type ReceiptJobState
+	} from '$lib/receipt.js';
 
 	import { Button } from '../../atoms/button/index.js';
-	import type { CategoryItem } from '../../molecules/select-category/index.js';
-	import type { ComboboxItem } from '../../molecules/combobox/index.js';
-	import ReceiptConfirmationSheet from './transactions-receipt-confirmation-sheet.svelte';
+	import { Spinner } from '../../atoms/spinner/index.js';
+
+	const POLL_MS = 2000;
 
 	let {
 		fileId,
-		fileName = '',
-		wallets,
-		categories,
-		baseCurrency,
-		saving = false,
-		errorCode = null,
-		fieldErrors,
-		action = '/transactions?/confirmReceipt',
-		enhance,
+		sessionId,
+		initialJob = null,
 		onCancel,
 		onManualEntry,
-		onParsed,
-		onStatus
+		onSaved
 	}: {
 		/** The vault file the panel is open on, or null while it is closed. */
 		fileId: string | null;
-		fileName?: string;
-		wallets: Array<{ id: string; name: string; currency_code: string; is_default: boolean }>;
-		categories: Array<{ id: string; name: string; type: string }>;
-		baseCurrency: string;
-		saving?: boolean;
-		/** A refused write, by code. The read's own failures are held here. */
-		errorCode?: string | null;
-		fieldErrors?: Record<string, string>;
-		action?: string;
-		enhance?: (node: HTMLFormElement) => void;
+		/** Optional chat session id so the queue posts the saved card there. */
+		sessionId?: string;
+		/** Already-known job state from the server load, avoiding a duplicate enqueue. */
+		initialJob?: ReceiptJobState | null;
 		onCancel: () => void;
-		/** Give up on the draft and type it by hand, image still attached. */
+		/** Give up on auto-save and type it by hand, image still attached. */
 		onManualEntry: () => void;
-		/** What was read, so the page can carry it into the manual form. */
-		onParsed?: (form: ReceiptForm | null) => void;
-		/** How the read of `id` stands, so the page can say so beside the panel (OEW-135). */
-		onStatus?: (id: string, status: 'reading' | ReceiptRequest['status']) => void;
+		/** Fired once the queue saves the expense. */
+		onSaved?: (transactionId: string, jobId: string) => void;
 	} = $props();
 
-	let request = $state<ReceiptRequest | null>(null);
-	let form = $state<ReceiptForm | null>(null);
-
-	/**
-	 * The file the read has been asked for.
-	 *
-	 * A plain variable rather than `$state`, so the effect below does not
-	 * depend on what it writes. Nothing renders from it.
-	 */
+	let job = $state<ReceiptJobState | null>(null);
+	let refusal = $state<{ code: string; feature?: string } | null>(null);
 	let requestedFor = '';
+	let notifiedSavedFor = '';
 
-	const accountItems = $derived<ComboboxItem[]>(
-		wallets.map((wallet) => ({ id: wallet.id, label: wallet.name }))
-	);
-	const categoryItems = $derived<CategoryItem[]>(
-		categories.map((category) => ({ id: category.id, label: category.name }))
-	);
-	const walletCurrency = $derived(
-		wallets.find((wallet) => wallet.id === form?.walletId)?.currency_code ?? baseCurrency
-	);
-
-	/*
-	 * Read the receipt the panel opened on.
-	 *
-	 * Asked once per file rather than once per render, and asked again
-	 * after a reload, because the API persists no draft: that is the price
-	 * of nothing being written until the user agrees (AI-2).
-	 */
 	$effect(() => {
 		const id = fileId;
-
 		if (id === null) {
 			requestedFor = '';
-			request = null;
-			form = null;
+			notifiedSavedFor = '';
+			job = null;
+			refusal = null;
+			return;
+		}
+		if (requestedFor === id) return;
+		requestedFor = id;
+		notifiedSavedFor = '';
+		if (initialJob && initialJob.vault_file_id === id) {
+			job = initialJob;
+			refusal = null;
+			if (initialJob.status === 'done' && initialJob.transaction_id) {
+				notifySaved(id, initialJob.transaction_id, initialJob.id);
+			}
+			return;
+		}
+		void start(id);
+	});
+
+	$effect(() => {
+		const id = fileId;
+		const current = job;
+		if (!id || !current || (current.status !== 'pending' && current.status !== 'processing')) {
 			return;
 		}
 
-		if (requestedFor === id) return;
-		requestedFor = id;
-		void read(id);
+		let stopped = false;
+		const timer = setInterval(async () => {
+			if (stopped) return;
+			const rows = await fetchReceiptJobs([id], fetch);
+			if (stopped) return;
+			const found = rows.find((row) => row.vault_file_id === id);
+			if (!found) return;
+			job = found;
+			if (found.status === 'done' && found.transaction_id) {
+				notifySaved(id, found.transaction_id, found.id);
+			}
+		}, POLL_MS);
+
+		return () => {
+			stopped = true;
+			clearInterval(timer);
+		};
 	});
 
-	async function read(id: string) {
-		request = null;
-		form = null;
-		onParsed?.(null);
-		onStatus?.(id, 'reading');
+	function notifySaved(id: string, transactionId: string, jobId: string) {
+		if (notifiedSavedFor === id) return;
+		notifiedSavedFor = id;
+		onSaved?.(transactionId, jobId);
+	}
 
-		const result = await requestReceipt(id, fetch);
-		// Told even when the panel closed meanwhile: the page still shows how
-		// the read of `id` ended.
-		onStatus?.(id, result.status);
-		// The panel may have moved on while the model was reading.
+	async function start(id: string) {
+		job = null;
+		refusal = null;
+
+		const outcome = await scanReceipt(id, { sessionId }, fetch);
 		if (requestedFor !== id) return;
 
-		request = result;
-
-		if (result.status !== 'ready') return;
-
-		form = toReceiptForm(result.parsed, {
-			wallets,
-			categories,
-			baseCurrency,
-			today: localToday()
-		});
-		onParsed?.(form);
+		if (outcome.ok) {
+			job = outcome.job;
+			if (outcome.job.status === 'done' && outcome.job.transaction_id) {
+				notifySaved(id, outcome.job.transaction_id, outcome.job.id);
+			}
+		} else {
+			refusal = { code: outcome.code, feature: outcome.feature };
+		}
 	}
+
+	const failureCode = $derived(refusal?.code ?? (job?.status === 'failed' ? job.code : null));
+	const failureFeature = $derived(refusal?.feature);
+	const isQueuedRetry = $derived(job?.status === 'pending' && Boolean(job.code));
+	const canRetry = $derived(failureCode !== null && isReceiptRetryable(failureCode));
 </script>
 
-{#if errorCode}
-	<p class="text-destructive text-small px-6 pt-4" role="alert">{messageForCode(errorCode)}</p>
-{/if}
-
-{#if request?.status === 'ready' && form}
-	<ReceiptConfirmationSheet
-		container="panel"
-		bind:form
-		quality={request.parsed.quality}
-		fileId={fileId ?? ''}
-		{fileName}
-		accounts={accountItems}
-		categories={categoryItems}
-		{walletCurrency}
-		{saving}
-		{fieldErrors}
-		{action}
-		{enhance}
-		{onCancel}
-		{onManualEntry}
-	/>
-{:else if request?.status === 'unreadable'}
+{#if failureCode}
 	<div class="space-y-4 px-6 py-6">
-		<p class="text-small">{t('canvas.unreadable')}</p>
-		<Button type="button" variant="outline" onclick={onManualEntry}>
-			{t('receipt.manual_entry')}
-		</Button>
+		<p class="text-destructive text-small" role="alert">
+			{messageForCode(failureCode, failureFeature)}
+		</p>
+		<div class="flex flex-wrap gap-2">
+			<Button type="button" variant="outline" onclick={onManualEntry}>
+				{t('receipt.manual_entry')}
+			</Button>
+			{#if canRetry}
+				<Button type="button" variant="outline" onclick={() => fileId && start(fileId)}>
+					{t('common.retry')}
+				</Button>
+			{/if}
+		</div>
 	</div>
-{:else if request?.status === 'queued'}
-	<!-- The reader did not answer. The receipt is already in the vault and
-	     is saved by itself when the reader is back (D95). -->
+{:else if isQueuedRetry}
 	<div class="space-y-4 px-6 py-6" role="status">
 		<p class="text-small font-medium">{t('receipt.queued_title')}</p>
 		<p class="text-subtle text-small">{t('receipt.queued_body')}</p>
-		<Button type="button" variant="outline" onclick={onCancel}>{t('receipt.queued_close')}</Button>
-	</div>
-{:else if request?.status === 'failed'}
-	<div class="space-y-4 px-6 py-6">
-		<p class="text-destructive text-small" role="alert">{messageForCode(request.code, request.feature)}</p>
-		<Button type="button" variant="outline" onclick={() => fileId && read(fileId)}>
-			{t('common.retry')}
-		</Button>
+		<div class="flex flex-wrap gap-2">
+			<Button type="button" variant="outline" onclick={onManualEntry}>
+				{t('receipt.manual_entry')}
+			</Button>
+			<Button type="button" variant="outline" onclick={onCancel}>
+				{t('receipt.queued_close')}
+			</Button>
+		</div>
 	</div>
 {:else}
-	<div class="px-6 py-6">
-		<p class="text-subtle text-small" aria-live="polite">{t('canvas.reading')}</p>
+	<div class="flex items-center gap-2 px-6 py-6" role="status" aria-live="polite">
+		<Spinner size={16} />
+		<p class="text-subtle text-small">{t('chat.receipt_status_reading')}</p>
 	</div>
 {/if}

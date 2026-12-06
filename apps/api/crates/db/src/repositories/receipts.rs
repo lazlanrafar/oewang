@@ -16,6 +16,7 @@ pub struct ReceiptJobRow {
     pub vault_file_id: String,
     pub channel: String,
     pub chat_id: Option<i64>,
+    pub session_id: Option<String>,
     pub status: String,
     pub attempts: i32,
     pub next_attempt_at: DateTime<Utc>,
@@ -24,8 +25,8 @@ pub struct ReceiptJobRow {
     pub created_at: DateTime<Utc>,
 }
 
-/// Queue a receipt. A file already queued keeps its job: the second request
-/// is the same request, and its row is returned unchanged.
+/// Queue a receipt. A file already queued or saved keeps its job; a failed
+/// job is reset so an explicit retry can run it again.
 #[derive(Debug, Clone, Copy)]
 pub struct NewReceiptJob<'a> {
     pub id: &'a str,
@@ -34,6 +35,7 @@ pub struct NewReceiptJob<'a> {
     pub vault_file_id: &'a str,
     pub channel: &'a str,
     pub chat_id: Option<i64>,
+    pub session_id: Option<&'a str>,
     pub first_attempt_at: DateTime<Utc>,
 }
 
@@ -44,17 +46,43 @@ pub async fn enqueue(
     sqlx::query_as!(
         ReceiptJobRow,
         r#"INSERT INTO receipt_jobs
-             (id, workspace_id, user_id, vault_file_id, channel, chat_id, next_attempt_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           ON CONFLICT (vault_file_id) DO UPDATE SET updated_at = receipt_jobs.updated_at
-           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, status,
-                     attempts, next_attempt_at, last_error, transaction_id, created_at"#,
+             (id, workspace_id, user_id, vault_file_id, channel, chat_id, session_id, next_attempt_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (vault_file_id) DO UPDATE
+           SET status = CASE
+                          WHEN receipt_jobs.status = 'failed' THEN 'pending'
+                          ELSE receipt_jobs.status
+                        END,
+               attempts = CASE
+                            WHEN receipt_jobs.status = 'failed' THEN 0
+                            ELSE receipt_jobs.attempts
+                          END,
+               next_attempt_at = CASE
+                                   WHEN receipt_jobs.status = 'failed' THEN EXCLUDED.next_attempt_at
+                                   ELSE receipt_jobs.next_attempt_at
+                                 END,
+               last_error = CASE
+                              WHEN receipt_jobs.status = 'failed' THEN NULL
+                              ELSE receipt_jobs.last_error
+                            END,
+               seen_at = CASE
+                           WHEN receipt_jobs.status = 'failed' THEN NULL
+                           ELSE receipt_jobs.seen_at
+                         END,
+               session_id = COALESCE(receipt_jobs.session_id, EXCLUDED.session_id),
+               updated_at = CASE
+                              WHEN receipt_jobs.status = 'failed' THEN now()
+                              ELSE receipt_jobs.updated_at
+                            END
+           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, session_id,
+                     status, attempts, next_attempt_at, last_error, transaction_id, created_at"#,
         job.id,
         job.workspace_id,
         job.user_id,
         job.vault_file_id,
         job.channel,
         job.chat_id,
+        job.session_id,
         job.first_attempt_at
     )
     .fetch_one(executor)
@@ -76,8 +104,8 @@ pub async fn claim_due(
              LIMIT $1
              FOR UPDATE SKIP LOCKED
            )
-           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, status,
-                     attempts, next_attempt_at, last_error, transaction_id, created_at"#,
+           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, session_id,
+                     status, attempts, next_attempt_at, last_error, transaction_id, created_at"#,
         limit
     )
     .fetch_all(executor)
@@ -124,17 +152,17 @@ pub async fn mark_done(
     executor: impl PgExecutor<'_>,
     id: &str,
     transaction_id: &str,
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     sqlx::query!(
         r#"UPDATE receipt_jobs
            SET status = 'done', transaction_id = $2, last_error = NULL, updated_at = now()
-           WHERE id = $1"#,
+           WHERE id = $1 AND status = 'processing'"#,
         id,
         transaction_id
     )
     .execute(executor)
     .await
-    .map(|_| ())
+    .map(|result| result.rows_affected() > 0)
 }
 
 pub async fn mark_failed(
@@ -208,6 +236,26 @@ pub async fn mark_seen(
     .map(|result| result.rows_affected())
 }
 
+/// Lock the vault files in id order before touching receipt jobs or wallets,
+/// so two concurrent saves of the same receipt serialize even when no
+/// `receipt_jobs` row exists yet (OEW-142).
+pub async fn lock_vault_files(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    vault_file_ids: &[String],
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT id FROM vault_files
+           WHERE workspace_id = $1 AND id = ANY($2) AND deleted_at IS NULL
+           ORDER BY id
+           FOR UPDATE"#,
+        workspace_id,
+        vault_file_ids
+    )
+    .fetch_all(executor)
+    .await
+}
+
 /// Lock the jobs holding these files, whatever their state, in id order. A
 /// create that attaches a queued file and the queue's own save both take
 /// this lock first, so one waits for the other (OEW-135).
@@ -221,6 +269,27 @@ pub async fn lock_for_files(
            WHERE workspace_id = $1 AND vault_file_id = ANY($2)
            ORDER BY id
            FOR UPDATE"#,
+        workspace_id,
+        vault_file_ids
+    )
+    .fetch_all(executor)
+    .await
+}
+
+/// Current jobs for these vault files in this workspace, so the web app can
+/// follow a queued receipt across reloads without holding its own state.
+pub async fn find_by_files(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    vault_file_ids: &[String],
+) -> Result<Vec<ReceiptJobRow>, sqlx::Error> {
+    sqlx::query_as!(
+        ReceiptJobRow,
+        r#"SELECT id, workspace_id, user_id, vault_file_id, channel, chat_id, session_id,
+                  status, attempts, next_attempt_at, last_error, transaction_id, created_at
+           FROM receipt_jobs
+           WHERE workspace_id = $1 AND vault_file_id = ANY($2)
+           ORDER BY created_at"#,
         workspace_id,
         vault_file_ids
     )
@@ -244,8 +313,8 @@ pub async fn close_for_transaction(
                seen_at = now(), updated_at = now()
            WHERE workspace_id = $1 AND vault_file_id = ANY($2)
              AND status IN ('pending', 'processing')
-           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, status,
-                     attempts, next_attempt_at, last_error, transaction_id, created_at"#,
+           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, session_id,
+                     status, attempts, next_attempt_at, last_error, transaction_id, created_at"#,
         workspace_id,
         vault_file_ids,
         transaction_id

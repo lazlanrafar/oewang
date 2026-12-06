@@ -755,6 +755,7 @@ There is no storage table and no counter column. Storage used is `SUM(size)` and
 | `vault_file_id` | text | Unique: one job per file |
 | `channel` | text | `web` or `telegram`, where the outcome is told |
 | `chat_id` | bigint | The Telegram chat, or null |
+| `session_id` | text | Nullable, FK `ai_sessions`, set null. Chat session to post the saved card into (migration `0027`, D131) |
 | `status` | text | `pending`, `processing`, `done`, `failed` |
 | `attempts` | integer | Reads tried |
 | `next_attempt_at` | timestamptz | When the loop may take it |

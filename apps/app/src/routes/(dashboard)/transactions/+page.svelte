@@ -1300,17 +1300,20 @@
 	{:else}
 		<ReceiptCanvas
 			fileId={canvas?.kind === 'receipt' ? canvas.id : null}
-			fileName={data.canvasFile?.name ?? ''}
-			wallets={data.wallets}
-			categories={data.categories}
-			{baseCurrency}
-			saving={confirming}
-			errorCode={canvasError}
-			fieldErrors={form?.fields}
-			action="?/confirmReceipt"
-			enhance={(node) => enhance(node, afterReceipt)}
 			onCancel={closeCanvas}
 			onManualEntry={() => openCanvas('transaction', canvas?.id ?? '')}
+			onSaved={async (transactionId, jobId) => {
+				if (jobId) {
+					void fetch('/receipts/seen', {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ ids: [jobId] })
+					}).catch(() => {});
+				}
+				await writeParams({ ...canvasParams(null), detail: transactionId }, { push: true });
+				await invalidateAll();
+				toast.success(t('receipt.created'));
+			}}
 		/>
 	{/if}
 </ChatCanvas>

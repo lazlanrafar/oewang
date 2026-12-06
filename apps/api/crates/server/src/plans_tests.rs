@@ -203,6 +203,8 @@ async fn should_gate_queueing_a_receipt_and_reading_a_queued_one(pool: PgPool) {
     let body = || {
         Json(receipts::handler::QueueRequest {
             vault_file_id: file.clone(),
+            session_id: None,
+            immediate: false,
         })
     };
 

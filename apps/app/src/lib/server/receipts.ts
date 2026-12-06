@@ -7,6 +7,15 @@ import { api } from './api';
 /** The codes that mean "the reader did not answer", worth queuing. */
 export const READER_BUSY_CODES = ['AI_UNAVAILABLE', 'EXTRACTION_NO_ANSWER'];
 
+export type ReceiptJob = {
+	id: string;
+	vault_file_id: string;
+	status: 'pending' | 'processing' | 'done' | 'failed';
+	code: string | null;
+	transaction_id: string | null;
+	next_attempt_at: string;
+};
+
 export type ReceiptNotice = {
 	id: string;
 	status: 'done' | 'failed';
@@ -19,11 +28,31 @@ export type ReceiptNotice = {
 	currency_code: string | null;
 };
 
-export function queueReceipt(vaultFileId: string, token?: string) {
-	return api<{ id: string; status: string; next_attempt_at: string }>({
+export function queueReceipt(
+	vaultFileId: string,
+	token?: string,
+	options?: { sessionId?: string; immediate?: boolean }
+) {
+	return api<ReceiptJob>({
 		method: 'POST',
 		path: '/v1/receipts/pending',
-		body: { vault_file_id: vaultFileId },
+		body: {
+			vault_file_id: vaultFileId,
+			...(options?.sessionId ? { session_id: options.sessionId } : {}),
+			...(options?.immediate ? { immediate: true } : {})
+		},
+		token
+	});
+}
+
+export function receiptJobs(fileIds: string[], token?: string) {
+	const unique = [...new Set(fileIds.filter(Boolean))];
+	if (unique.length === 0) {
+		return Promise.resolve({ data: [] as ReceiptJob[], error: null, meta: { request_id: '' } });
+	}
+	return api<ReceiptJob[]>({
+		path: '/v1/receipts/jobs',
+		query: new URLSearchParams({ files: unique.join(',') }),
 		token
 	});
 }

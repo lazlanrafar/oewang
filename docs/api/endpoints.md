@@ -499,7 +499,8 @@ Soft-deletes the file and its live `transaction_attachments` rows in one databas
 | POST | `/v1/ai/sessions/{id}/cards` | admin+ | `{transaction_id}`. Appends an assistant message carrying the [saved card](../features/chat.md#saved-transaction-cards) for a transaction confirmed beside the conversation, stored as one `create_transaction` call with the card as its artifact. No model call. A session still titled `New chat` or `Receipt` takes the saved transaction's name. 404 for a session or a transaction outside the workspace (OEW-135). 201 with the message |
 | POST | `/v1/ai/chat/stream` | any | Server-sent events. Persists both messages (CHAT-2). *plan: `chat`* |
 | POST | `/v1/ai/receipt/parse` | admin+ | Image to receipt draft. Persists nothing (AI-1, AI-2). *plan: `receipt_scan`* |
-| POST | `/v1/receipts/pending` | admin+ | `{vault_file_id}`. Queue a receipt the reader could not answer for; 202 with `{id, status, next_attempt_at}`. Queuing a file twice returns the same job (AI-12, D95). *plan: `receipt_scan`* |
+| POST | `/v1/receipts/pending` | admin+ | `{vault_file_id, session_id?, immediate?}`. Queue a receipt for background auto-save; `immediate: true` checks token quota up front, schedules now and wakes the worker (D131). 202 with `{id, vault_file_id, status, code, transaction_id, next_attempt_at}`. Queuing a pending/done file twice returns the same job; a failed job resets to pending (AI-12, D95). *plan: `receipt_scan`* |
+| GET | `/v1/receipts/jobs` | any | `?files=id1,id2`. Current receipt job rows for up to 50 vault files in the workspace (D131) |
 | GET | `/v1/receipts/notices` | any | The caller's queued web receipts that ended and were not told yet: `{id, status, code, file_name, transaction_id, transaction_name, amount, currency_code}` |
 | POST | `/v1/receipts/notices/seen` | any | `{ids}`. Mark them told |
 | GET | `/v1/ai/settings` | any | Read agent settings |

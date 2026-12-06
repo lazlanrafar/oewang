@@ -51,6 +51,8 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
 	EXTRACTION_NO_ANSWER: 'errors.extraction_no_answer',
 	TELEGRAM_DISABLED: 'errors.telegram_disabled',
 	RECEIPT_UNREADABLE: 'errors.receipt_unreadable',
+	NO_ACCOUNT: 'errors.no_account',
+	CURRENCY_MISMATCH: 'errors.currency_mismatch',
 	SPREADSHEET_UNREADABLE: 'errors.spreadsheet_unreadable',
 	WORKSPACE_ID_NOT_ALLOWED: 'errors.workspace_id_not_allowed',
 	SPREADSHEET_TOO_LARGE: 'errors.spreadsheet_too_large',

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE receipt_jobs\n           SET status = 'done', transaction_id = $3, last_error = NULL,\n               seen_at = now(), updated_at = now()\n           WHERE workspace_id = $1 AND vault_file_id = ANY($2)\n             AND status IN ('pending', 'processing')\n           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, status,\n                     attempts, next_attempt_at, last_error, transaction_id, created_at",
+  "query": "INSERT INTO receipt_jobs\n             (id, workspace_id, user_id, vault_file_id, channel, chat_id, session_id, next_attempt_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n           ON CONFLICT (vault_file_id) DO UPDATE\n           SET status = CASE\n                          WHEN receipt_jobs.status = 'failed' THEN 'pending'\n                          ELSE receipt_jobs.status\n                        END,\n               attempts = CASE\n                            WHEN receipt_jobs.status = 'failed' THEN 0\n                            ELSE receipt_jobs.attempts\n                          END,\n               next_attempt_at = CASE\n                                   WHEN receipt_jobs.status = 'failed' THEN EXCLUDED.next_attempt_at\n                                   ELSE receipt_jobs.next_attempt_at\n                                 END,\n               last_error = CASE\n                              WHEN receipt_jobs.status = 'failed' THEN NULL\n                              ELSE receipt_jobs.last_error\n                            END,\n               seen_at = CASE\n                           WHEN receipt_jobs.status = 'failed' THEN NULL\n                           ELSE receipt_jobs.seen_at\n                         END,\n               session_id = COALESCE(receipt_jobs.session_id, EXCLUDED.session_id),\n               updated_at = CASE\n                              WHEN receipt_jobs.status = 'failed' THEN now()\n                              ELSE receipt_jobs.updated_at\n                            END\n           RETURNING id, workspace_id, user_id, vault_file_id, channel, chat_id, session_id,\n                     status, attempts, next_attempt_at, last_error, transaction_id, created_at",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,17 @@
       },
       {
         "ordinal": 6,
+        "name": "session_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "receipt_jobs",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "status",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "attempts",
         "type_info": "Int4",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "next_attempt_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "last_error",
         "type_info": "Text",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "transaction_id",
         "type_info": "Text",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -139,8 +150,13 @@
     "parameters": {
       "Left": [
         "Text",
-        "TextArray",
-        "Text"
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -150,6 +166,7 @@
       false,
       false,
       true,
+      true,
       false,
       false,
       false,
@@ -158,5 +175,5 @@
       false
     ]
   },
-  "hash": "a9d024cec36d3457397f58d23450591830f511e7d41763362ba7f352772e9b72"
+  "hash": "57a792dbe775d2f4ee3a888d2dc7392f85bbb3a503628f01a0f47868ad3660cb"
 }

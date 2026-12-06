@@ -24,9 +24,11 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Read {
     /// The expense exists. `check` names the fields worth a second look.
+    /// `created` is false when the file was already on a live transaction.
     Saved {
         transaction_id: String,
         check: Vec<String>,
+        created: bool,
     },
     /// Nothing on it to save: no total.
     Unreadable,
@@ -50,6 +52,7 @@ pub async fn read_and_save(state: &AppState, actor: Actor<'_>, file_id: &str) ->
         return Ok(Read::Saved {
             transaction_id,
             check: Vec::new(),
+            created: false,
         });
     }
 
@@ -211,11 +214,13 @@ pub async fn read_and_save(state: &AppState, actor: Actor<'_>, file_id: &str) ->
         ReaderSave::Created(transaction_id) => Read::Saved {
             transaction_id,
             check,
+            created: true,
         },
         // Confirmed by the user while this read ran (OEW-135).
         ReaderSave::Already(transaction_id) => Read::Saved {
             transaction_id,
             check: Vec::new(),
+            created: false,
         },
     })
 }

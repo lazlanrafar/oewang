@@ -1,7 +1,11 @@
-//! Receipt queue routes (D95, AI-12).
+//! Receipt queue routes (D95, AI-12, OEW-142).
 
-use axum::{extract::State, http::StatusCode, Json};
-use oewang_db::repositories::receipts as jobs;
+use axum::{
+    extract::{Query, State},
+    http::StatusCode,
+    Json,
+};
+use oewang_db::repositories::{ai as ai_repo, receipts as jobs};
 use oewang_domain::{AppError, Envelope};
 use serde::{Deserialize, Serialize};
 
@@ -10,19 +14,47 @@ use crate::{
     receipts::queue::{self, CHANNEL_WEB},
     response::{ApiError, RequestId},
     state::AppState,
+    usage::Meter,
     vault::service as vault,
 };
 
 #[derive(Debug, Deserialize)]
 pub struct QueueRequest {
     pub vault_file_id: String,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    /// Start reading right away instead of waiting for the retry backoff.
+    #[serde(default)]
+    pub immediate: bool,
 }
 
 #[derive(Debug, Serialize)]
 pub struct QueuedView {
     pub id: String,
+    pub vault_file_id: String,
     pub status: String,
+    pub code: Option<String>,
+    pub transaction_id: Option<String>,
     pub next_attempt_at: String,
+}
+
+impl From<jobs::ReceiptJobRow> for QueuedView {
+    fn from(job: jobs::ReceiptJobRow) -> Self {
+        Self {
+            id: job.id,
+            vault_file_id: job.vault_file_id,
+            status: job.status,
+            code: job.last_error,
+            transaction_id: job.transaction_id,
+            next_attempt_at: job.next_attempt_at.to_rfc3339(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct JobsQuery {
+    #[serde(default)]
+    pub files: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -61,36 +93,92 @@ pub async fn queue_receipt(
             oewang_domain::Feature::ReceiptScan,
         )
         .await?;
+        if body.immediate {
+            Meter::new(&state.db, &auth.workspace_id, Some(&auth.user_id))
+                .check()
+                .await?;
+        }
+        let session_id = match body
+            .session_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(sid) => {
+                ai_repo::find_session(&state.db, &auth.workspace_id, sid)
+                    .await
+                    .map_err(|error| AppError::Internal(anyhow::anyhow!(error)))?
+                    .ok_or(AppError::SessionNotFound)?;
+                Some(sid)
+            }
+            None => None,
+        };
         // The workspace filter and the ready check are the vault's own.
         let file = vault::find(&state.db, &auth.workspace_id, &body.vault_file_id).await?;
         if file.status != "ready" {
             return Err(AppError::FileNotFound);
         }
-        queue::enqueue(
-            &state,
-            &auth.workspace_id,
-            &auth.user_id,
-            &file.id,
-            CHANNEL_WEB,
-            None,
-        )
-        .await
+        if body.immediate {
+            queue::enqueue_now(
+                &state,
+                &auth.workspace_id,
+                &auth.user_id,
+                &file.id,
+                session_id,
+            )
+            .await
+        } else {
+            queue::enqueue(
+                &state,
+                &auth.workspace_id,
+                &auth.user_id,
+                &file.id,
+                CHANNEL_WEB,
+                None,
+                session_id,
+            )
+            .await
+        }
     }
     .await;
 
     match result {
-        Ok(job) => Ok((
-            StatusCode::ACCEPTED,
-            Json(Envelope::data(
-                QueuedView {
-                    id: job.id,
-                    status: job.status,
-                    next_attempt_at: job.next_attempt_at.to_rfc3339(),
-                },
-                id,
-            )),
-        )),
+        Ok(job) => Ok((StatusCode::ACCEPTED, Json(Envelope::data(job.into(), id)))),
         Err(error) => Err(ApiError::new(error, id)),
+    }
+}
+
+/// Current receipt jobs for a set of vault files in this workspace.
+pub async fn list_jobs(
+    State(state): State<AppState>,
+    auth: Auth,
+    request_id: RequestId,
+    Query(query): Query<JobsQuery>,
+) -> std::result::Result<Json<Envelope<Vec<QueuedView>>>, ApiError> {
+    let mut ids: Vec<String> = query
+        .files
+        .split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids.truncate(50);
+
+    if ids.is_empty() {
+        return Ok(Json(Envelope::data(Vec::new(), request_id.0)));
+    }
+
+    match jobs::find_by_files(&state.db, &auth.workspace_id, &ids).await {
+        Ok(rows) => Ok(Json(Envelope::data(
+            rows.into_iter().map(QueuedView::from).collect(),
+            request_id.0,
+        ))),
+        Err(error) => Err(ApiError::new(
+            AppError::Internal(anyhow::anyhow!(error)),
+            request_id.0,
+        )),
     }
 }
 

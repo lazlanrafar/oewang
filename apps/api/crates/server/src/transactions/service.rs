@@ -198,7 +198,11 @@ pub async fn create_with_items(
 ) -> Result<TransactionRow> {
     match insert_with_items(pool, actor, &cuid2::create_id(), input, items, false).await? {
         Inserted::Row(row) => Ok(*row),
-        _ => Err(AppError::Internal(anyhow::anyhow!(
+        Inserted::Already(existing) => repo::find(pool, actor.workspace_id, &existing)
+            .await
+            .map_err(internal)?
+            .ok_or(AppError::TransactionNotFound),
+        Inserted::IdTaken => Err(AppError::Internal(anyhow::anyhow!(
             "a generated id was already taken"
         ))),
     }
@@ -256,8 +260,12 @@ pub async fn create_with_id(
     let id = id.map_or_else(cuid2::create_id, str::to_string);
     match insert_with_items(pool, actor, &id, input, items, false).await? {
         Inserted::Row(_) => Ok((find(pool, actor.workspace_id, &id).await?, true)),
+        // The same receipt file was already saved by the queue or an earlier confirm (OEW-142).
+        Inserted::Already(existing) => {
+            Ok((find(pool, actor.workspace_id, &existing).await?, false))
+        }
         // A concurrent create with the same id committed first.
-        _ => Ok((repeated(pool, actor.workspace_id, &id).await?, false)),
+        Inserted::IdTaken => Ok((repeated(pool, actor.workspace_id, &id).await?, false)),
     }
 }
 
@@ -322,12 +330,20 @@ async fn insert_with_items(
     let mut tx = pool.begin().await.map_err(internal)?;
     let files = input.attachment_ids.unwrap_or_default();
     if !files.is_empty() {
-        // Job rows before wallets, on every create, so the two saves of one
-        // receipt wait for each other instead of deadlocking.
-        receipt_jobs::lock_for_files(&mut *tx, actor.workspace_id, files)
+        // Vault files, then job rows, then wallets, always in ascending id
+        // order, so concurrent saves of one receipt serialize even when no
+        // `receipt_jobs` row exists yet (OEW-135, OEW-142).
+        receipt_jobs::lock_vault_files(&mut *tx, actor.workspace_id, files)
             .await
             .map_err(internal)?;
-        if by_reader {
+        let locked_jobs = receipt_jobs::lock_for_files(&mut *tx, actor.workspace_id, files)
+            .await
+            .map_err(internal)?;
+        // Any receipt save — reader, receipt confirm, or a file that already
+        // entered the receipt queue — maps to at most one live transaction.
+        // Ordinary manual web creates with non-receipt vault files stay free
+        // to share an attachment across transactions.
+        if by_reader || actor.source == crate::audit::SOURCE_RECEIPT || !locked_jobs.is_empty() {
             for file_id in files {
                 if let Some(existing) =
                     receipt_jobs::transaction_for_file(&mut *tx, actor.workspace_id, file_id)

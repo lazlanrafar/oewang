@@ -42,4 +42,7 @@ pub struct AppState {
     pub telegram: Option<crate::telegram::Bot>,
     /// The passkey relying party, the app's origin (D110).
     pub webauthn: Arc<webauthn_rs::Webauthn>,
+    /// Wakes the in-process receipt queue when a web receipt arrives so it
+    /// starts reading at once instead of waiting for the next 30s tick.
+    pub receipt_wake: Arc<tokio::sync::Notify>,
 }

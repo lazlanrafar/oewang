@@ -140,6 +140,7 @@ pub async fn handle(
         receipts::Read::Saved {
             transaction_id,
             check,
+            ..
         } => {
             let message =
                 reply::saved(&state.db, &link.workspace_id, &transaction_id, &check).await?;
@@ -164,6 +165,7 @@ pub async fn handle(
                 &file_id,
                 queue::CHANNEL_TELEGRAM,
                 Some(chat_id),
+                None,
             )
             .await?;
             say(bot, chat_id, render::QUEUED).await

@@ -169,37 +169,30 @@ Riwayat
 
 It matters most for writes the assistant made, which is the case where a user is least able to reconstruct what happened. Edit and delete are visible to `admin+` and hidden for `member`. Delete asks for confirmation (UI-4).
 
-### Receipt confirmation
+### Receipt auto-save (D131)
 
 **Scan a receipt** in the header opens the same dropzone the form sheet uses.
-When the upload finishes, the [canvas](chat.md#canvas) opens over the parsed
-draft at `?canvas=receipt&id={vault_file_id}`, and the page reflows beside it.
-It is the same panel and the same confirmation sheet the chat page mounts,
-because a receipt is confirmed the same way wherever it was dropped. The flow,
-the marks on each field and what is and is not stored are in
-[receipt OCR](chat.md#receipt-ocr). Its line items are an editable compact
-table (Item, Qty, Category, Amount, a ⋯ menu with Remove), the detail sheet's
-items table with inputs in its cells.
+When the upload finishes, the [canvas](chat.md#canvas) opens at
+`?canvas=receipt&id={vault_file_id}` and enqueues the file with `immediate: true`
+into `receipt_jobs`, polling `GET /v1/receipts/jobs` until the worker finishes.
+When saved, the page opens `?detail={transaction_id}` so the user can inspect,
+edit or add line items; unreadable, no-account or foreign-currency receipts
+offer manual entry with the image still attached.
 
-**A queued receipt and a confirmed one never both save** (OEW-135). A photo the
-reader was too busy for is queued and saved by the queue later (D95), and the
-panel may still read and confirm the same vault file. Both saves go through
-`insert_with_items` and take the `receipt_jobs` row lock for the file first,
-before any wallet, so they wait for each other:
+**A receipt is never saved twice** (OEW-135, OEW-142). Every create with
+attachments locks `vault_files` rows in ascending ID order first, then
+`receipt_jobs` rows, then wallets:
 
 - **A create that attaches a file a job still holds** (`pending` or
   `processing`) ends that job in the same database transaction: `done`, carrying
-  the new transaction, marked seen so no "saved for later" notice follows, with
-  a `receipt_job.closed` audit row. The queue never claims it again.
-- **The reader's own save** (`create_read_receipt`, the queue and the bot)
-  checks under that lock whether a live transaction already carries the file,
-  and if one does writes nothing and answers with that transaction. The check
-  at the start of `read_and_save` still saves a needless read; this one closes
-  the minute the read takes.
-
-One order is left open: the queue saving first and the user then confirming a
-panel they kept open. That create is an ordinary create of a file already on a
-live transaction, and it is written: a second save, which the user can delete.
+  the new transaction, marked seen, with a `receipt_job.closed` audit row.
+  `mark_done` updates only `processing` rows so a late worker never overwrites
+  a closed job.
+- **Any receipt save** (`by_reader`, `source = receipt`, or a file with a
+  `receipt_jobs` row in any state) checks `transaction_for_file` under the
+  `vault_files` lock and returns the existing live transaction instead of
+  inserting a duplicate. Ordinary manual web creates attaching non-receipt
+  vault files may still link one file to several transactions.
 
 ### Import
 

@@ -448,6 +448,118 @@ function strings(value: unknown): string[] {
 	return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
 }
 
+export type ReceiptJobState = {
+	id: string;
+	vault_file_id: string;
+	status: 'pending' | 'processing' | 'done' | 'failed';
+	code: string | null;
+	transaction_id: string | null;
+	next_attempt_at: string;
+};
+
+export type ScanReceiptResult =
+	| { ok: true; job: ReceiptJobState }
+	| { ok: false; code: string; feature?: string };
+
+const NON_RETRYABLE_CODES = new Set([
+	'FEATURE_NOT_IN_PLAN',
+	'QUOTA_TOKENS_EXCEEDED',
+	'INSUFFICIENT_ROLE',
+	'WORKSPACE_SUSPENDED',
+	'USER_DISABLED'
+]);
+
+export function isReceiptRetryable(code: string | null | undefined): boolean {
+	return !code || !NON_RETRYABLE_CODES.has(code);
+}
+
+/**
+ * Queue an uploaded receipt for immediate auto-save (OEW-142).
+ *
+ * Returns in milliseconds so no browser or proxy timeout cuts off a long
+ * OCR read; callers poll `fetchReceiptJobs` until the job ends.
+ */
+export async function scanReceipt(
+	vaultFileId: string,
+	options: { sessionId?: string },
+	fetcher: typeof fetch
+): Promise<ScanReceiptResult> {
+	let response: Response;
+	try {
+		response = await fetcher(RECEIPT_ROUTE, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				vault_file_id: vaultFileId,
+				...(options.sessionId ? { session_id: options.sessionId } : {})
+			})
+		});
+	} catch {
+		return { ok: false, code: 'AI_UNAVAILABLE' };
+	}
+
+	if (!response.ok) {
+		const refused = await readRefusal(response);
+		return { ok: false, ...refused };
+	}
+
+	let body: unknown;
+	try {
+		body = await response.json();
+	} catch {
+		return { ok: false, code: 'AI_UNAVAILABLE' };
+	}
+
+	const job = parseJob(body);
+	return job ? { ok: true, job } : { ok: false, code: 'AI_UNAVAILABLE' };
+}
+
+/** Poll current queue state for one or more vault files. Never throws. */
+export async function fetchReceiptJobs(
+	fileIds: readonly string[],
+	fetcher: typeof fetch
+): Promise<ReceiptJobState[]> {
+	const unique = [...new Set(fileIds.filter(Boolean))];
+	if (unique.length === 0) return [];
+
+	try {
+		const query = encodeURIComponent(unique.join(','));
+		const response = await fetcher(`${RECEIPT_ROUTE}?files=${query}`);
+		if (!response.ok) return [];
+		const body = await response.json();
+		if (!Array.isArray(body)) return [];
+		return body.map(parseJob).filter((job): job is ReceiptJobState => job !== null);
+	} catch {
+		return [];
+	}
+}
+
+function parseJob(raw: unknown): ReceiptJobState | null {
+	const root = record(raw);
+	if (!root) return null;
+	const id = string(root.id);
+	const vault_file_id = string(root.vault_file_id);
+	const status = root.status;
+	if (
+		!id ||
+		!vault_file_id ||
+		(status !== 'pending' && status !== 'processing' && status !== 'done' && status !== 'failed')
+	) {
+		return null;
+	}
+	return {
+		id,
+		vault_file_id,
+		status,
+		code: typeof root.code === 'string' && root.code !== '' ? root.code : null,
+		transaction_id:
+			typeof root.transaction_id === 'string' && root.transaction_id !== ''
+				? root.transaction_id
+				: null,
+		next_attempt_at: string(root.next_attempt_at)
+	};
+}
+
 /**
  * A decimal string as a person types it: the API's "47130.0000" reads
  * "47130", "1.5000" reads "1.5". String in, string out; nothing here turns
