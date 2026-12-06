@@ -45,11 +45,30 @@ export function pagedRows<T extends { id: string }>(
 ): PagedRows<T> & {
 	update(next: PageOfRows<T>): void;
 } {
+	let pages = new Map<number, T[]>(first ? [[first.page, first.rows]] : []);
 	let rows = $state<T[]>(first?.rows ?? []);
 	let lastPage = $state(first?.page ?? 0);
 	// Null rather than an empty string, because an empty query string is a
 	// real key: the unfiltered list.
 	let key = $state<string | null>(first?.key ?? null);
+
+	function rebuild() {
+		// The list is ordered by date descending, then created_at descending,
+		// so a row written between two page fetches pushes everything after it
+		// down by one and the last row of page 1 arrives again as the first row
+		// of page 2. The duplicate is real, not defensive: Svelte keys the list
+		// by id, and two rows with one id is a crash rather than a cosmetic repeat.
+		const seen = new Set<string>();
+		const combined: T[] = [];
+		for (const page of [...pages.keys()].sort((a, b) => a - b)) {
+			for (const row of pages.get(page) ?? []) {
+				if (seen.has(row.id)) continue;
+				seen.add(row.id);
+				combined.push(row);
+			}
+		}
+		rows = combined;
+	}
 
 	return {
 		get rows() {
@@ -62,30 +81,33 @@ export function pagedRows<T extends { id: string }>(
 		update(next: PageOfRows<T>) {
 			if (next.key !== key) {
 				// A different question. The rows held answer the old one.
+				pages = new Map([[next.page, next.rows]]);
 				rows = next.rows;
 				lastPage = next.page;
 				key = next.key;
 				return;
 			}
 
-			if (next.page <= lastPage) {
-				// The same page again is fresh data, not more data: a row was
-				// created, edited or deleted and the load reran. Appending
-				// would show the page twice.
-				rows = next.rows;
+			if (next.page < lastPage) {
+				// Rewound to an earlier page (Back button or reset to page 1):
+				// drop later slices and replace the target page.
+				for (const page of [...pages.keys()]) {
+					if (page >= next.page) pages.delete(page);
+				}
+				pages.set(next.page, next.rows);
 				lastPage = next.page;
+				rebuild();
 				return;
 			}
 
-			// The list is ordered by date descending, then created_at
-			// descending, so a row written between two page fetches pushes
-			// everything after it down by one and the last row of page 1
-			// arrives again as the first row of page 2. The duplicate is real,
-			// not defensive: Svelte keys the list by id, and two rows with one
-			// id is a crash rather than a cosmetic repeat.
-			const held = new Set(rows.map((row) => row.id));
-			rows = [...rows, ...next.rows.filter((row) => !held.has(row.id))];
+			// Same page rerun (for example opening a detail sheet while `?page=2`
+			// is in the URL) refreshes only that page's slice so earlier pages
+			// stay visible; a higher page adds a new slice.
+			// shortcut: invalidating while on page N > 1 only refreshes page N,
+			// not edits/deletes on pages 1..N-1; refetch pages 1..N if that shows up.
+			pages.set(next.page, next.rows);
 			lastPage = next.page;
+			rebuild();
 		}
 	};
 }

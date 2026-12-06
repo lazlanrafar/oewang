@@ -98,4 +98,26 @@ describe('pagedRows', () => {
 
 		expect(ids(held.rows)).toEqual(['a']);
 	});
+
+	it('keeps earlier pages when the latest page reruns (e.g. opening a page-1 detail on ?page=2)', () => {
+		const held = pagedRows<Row>({ rows: [row('a'), row('b')], page: 1, key: 'q=' });
+
+		held.update({ rows: [row('c'), row('d')], page: 2, key: 'q=' });
+		// Clicking a page-1 row adds `?detail=a` while `?page=2` stays in the URL,
+		// so the load reruns page 2 with the same filter key.
+		held.update({ rows: [row('c'), row('d')], page: 2, key: 'q=' });
+
+		expect(ids(held.rows)).toEqual(['a', 'b', 'c', 'd']);
+		expect(held.lastPage).toBe(2);
+	});
+
+	it('refreshes only the latest page slice on a deletion without dropping page 1', () => {
+		const held = pagedRows<Row>({ rows: [row('a'), row('b')], page: 1, key: 'q=' });
+
+		held.update({ rows: [row('c'), row('d')], page: 2, key: 'q=' });
+		held.update({ rows: [row('c')], page: 2, key: 'q=' });
+
+		expect(ids(held.rows)).toEqual(['a', 'b', 'c']);
+		expect(held.lastPage).toBe(2);
+	});
 });
