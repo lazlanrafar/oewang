@@ -385,3 +385,68 @@ def test_the_route_requires_the_service_key(http) -> None:
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_chat_round_uses_chat_call_timeout(owe1_client: Owe1TestClient, config) -> None:
+    """Multi-transaction turns exceed the 20 s client default on the gateway,
+    so each chat round passes its own ceiling (OEW-146)."""
+    client = ScriptedClient()
+    model.set_model_client(client)
+
+    stream(owe1_client)
+
+    timeout = client.messages.calls[0]["timeout"]
+    assert timeout == config.chat_call_timeout_secs
+    assert timeout > config.model_timeout_secs
+
+
+async def test_a_hung_model_stream_emits_model_failed_at_chat_timeout(config) -> None:
+    """A hung round ends with MODEL_FAILED at `chat_call_timeout_secs` and
+    closes the underlying stream rather than letting retries burn past the
+    API's read timeout (OEW-146)."""
+
+    class HangingStream:
+        def __init__(self) -> None:
+            self.closed = False
+
+        async def __aenter__(self) -> HangingStream:
+            return self
+
+        async def __aexit__(self, *_: object) -> None:
+            self.closed = True
+
+        @property
+        def text_stream(self):
+            async def generate():
+                await asyncio.sleep(5)
+                yield "never"
+
+            return generate()
+
+        async def get_final_message(self) -> FakeMessage:
+            return FakeMessage(FakeUsage(0, 0))
+
+    stream_instance = HangingStream()
+
+    class HangingClient:
+        class _Messages:
+            def stream(self, **_: Any) -> HangingStream:
+                return stream_instance
+
+        messages = _Messages()
+
+    model.set_model_client(HangingClient())
+    tight = config.model_copy(update={"chat_call_timeout_secs": 0.05})
+    writer = EventWriter(None)
+
+    raw_events = [
+        raw
+        async for raw in loop.run_turn(
+            writer=writer, body=ChatStreamRequest(**payload()), config=tight, api=None
+        )
+    ]
+
+    assert len(raw_events) == 1
+    assert raw_events[0].startswith(b"event: error\n")
+    assert b'"MODEL_FAILED"' in raw_events[0]
+    assert stream_instance.closed, "the hung model stream was closed"
