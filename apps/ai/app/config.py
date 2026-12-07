@@ -40,12 +40,17 @@ class Settings(BaseSettings):
     ai_quality_threshold: int = 70
     # A long receipt (twenty-odd lines) takes one vision pass 30 to 70 s on
     # the gateway, so the ladder's budget and its per-pass ceiling are their
-    # own, above the chat's 20 s. One pass gets nearly all of the budget: a
-    # second pass squeezed into what is left times out too. The api waits
-    # AI_REQUEST_TIMEOUT_SECS (90) for this, and Cloudflare cuts a browser
-    # request at 100.
+    # own, above the client's 20 s default. One pass gets nearly all of the
+    # budget: a second pass squeezed into what is left times out too. The api
+    # waits AI_REQUEST_TIMEOUT_SECS (90) for this, and Cloudflare cuts a
+    # browser request at 100.
     ai_extraction_budget_ms: int = 85_000
     extraction_call_timeout_secs: float = 75.0
+    # One chat round's ceiling, in seconds (OEW-146). Generating up to 20
+    # parallel create_transaction calls takes 30 to 70 s on the gateway,
+    # above the client's 20 s default. Kept under the API's 90 s read
+    # timeout (AI_REQUEST_TIMEOUT_SECS).
+    chat_call_timeout_secs: float = 75.0
     ai_max_steps: int = 8
     # One turn's ceiling on generated tokens. Sized so up to 20 parallel
     # create_transaction tool calls fit in one assistant message without

@@ -365,15 +365,22 @@ async def run_turn(
             rounds = step
             screen = PseudoToolFilter()
 
-            async with client.messages.stream(
-                model=config.ai_chat_model,
-                max_tokens=config.ai_max_output_tokens,
-                system=system,
-                messages=messages,
-                # The eleven, every round. The model's own answer decides
-                # whether any of them runs (D17).
-                tools=TOOL_DEFINITIONS,
-            ) as stream:
+            async with (
+                # Bounds the whole round including SDK retries so a hung
+                # call emits MODEL_FAILED before the API's 90 s read timeout
+                # drops the stream (OEW-146).
+                asyncio.timeout(config.chat_call_timeout_secs),
+                client.messages.stream(
+                    model=config.ai_chat_model,
+                    max_tokens=config.ai_max_output_tokens,
+                    system=system,
+                    messages=messages,
+                    # The eleven, every round. The model's own answer decides
+                    # whether any of them runs (D17).
+                    tools=TOOL_DEFINITIONS,
+                    timeout=config.chat_call_timeout_secs,
+                ) as stream,
+            ):
                 async for text in stream.text_stream:
                     visible = screen.feed(text)
                     if visible:
