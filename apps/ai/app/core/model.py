@@ -38,6 +38,9 @@ def model_client() -> Any:
             # (docs/ai/service.md#budget-and-caps).
             timeout=settings.model_timeout_secs,
             max_retries=settings.model_max_retries,
+            # Names oewang in the gateway's request log; the SDK default
+            # (`AsyncAnthropic/Python`) lumps it with every other SDK caller.
+            default_headers={"User-Agent": "Oewang/ai"},
         )
     return _client
 

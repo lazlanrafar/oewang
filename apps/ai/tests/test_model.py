@@ -56,6 +56,7 @@ def test_the_client_is_built_from_the_environment(monkeypatch) -> None:
     assert client.timeout == 7.0
     assert client.max_retries == settings.model_max_retries
     assert str(client.base_url).startswith("https://api.anthropic.com")
+    assert client.default_headers["User-Agent"] == "Oewang/ai"
     assert model.model_client() is client, "one client per process"
 
 
