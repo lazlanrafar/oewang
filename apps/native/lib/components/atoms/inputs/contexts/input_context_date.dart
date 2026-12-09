@@ -7,8 +7,6 @@ import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.d
 import 'package:oewang/components/atoms/inputs/contexts/input_context_row.dart';
 import 'package:oewang/components/atoms/inputs/decorators/input_decorator_date.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
-import 'package:oewang/core/theme/oewang_colors.dart';
-import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 
 /// `InputContext.date` — a labelled row that opens the calendar drawer and
@@ -62,6 +60,7 @@ void openDateDrawer(
       },
       onClose: controller.close,
     ),
+    height: DrawerMetrics.calendarHeight,
   );
 }
 
@@ -107,97 +106,126 @@ class _CalendarContentState extends State<CalendarContent> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        FormDrawerHeader(
-          title: 'Date',
-          onClose: widget.onClose,
-          actions: [
-            TextButton(
-              onPressed: () => widget.onSelected(_dateOnly(DateTime.now())),
-              child: Text(
-                'Today',
-                style: OewangFonts.sans(color: DrawerMetrics.onHeader),
-              ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Previous month',
-                onPressed: () => _stepMonth(-1),
-                icon: Icon(
-                  CupertinoIcons.chevron_left,
-                  color: palette.foreground,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  DateFormat('MMM yyyy').format(_visibleMonth),
-                  textAlign: TextAlign.center,
-                  style: OewangFonts.sans(
-                    color: palette.foreground,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Next month',
-                onPressed: () => _stepMonth(1),
-                icon: Icon(
-                  CupertinoIcons.chevron_right,
-                  color: palette.foreground,
-                ),
+    // Money Manager's calendar: fixed rows from the top, its grey filling
+    // whatever is left down to the screen edge.
+    return ColoredBox(
+      color: DrawerMetrics.shade(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          FormDrawerHeader(
+            title: 'Date',
+            onClose: widget.onClose,
+            actions: [
+              FormDrawerHeaderText(
+                label: 'Today',
+                onPressed: () => widget.onSelected(_dateOnly(DateTime.now())),
               ),
             ],
           ),
-        ),
-        _WeekdayHeader(palette: palette),
-        Expanded(
-          child: _MonthGrid(
+          ColoredBox(
+            color: DrawerMetrics.surface(context),
+            child: SizedBox(
+              height: DrawerMetrics.monthRowHeight,
+              child: Row(
+                children: [
+                  _MonthStep(
+                    icon: CupertinoIcons.chevron_left,
+                    tooltip: 'Previous month',
+                    onTap: () => _stepMonth(-1),
+                  ),
+                  Expanded(
+                    child: Text(
+                      DateFormat('MMM yyyy').format(_visibleMonth),
+                      textAlign: TextAlign.center,
+                      style: OewangFonts.sans(
+                        color: DrawerMetrics.ink(context),
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  _MonthStep(
+                    icon: CupertinoIcons.chevron_right,
+                    tooltip: 'Next month',
+                    onTap: () => _stepMonth(1),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const _WeekdayHeader(),
+          _MonthGrid(
             month: _visibleMonth,
             selected: _selected,
             firstDate: widget.firstDate,
             lastDate: widget.lastDate,
             onTap: widget.onSelected,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthStep extends StatelessWidget {
+  const _MonthStep({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 50,
+          height: DrawerMetrics.monthRowHeight,
+          child: Icon(icon, size: 20, color: DrawerMetrics.ink(context)),
         ),
-      ],
+      ),
     );
   }
 }
 
 class _WeekdayHeader extends StatelessWidget {
-  const _WeekdayHeader({required this.palette});
-  final OewangPalette palette;
+  const _WeekdayHeader();
 
   @override
   Widget build(BuildContext context) {
     const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    return ColoredBox(
-      color: palette.muted,
+    final line = BorderSide(
+      color: DrawerMetrics.line(context),
+      width: DrawerMetrics.gridLine,
+    );
+    return Container(
+      height: DrawerMetrics.weekdayRowHeight,
+      decoration: BoxDecoration(
+        color: DrawerMetrics.shade(context),
+        border: Border(top: line, bottom: line),
+      ),
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  labels[i],
-                  textAlign: TextAlign.center,
-                  style: OewangFonts.sans(
-                    fontSize: 12,
-                    color: i == 0
-                        ? OewangColors.coral
-                        : (i == 6
-                              ? Colors.blueAccent
-                              : palette.mutedForeground),
-                  ),
+              child: Text(
+                labels[i],
+                textAlign: TextAlign.center,
+                style: OewangFonts.sans(
+                  fontSize: 10.5,
+                  color: switch (i) {
+                    0 => DrawerMetrics.sunday,
+                    6 => DrawerMetrics.saturday,
+                    _ => DrawerMetrics.weekdayInk(context),
+                  },
                 ),
               ),
             ),
@@ -224,9 +252,6 @@ class _MonthGrid extends StatelessWidget {
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
   bool _enabled(DateTime d) {
     if (firstDate != null && d.isBefore(_dateOnly(firstDate!))) return false;
     if (lastDate != null && d.isAfter(_dateOnly(lastDate!))) return false;
@@ -238,25 +263,34 @@ class _MonthGrid extends StatelessWidget {
     final first = DateTime(month.year, month.month);
     final leading = first.weekday % 7; // Sunday-start leading days
     final start = first.subtract(Duration(days: leading));
-    final today = _dateOnly(DateTime.now());
 
     return Column(
       children: [
         for (var week = 0; week < 6; week++)
-          Expanded(
+          SizedBox(
+            height: DrawerMetrics.dayRowHeight,
             child: Row(
               children: [
                 for (var col = 0; col < 7; col++)
                   Expanded(
-                    child: _DayCell(
-                      date: start.add(Duration(days: week * 7 + col)),
-                      month: month.month,
-                      column: col,
-                      selected: selected,
-                      today: today,
-                      enabled: _enabled,
-                      sameDay: _sameDay,
-                      onTap: onTap,
+                    child: Builder(
+                      builder: (context) {
+                        // DateTime arithmetic, not Duration: a DST change
+                        // inside the month would shift a day by an hour.
+                        final date = DateTime(
+                          start.year,
+                          start.month,
+                          start.day + week * 7 + col,
+                        );
+                        return _DayCell(
+                          day: date.day,
+                          column: col,
+                          inMonth: date.month == month.month,
+                          selected: date == selected,
+                          enabled: _enabled(date),
+                          onTap: () => onTap(date),
+                        );
+                      },
                     ),
                   ),
               ],
@@ -269,83 +303,54 @@ class _MonthGrid extends StatelessWidget {
 
 class _DayCell extends StatelessWidget {
   const _DayCell({
-    required this.date,
-    required this.month,
+    required this.day,
     required this.column,
+    required this.inMonth,
     required this.selected,
-    required this.today,
     required this.enabled,
-    required this.sameDay,
     required this.onTap,
   });
 
-  final DateTime date;
-  final int month;
+  final int day;
   final int column;
-  final DateTime selected;
-  final DateTime today;
-  final bool Function(DateTime) enabled;
-  final bool Function(DateTime, DateTime) sameDay;
-  final ValueChanged<DateTime> onTap;
+  final bool inMonth;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final inMonth = date.month == month;
-    final isSelected = sameDay(date, selected);
-    final isToday = sameDay(date, today);
-    final on = enabled(date);
-
-    final Color textColor;
-    if (isSelected) {
-      textColor = Colors.white;
-    } else if (!inMonth || !on) {
-      textColor = palette.mutedForeground;
-    } else if (column == 0) {
-      textColor = OewangColors.coral;
-    } else if (column == 6) {
-      textColor = Colors.blueAccent;
+    final Color ink;
+    if (selected) {
+      ink = DrawerMetrics.onHeader;
+    } else if (!inMonth || !enabled) {
+      ink = DrawerMetrics.outsideDayInk(context);
     } else {
-      textColor = palette.foreground;
+      ink = switch (column) {
+        0 => DrawerMetrics.sunday,
+        6 => DrawerMetrics.saturday,
+        _ => DrawerMetrics.ink(context),
+      };
     }
+    final line = BorderSide(
+      color: DrawerMetrics.line(context),
+      width: DrawerMetrics.gridLine,
+    );
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: isSelected
-            ? DrawerMetrics.daySelected
-            : (inMonth ? null : palette.muted),
-        border: Border(
-          right: BorderSide(color: palette.border),
-          bottom: BorderSide(color: palette.border),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onTap : null,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? DrawerMetrics.daySelected
+              : (inMonth
+                    ? DrawerMetrics.surface(context)
+                    : DrawerMetrics.shade(context)),
+          border: Border(right: line, bottom: line),
         ),
-      ),
-      child: InkWell(
-        onTap: on
-            ? () => onTap(DateTime(date.year, date.month, date.day))
-            : null,
-        child: Stack(
-          children: [
-            if (isToday && !isSelected)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: palette.mutedForeground,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            Center(
-              child: Text(
-                '${date.day}',
-                style: OewangFonts.sans(color: textColor, fontSize: 15),
-              ),
-            ),
-          ],
-        ),
+        child: Text('$day', style: OewangFonts.sans(color: ink, fontSize: 16)),
       ),
     );
   }
@@ -368,7 +373,7 @@ class CalendarPickerSheet {
       builder: (sheetContext) => SafeArea(
         top: false,
         child: SizedBox(
-          height: DrawerMetrics.height,
+          height: DrawerMetrics.calendarHeight,
           child: CalendarContent(
             initial: initial,
             firstDate: firstDate,

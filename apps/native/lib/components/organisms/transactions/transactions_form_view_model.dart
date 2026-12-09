@@ -351,7 +351,9 @@ class TransactionFormViewModel extends ChangeNotifier {
 
   bool _disposed = false;
 
-  Future<void> _loadPickers() async {
+  /// Lists wallets and categories again, after the picker's pencil or "Add"
+  /// sent the user off to change them.
+  Future<void> reloadPickers() async {
     final walletsRes = await _wallets.list();
     walletsRes.fold(
       (w) => _walletOptions = w,
@@ -364,6 +366,10 @@ class TransactionFormViewModel extends ChangeNotifier {
     );
     _loadingPickers = false;
     if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _loadPickers() async {
+    await reloadPickers();
 
     // Background fetch recent history for autocomplete
     final historyRes = await _transactions.list(

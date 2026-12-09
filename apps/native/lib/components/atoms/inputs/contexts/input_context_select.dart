@@ -24,6 +24,8 @@ class EntitySelect<T> {
     this.sheetTitle,
     this.searchable = false,
     this.extraHeaderActions = const [],
+    this.onEdit,
+    this.onAdd,
   });
 
   final T? value;
@@ -43,6 +45,12 @@ class EntitySelect<T> {
   /// Extra buttons in the drawer's header (list picker only), before the
   /// search icon — e.g. "import from phone contacts".
   final List<Widget> extraHeaderActions;
+
+  /// Grid picker only: a pencil in the header that opens where these items
+  /// are managed, and an "Add" cell after the last item, as in Money Manager.
+  /// The panel closes before either runs.
+  final VoidCallback? onEdit;
+  final VoidCallback? onAdd;
 
   /// The selected item's display text (with optional leading glyph), or null.
   String? get displayLabel {
@@ -73,6 +81,8 @@ class EntitySelect<T> {
         selectedId: selectedId,
         columns: gridColumns!,
         onSelected: onSelected,
+        onEdit: onEdit,
+        onAdd: onAdd,
       );
     } else {
       openListDrawer<T>(
@@ -126,8 +136,16 @@ void openGridDrawer<T>(
   String? Function(T)? leadingOf,
   String? selectedId,
   int columns = 3,
+  VoidCallback? onEdit,
+  VoidCallback? onAdd,
 }) {
   final controller = FormDrawerScope.maybeOf(context);
+  VoidCallback? closeThen(VoidCallback? action) => action == null
+      ? null
+      : () {
+          controller?.close();
+          action();
+        };
   controller?.open(
     id,
     (_) => GridPickerContent<T>(
@@ -145,6 +163,8 @@ void openGridDrawer<T>(
         onSelected(item);
       },
       onClose: controller.close,
+      onEdit: closeThen(onEdit),
+      onAdd: closeThen(onAdd),
     ),
   );
 }
@@ -183,10 +203,11 @@ void openListDrawer<T>(
   );
 }
 
-/// WMoney-style grid picker content (Category / Account). A gray header carries
-/// the title and close button; each cell shows an optional [leadingOf] glyph
-/// (e.g. a category emoji) then the label. Reports the picked item through
-/// [onSelected] — it never touches the Navigator.
+/// Money Manager's grid picker (Category / Account): a black header, then
+/// white cells three to a row on a grey ground, each an optional [leadingOf]
+/// glyph (a category emoji) and the label, centred. Like Money Manager it does
+/// not mark the current value. Reports the pick through [onSelected]; it never
+/// touches the Navigator.
 class GridPickerContent<T> extends StatelessWidget {
   const GridPickerContent({
     required this.title,
@@ -198,6 +219,8 @@ class GridPickerContent<T> extends StatelessWidget {
     this.selectedId,
     this.idOf,
     this.columns = 3,
+    this.onEdit,
+    this.onAdd,
     super.key,
   });
 
@@ -207,103 +230,110 @@ class GridPickerContent<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final VoidCallback? onClose;
   final String? Function(T)? leadingOf;
+
+  /// Kept for callers; the grid shows no selection, as in Money Manager.
   final String? selectedId;
   final String Function(T)? idOf;
   final int columns;
+  final VoidCallback? onEdit;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        FormDrawerHeader(title: title, onClose: onClose),
-        Expanded(
-          child: GridView.builder(
-            padding: EdgeInsets.zero,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisExtent: 54,
-            ),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              final selected =
-                  idOf != null &&
-                  selectedId != null &&
-                  idOf!(item) == selectedId;
-              return _GridCell(
-                label: labelOf(item),
-                leading: leadingOf?.call(item),
-                selected: selected,
-                onTap: () => onSelected(item),
-              );
-            },
+    final count = items.length + (onAdd == null ? 0 : 1);
+    return ColoredBox(
+      color: DrawerMetrics.shade(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          FormDrawerHeader(
+            title: title,
+            onClose: onClose,
+            actions: [
+              if (onEdit != null)
+                FormDrawerHeaderIcon(
+                  icon: CupertinoIcons.pencil,
+                  size: 30,
+                  tooltip: 'Edit',
+                  onPressed: onEdit,
+                ),
+            ],
           ),
-        ),
-      ],
+          Expanded(
+            child: GridView.builder(
+              // The panel runs under the home indicator; the last row must
+              // still scroll clear of it.
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom,
+              ),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisExtent: DrawerMetrics.gridRowHeight,
+              ),
+              itemCount: count,
+              itemBuilder: (context, index) {
+                if (index == items.length) {
+                  return _GridCell(label: 'Add', onTap: onAdd!);
+                }
+                final item = items[index];
+                return _GridCell(
+                  label: labelOf(item),
+                  leading: leadingOf?.call(item),
+                  onTap: () => onSelected(item),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _GridCell extends StatelessWidget {
-  const _GridCell({
-    required this.label,
-    required this.leading,
-    required this.selected,
-    required this.onTap,
-  });
+  const _GridCell({required this.label, required this.onTap, this.leading});
 
   final String label;
   final String? leading;
-  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final hasLeading = leading != null && leading!.isNotEmpty;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: selected ? palette.muted : null,
-        border: Border(
-          right: BorderSide(color: palette.border),
-          bottom: BorderSide(color: palette.border),
-        ),
-      ),
-      child: InkWell(
+    final line = BorderSide(
+      color: DrawerMetrics.line(context),
+      width: DrawerMetrics.gridLine,
+    );
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: DrawerMetrics.surface(context),
+            border: Border(right: line, bottom: line),
+          ),
           child: Row(
-            mainAxisAlignment: hasLeading
-                ? MainAxisAlignment.start
-                : MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (hasLeading) ...[
-                Text(leading!, style: const TextStyle(fontSize: 18)),
-                const SizedBox(width: 8),
+                Text(leading!, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 3),
               ],
               Flexible(
                 child: Text(
                   label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  textAlign: hasLeading ? TextAlign.start : TextAlign.center,
+                  textAlign: TextAlign.center,
                   style: OewangFonts.sans(
-                    color: palette.foreground,
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: DrawerMetrics.ink(context),
+                    fontSize: 14,
                   ),
                 ),
               ),
-              if (selected) ...[
-                const SizedBox(width: 6),
-                Icon(
-                  CupertinoIcons.checkmark,
-                  size: 16,
-                  color: palette.foreground,
-                ),
-              ],
             ],
           ),
         ),

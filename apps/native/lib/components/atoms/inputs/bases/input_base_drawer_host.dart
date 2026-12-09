@@ -1,23 +1,31 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.dart';
-import 'package:oewang/core/theme/oewang_palette.dart';
 
 class FormDrawerController extends ChangeNotifier {
   String? _id;
   WidgetBuilder? _builder;
+  double _height = DrawerMetrics.height;
 
   String? get activeId => _id;
   bool get isOpen => _builder != null;
   WidgetBuilder? get builder => _builder;
 
-  void open(String id, WidgetBuilder builder) {
+  /// The open panel's height above the bottom safe-area inset.
+  double get height => _height;
+
+  void open(
+    String id,
+    WidgetBuilder builder, {
+    double height = DrawerMetrics.height,
+  }) {
     if (_id == id && _builder != null) return; // already showing this field
     // Drop any text-field focus so its row stops looking "active" while a
     // picker/keypad panel is open.
     FocusManager.instance.primaryFocus?.unfocus();
     _id = id;
     _builder = builder;
+    _height = height;
     notifyListeners();
   }
 
@@ -52,8 +60,10 @@ class FormDrawerScope extends InheritedWidget {
 }
 
 /// Wraps a form so its fields can open a shared, non-modal drawer pinned to the
-/// bottom. The form is dimmed (but still tappable) while a drawer is open, and
-/// every drawer is rendered at the same fixed height.
+/// bottom. Each panel sets its own height. When the host sits above the
+/// bottom safe area (its screen uses `SafeArea(bottom: false)`), an open
+/// panel runs down to the screen's edge as Money Manager's do, and the closed
+/// form keeps clear of the inset.
 class FormDrawerHost extends StatefulWidget {
   const FormDrawerHost({required this.child, super.key});
 
@@ -74,7 +84,7 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final inset = MediaQuery.paddingOf(context).bottom;
     return FormDrawerScope(
       controller: _controller,
       child: ListenableBuilder(
@@ -85,23 +95,21 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
           // Flat, square, full-width — no scrim, no rounded corners.
           final split = Column(
             children: [
-              Expanded(child: widget.child),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: open ? 0 : inset),
+                  child: widget.child,
+                ),
+              ),
               if (open)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: DrawerMetrics.surface(context),
-                    border: Border(top: BorderSide(color: palette.border)),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    // Fixed height so every panel is exactly the same size.
-                    child: SizedBox(
-                      height: DrawerMetrics.height,
-                      child: _AnimatedDrawerBody(
-                        child: KeyedSubtree(
-                          key: ValueKey(_controller.activeId),
-                          child: _controller.builder!(context),
-                        ),
+                ColoredBox(
+                  color: DrawerMetrics.surface(context),
+                  child: SizedBox(
+                    height: _controller.height + inset,
+                    child: _AnimatedDrawerBody(
+                      child: KeyedSubtree(
+                        key: ValueKey(_controller.activeId),
+                        child: _controller.builder!(context),
                       ),
                     ),
                   ),

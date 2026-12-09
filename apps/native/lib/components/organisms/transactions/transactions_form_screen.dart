@@ -6,6 +6,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
@@ -18,6 +19,7 @@ import 'package:oewang/components/organisms/transactions/transactions_form_view_
 import 'package:oewang/components/organisms/transactions/transactions_segmented_pill_tabs.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/app_error.dart';
+import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -141,7 +143,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
     return Scaffold(
       appBar: PageAppBar(title: title, backLabel: 'Trans.'),
+      // The host keeps the form clear of the home indicator itself, so an
+      // open panel can run to the screen's edge as Money Manager's do.
       body: SafeArea(
+        bottom: false,
         child: FormDrawerHost(
           // A Builder here (below FormDrawerHost/FormDrawerScope in the tree)
           // gives this `context` — shadowing the outer build(context) — the
@@ -165,9 +170,21 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               // opens and reused unchanged on every later rebuild — a `final`
               // entity captured then would freeze whatever wallets/categories
               // had loaded (or hadn't) at that instant.
+              // The picker's pencil and "Add", as in Money Manager: off to the
+              // settings screen, then list again for when the user is back.
+              Future<void> visit(String route) async {
+                await context.push(route);
+                await vm.reloadPickers();
+              }
+
+              void editAccounts() => visit(AppRoutes.accountsSettings);
+              void addAccount() => visit(AppRoutes.accountForm);
+
               EntitySelect<Wallet> toWalletEntity() => EntitySelect<Wallet>(
                 sheetTitle: 'To',
                 gridColumns: 3,
+                onEdit: editAccounts,
+                onAdd: addAccount,
                 value: _firstOrNull(
                   vm.walletOptions,
                   (w) => w.id == vm.state.toWalletId,
@@ -180,6 +197,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               EntitySelect<Wallet> fromWalletEntity() => EntitySelect<Wallet>(
                 sheetTitle: 'From',
                 gridColumns: 3,
+                onEdit: editAccounts,
+                onAdd: addAccount,
                 value: _firstOrNull(
                   vm.walletOptions,
                   (w) => w.id == vm.state.walletId,
@@ -202,6 +221,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               );
               EntitySelect<Wallet> accountEntity() => EntitySelect<Wallet>(
                 gridColumns: 3,
+                onEdit: editAccounts,
+                onAdd: addAccount,
                 value: _firstOrNull(
                   vm.walletOptions,
                   (w) => w.id == vm.state.walletId,
@@ -213,6 +234,11 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               );
               EntitySelect<Category> categoryEntity() => EntitySelect<Category>(
                 gridColumns: 3,
+                onEdit: () => visit(
+                  vm.state.type == TransactionType.income
+                      ? AppRoutes.categoriesIncome
+                      : AppRoutes.categoriesExpense,
+                ),
                 leadingOf: (c) => c.emoji,
                 value: _firstOrNull(
                   vm.categoryOptions,

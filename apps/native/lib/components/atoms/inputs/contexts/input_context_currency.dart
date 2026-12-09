@@ -156,8 +156,8 @@ class _Cell {
       _Cell(kind: _CellKind.digit, label: label, onTap: onTap);
   factory _Cell.op(String label, VoidCallback onTap) =>
       _Cell(kind: _CellKind.op, label: label, onTap: onTap);
-  factory _Cell.icon(IconData icon, VoidCallback onTap) =>
-      _Cell(kind: _CellKind.op, icon: icon, onTap: onTap);
+  factory _Cell.icon(IconData icon, String label, VoidCallback onTap) =>
+      _Cell(kind: _CellKind.op, icon: icon, label: label, onTap: onTap);
   factory _Cell.ok(VoidCallback onTap) =>
       _Cell(kind: _CellKind.ok, label: 'OK', onTap: onTap);
 
@@ -279,6 +279,9 @@ class _AmountKeypadState extends ConsumerState<AmountKeypad> {
         : const <String>[];
     final showTabs = codes.length > 1;
 
+    // Money Manager's keypad: fixed rows from the top; the surface fills what
+    // is left down to the screen edge. The currency bar always shows, if only
+    // with the amount's own currency, so the keys sit where they do there.
     return Column(
       mainAxisSize: MainAxisSize.max,
       children: [
@@ -287,66 +290,64 @@ class _AmountKeypadState extends ConsumerState<AmountKeypad> {
           onClose: widget.onClose,
           actions: showTabs
               ? const [
-                  Icon(
-                    CupertinoIcons.globe,
-                    color: DrawerMetrics.onHeader,
-                    size: 22,
-                  ),
-                  SizedBox(width: 8),
+                  Icon(CupertinoIcons.globe, color: DrawerMetrics.onHeader),
+                  SizedBox(width: 12),
                 ]
               : const [],
         ),
-        if (showTabs)
-          _CurrencyTabs(
-            codes: codes,
-            selected: _currency,
-            onSelected: _onCurrency,
-          ),
-        Expanded(
-          child: Column(
-            children: [
-              _KeyRow(
-                cells: [
-                  _Cell.op('+', () => _onOp('+')),
-                  _Cell.op('-', () => _onOp('-')),
-                  _Cell.op('×', () => _onOp('×')),
-                  _Cell.op('÷', () => _onOp('÷')),
-                ],
-              ),
-              _KeyRow(
-                cells: [
-                  _Cell.digit('7', () => _onDigit('7')),
-                  _Cell.digit('8', () => _onDigit('8')),
-                  _Cell.digit('9', () => _onDigit('9')),
-                  _Cell.op('=', _onEquals),
-                ],
-              ),
-              _KeyRow(
-                cells: [
-                  _Cell.digit('4', () => _onDigit('4')),
-                  _Cell.digit('5', () => _onDigit('5')),
-                  _Cell.digit('6', () => _onDigit('6')),
-                  _Cell.op(',', () => _onDigit('.')),
-                ],
-              ),
-              _KeyRow(
-                cells: [
-                  _Cell.digit('1', () => _onDigit('1')),
-                  _Cell.digit('2', () => _onDigit('2')),
-                  _Cell.digit('3', () => _onDigit('3')),
-                  _Cell.icon(CupertinoIcons.delete_left, _onBackspace),
-                ],
-              ),
-              _KeyRow(
-                cells: [
-                  _Cell.digit('00', () => _onDigit('00')),
-                  _Cell.digit('0', () => _onDigit('0')),
-                  _Cell.digit('000', () => _onDigit('000')),
-                  _Cell.ok(_onOk),
-                ],
-              ),
-            ],
-          ),
+        _CurrencyTabs(
+          codes: showTabs ? codes : [_currency],
+          selected: _currency,
+          onSelected: _onCurrency,
+        ),
+        Column(
+          children: [
+            _KeyRow(
+              shaded: true,
+              cells: [
+                _Cell.op('+', () => _onOp('+')),
+                _Cell.op('-', () => _onOp('-')),
+                _Cell.op('×', () => _onOp('×')),
+                _Cell.op('÷', () => _onOp('÷')),
+              ],
+            ),
+            _KeyRow(
+              cells: [
+                _Cell.digit('7', () => _onDigit('7')),
+                _Cell.digit('8', () => _onDigit('8')),
+                _Cell.digit('9', () => _onDigit('9')),
+                _Cell.op('=', _onEquals),
+              ],
+            ),
+            _KeyRow(
+              cells: [
+                _Cell.digit('4', () => _onDigit('4')),
+                _Cell.digit('5', () => _onDigit('5')),
+                _Cell.digit('6', () => _onDigit('6')),
+                _Cell.op(',', () => _onDigit('.')),
+              ],
+            ),
+            _KeyRow(
+              cells: [
+                _Cell.digit('1', () => _onDigit('1')),
+                _Cell.digit('2', () => _onDigit('2')),
+                _Cell.digit('3', () => _onDigit('3')),
+                _Cell.icon(
+                  CupertinoIcons.delete_left,
+                  'Backspace',
+                  _onBackspace,
+                ),
+              ],
+            ),
+            _KeyRow(
+              cells: [
+                _Cell.digit('00', () => _onDigit('00')),
+                _Cell.digit('0', () => _onDigit('0')),
+                _Cell.digit('000', () => _onDigit('000')),
+                _Cell.ok(_onOk),
+              ],
+            ),
+          ],
         ),
       ],
     );
@@ -366,28 +367,34 @@ class _CurrencyTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return Container(
+      height: DrawerMetrics.currencyBarHeight,
       color: DrawerMetrics.currencyBar,
       child: Row(
         children: [
           for (final code in codes)
-            InkWell(
-              onTap: () => onSelected(code),
-              child: Container(
-                color: code == selected
-                    ? DrawerMetrics.currencyBarSelected
-                    : null,
-                height: 40,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: Text(
-                  code,
-                  style: OewangFonts.sans(
-                    color: DrawerMetrics.onHeader,
-                    fontSize: 16,
-                    fontWeight: code == selected
-                        ? FontWeight.w600
-                        : FontWeight.w400,
+            Semantics(
+              button: true,
+              selected: code == selected,
+              label: code,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelected(code),
+                child: Container(
+                  width: DrawerMetrics.currencyCellWidth,
+                  alignment: Alignment.center,
+                  color: code == selected
+                      ? DrawerMetrics.currencyBarSelected
+                      : null,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      AmountFormat.symbolFor(code),
+                      maxLines: 1,
+                      style: OewangFonts.sans(
+                        color: DrawerMetrics.onHeader,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -398,69 +405,63 @@ class _CurrencyTabs extends StatelessWidget {
   }
 }
 
-/// One row of keys that stretches to fill the available height; cells are
-/// full-bleed with thin grid separators.
+/// Sizes that draw each key as tall as Money Manager's: Hedvig's operators
+/// run smaller than SF's, and its OK sits a little under its digits.
+double _keyFontSize(_Cell cell) => switch (cell.kind) {
+  _CellKind.ok => 18,
+  _CellKind.op when cell.label != ',' => 22,
+  _ => 19,
+};
+
+/// One row of keys, Money Manager's 54.5pt, split by hairlines.
 class _KeyRow extends StatelessWidget {
-  const _KeyRow({required this.cells});
+  const _KeyRow({required this.cells, this.shaded = false});
   final List<_Cell> cells;
+
+  /// The operator row sits on Money Manager's grey.
+  final bool shaded;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    Color bg(_CellKind k) =>
-        k == _CellKind.ok ? palette.primary : palette.background;
-    Color fg(_CellKind k) =>
-        k == _CellKind.ok ? palette.primaryForeground : palette.foreground;
-    // Same token + weight as the category/account grid picker's cell border
-    // (input_context_select.dart's _GridCell) for a consistent grid look
-    // across every drawer panel.
-    final gridLine = palette.border;
-    return Expanded(
+    final ink = DrawerMetrics.ink(context);
+    final line = BorderSide(color: DrawerMetrics.line(context), width: 0);
+    return SizedBox(
+      height: DrawerMetrics.keyRowHeight,
       child: Row(
         children: [
           for (final cell in cells)
             Expanded(
-              // The border lives in a Stack on top of Material, not around
-              // it — Material's opaque fill has zero inset from a
-              // surrounding DecoratedBox, so it was painting directly over
-              // the border on every previous attempt regardless of color.
-              child: Stack(
-                children: [
-                  Material(
-                    color: bg(cell.kind),
-                    child: InkWell(
-                      onTap: cell.onTap,
-                      child: Center(
-                        child: cell.icon != null
-                            ? Icon(cell.icon, size: 24, color: fg(cell.kind))
-                            : Text(
-                                cell.label!,
-                                style: OewangFonts.sans(
-                                  color: fg(cell.kind),
-                                  // Money Manager's OK sits a little smaller
-                                  // than its digits.
-                                  fontSize: cell.kind == _CellKind.ok ? 17 : 19,
-                                ),
+              child: Semantics(
+                button: true,
+                label: cell.label,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: cell.onTap,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: cell.kind == _CellKind.ok
+                          ? DrawerMetrics.ok
+                          : (shaded
+                                ? DrawerMetrics.shade(context)
+                                : DrawerMetrics.surface(context)),
+                      border: Border(right: line, bottom: line),
+                    ),
+                    child: ExcludeSemantics(
+                      child: cell.icon != null
+                          ? Icon(cell.icon, size: 26, color: ink)
+                          : Text(
+                              cell.label!,
+                              style: OewangFonts.sans(
+                                color: cell.kind == _CellKind.ok
+                                    ? DrawerMetrics.onHeader
+                                    : ink,
+                                fontSize: _keyFontSize(cell),
                               ),
-                      ),
+                            ),
                     ),
                   ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        // Right+bottom only — Border.all on every cell
-                        // double-thickness'd each interior seam (this cell's
-                        // right edge plus the next cell's left edge, stacked).
-                        decoration: BoxDecoration(
-                          border: Border(
-                            right: BorderSide(color: gridLine),
-                            bottom: BorderSide(color: gridLine),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
         ],

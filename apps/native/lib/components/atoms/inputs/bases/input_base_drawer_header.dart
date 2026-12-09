@@ -44,16 +44,68 @@ class FormDrawerHeader extends StatelessWidget {
               const Spacer(),
             ],
             ...actions,
-            IconButton(
+            FormDrawerHeaderIcon(
+              icon: CupertinoIcons.xmark,
               tooltip: 'Close',
-              visualDensity: VisualDensity.compact,
               onPressed: onClose,
-              icon: const Icon(
-                CupertinoIcons.xmark,
-                color: DrawerMetrics.onHeader,
-              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A white icon button for the panel header, e.g. the pencil that opens the
+/// category settings.
+class FormDrawerHeaderIcon extends StatelessWidget {
+  const FormDrawerHeaderIcon({
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+    this.size = 24,
+    super.key,
+  });
+
+  final IconData icon;
+
+  /// Glyph size; Money Manager's pencil draws larger than its close X.
+  final double size;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      onPressed: onPressed,
+      icon: Icon(icon, size: size, color: DrawerMetrics.onHeader),
+    );
+  }
+}
+
+/// A text button for the panel header, e.g. the calendar's "Today".
+class FormDrawerHeaderText extends StatelessWidget {
+  const FormDrawerHeaderText({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Text(
+          label,
+          style: OewangFonts.sans(color: DrawerMetrics.onHeader, fontSize: 16),
         ),
       ),
     );
