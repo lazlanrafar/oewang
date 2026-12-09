@@ -63,7 +63,7 @@ Coolify project `oewang`, environment `production`. It replaced oewang old on 20
 - **Images.** `.github/workflows/build-and-push.yml` builds each app's production Dockerfile on a push to `main` that touches it, pushes `:<sha>` and `:latest`, then pins the Coolify application to `:<sha>` and deploys. The repository secrets `COOLIFY_BASE_URL`, `COOLIFY_API_TOKEN` and `COOLIFY_{APP,API,AI}_UUID` drive that step. The packages are public, like the repository.
 - **Database.** Logical database `oewang_v2` on the shared PostgreSQL 18 instance in the Coolify project `infrastructure`, with the two roles described under [Migrations](#migrations). The old app's `oewang` database is on the same instance and untouched.
 - **Signing keys.** Generated on 2026-11-05 on the owner's machine (`~/.config/oewang/prod/`) and mounted into `api` and `ai` as Coolify file storage. That directory is the only copy outside Coolify.
-- **Model gateway.** `AI_BASE_URL` points at the self-hosted 9router on the same Docker network.
+- **Model gateway.** `AI_BASE_URL` points at the self-hosted CLIProxyAPI on the shared `coolify` Docker network, `http://cpa-fchxjxv5tdiuh1ijtqfskqzf:8317` (D135), and `AI_API_KEY` is one of its client keys. Models: chat `gpt-5.6-luna`, vision `gemini-3.6-flash(low)` → `gpt-5.6-terra` → `gpt-6-luna`. 9router (`http://9router:20128`, combo `oewang-model`) stays up for other apps and is still what preview deployments use; the production values it replaced are in `~/.config/oewang/prod/ai-env-before-cliproxyapi.json` for a rollback.
 
 ## Exactly one instance of each service
 
