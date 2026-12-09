@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -119,7 +120,7 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(Icons.business_outlined, color: palette.foreground, size: 20),
+            Icon(CupertinoIcons.briefcase, color: palette.foreground, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -147,7 +148,11 @@ class _Row extends StatelessWidget {
               ),
             ),
             if (isActive)
-              const Icon(Icons.check, color: OewangColors.coral, size: 18),
+              const Icon(
+                CupertinoIcons.checkmark,
+                color: OewangColors.coral,
+                size: 18,
+              ),
           ],
         ),
       ),

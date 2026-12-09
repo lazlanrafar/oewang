@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -98,7 +99,7 @@ class _CategoryListScreenState extends ConsumerState<CategoryListScreen> {
           if (canWrite)
             IconButton(
               onPressed: _add,
-              icon: Icon(Icons.add, color: palette.foreground),
+              icon: Icon(CupertinoIcons.add, color: palette.foreground),
             ),
         ],
       ),

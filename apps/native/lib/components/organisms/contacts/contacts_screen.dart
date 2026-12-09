@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -144,11 +145,15 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              tile(Icons.edit_outlined, 'Edit', () => _edit(c)),
+              tile(CupertinoIcons.pencil, 'Edit', () => _edit(c)),
               if (all.length > 1)
-                tile(Icons.merge_type, 'Merge into…', () => _merge(c, all)),
+                tile(
+                  CupertinoIcons.arrow_merge,
+                  'Merge into…',
+                  () => _merge(c, all),
+                ),
               tile(
-                Icons.delete_outline,
+                CupertinoIcons.trash,
                 'Delete',
                 () => _delete(c),
                 OewangColors.coral,
@@ -174,7 +179,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             IconButton(
               tooltip: 'Add contact',
               onPressed: _add,
-              icon: Icon(Icons.add, color: palette.foreground),
+              icon: Icon(CupertinoIcons.add, color: palette.foreground),
             ),
         ],
       ),

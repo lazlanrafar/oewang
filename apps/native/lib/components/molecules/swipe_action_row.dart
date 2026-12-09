@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -97,7 +98,7 @@ class SwipeActionRow extends StatelessWidget {
                           tooltip: 'Delete',
                           onPressed: onToggleOpen,
                           icon: const Icon(
-                            Icons.remove_circle,
+                            CupertinoIcons.minus_circle_fill,
                             color: OewangColors.coral,
                             size: 18,
                           ),
@@ -119,7 +120,7 @@ class SwipeActionRow extends StatelessWidget {
                           tooltip: 'Edit',
                           onPressed: onEdit,
                           icon: Icon(
-                            Icons.edit_outlined,
+                            CupertinoIcons.pencil,
                             color: palette.mutedForeground,
                           ),
                         ),
@@ -129,7 +130,7 @@ class SwipeActionRow extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: Icon(
-                              Icons.drag_handle,
+                              CupertinoIcons.line_horizontal_3,
                               color: palette.mutedForeground,
                             ),
                           ),

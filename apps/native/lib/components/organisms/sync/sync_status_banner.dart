@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/organisms/sync/sync_issues_sheet.dart';
@@ -38,10 +39,10 @@ class SyncStatusBanner extends ConsumerWidget {
           dense: true,
           leading: Icon(
             issues > 0
-                ? Icons.sync_problem_outlined
+                ? CupertinoIcons.exclamationmark_triangle
                 : s.online
-                ? Icons.cloud_upload_outlined
-                : Icons.cloud_off_outlined,
+                ? CupertinoIcons.cloud_upload
+                : CupertinoIcons.wifi_slash,
             color: palette.mutedForeground,
           ),
           title: Text(

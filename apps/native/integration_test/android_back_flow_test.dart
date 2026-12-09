@@ -16,6 +16,7 @@
 // one is checked by hand (docs/features/mobile.md).
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,7 +141,7 @@ void main() {
     // closes the sheet, then the form, and the tab is where it was.
     final form = find.byType(TransactionFormScreen);
     final keypad = find.byType(AmountKeypad);
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await waitFor(tester, () => shown(keypad), 'the keypad');
     await back('keypad-sheet', () => !shown(keypad));
     // The form may open its next picker once the keypad is gone; each back

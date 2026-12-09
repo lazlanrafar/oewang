@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
@@ -112,13 +113,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     IconButton(
                       tooltip: 'Stop',
                       onPressed: vm.stop,
-                      icon: const Icon(Icons.stop_circle_outlined),
+                      icon: const Icon(CupertinoIcons.stop_circle),
                     )
                   else
                     IconButton(
                       tooltip: 'Send',
                       onPressed: vm.canSend ? () => _send(vm) : null,
-                      icon: const Icon(Icons.arrow_upward),
+                      icon: const Icon(CupertinoIcons.arrow_up),
                     ),
                 ],
               ),

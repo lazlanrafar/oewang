@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/button.dart';
@@ -138,7 +139,7 @@ class _VaultFileSheetState extends State<_VaultFileSheet> {
                   IconButton(
                     tooltip: 'Rename',
                     onPressed: _rename,
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(CupertinoIcons.pencil),
                   ),
               ],
             ),
@@ -159,12 +160,12 @@ class _VaultFileSheetState extends State<_VaultFileSheet> {
                               // Bytes that do not decode, as the API's
                               // own preview refuses them (D91).
                               errorBuilder: (_, _, _) => Icon(
-                                Icons.broken_image_outlined,
+                                CupertinoIcons.photo,
                                 color: palette.mutedForeground,
                               ),
                             ),
                             Failure() => Icon(
-                              Icons.broken_image_outlined,
+                              CupertinoIcons.photo,
                               color: palette.mutedForeground,
                             ),
                             null => const Center(
@@ -173,7 +174,7 @@ class _VaultFileSheetState extends State<_VaultFileSheet> {
                           },
                         )
                       : Icon(
-                          Icons.picture_as_pdf_outlined,
+                          CupertinoIcons.doc_text,
                           size: 48,
                           color: palette.mutedForeground,
                         ),

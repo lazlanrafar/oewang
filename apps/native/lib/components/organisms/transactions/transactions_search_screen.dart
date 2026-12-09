@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -91,7 +92,10 @@ class _TransactionSearchScreenState
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.chevron_left, color: palette.foreground),
+                    icon: Icon(
+                      CupertinoIcons.chevron_left,
+                      color: palette.foreground,
+                    ),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   Text(
@@ -120,7 +124,10 @@ class _TransactionSearchScreenState
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close, color: palette.mutedForeground),
+                    icon: Icon(
+                      CupertinoIcons.xmark,
+                      color: palette.mutedForeground,
+                    ),
                     onPressed: _query.isEmpty ? null : _clear,
                   ),
                 ],

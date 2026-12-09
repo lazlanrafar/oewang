@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -143,7 +144,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           if (vm.isEditing && ref.watch(canWriteProvider))
             IconButton(
               tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(CupertinoIcons.trash),
               onPressed: () => _delete(vm),
             ),
         ],
@@ -540,7 +541,10 @@ class _TransferWalletsRow extends StatelessWidget {
         IconButton(
           tooltip: 'Swap',
           onPressed: vm.swapWallets,
-          icon: Icon(Icons.swap_vert, color: palette.mutedForeground),
+          icon: Icon(
+            CupertinoIcons.arrow_up_arrow_down,
+            color: palette.mutedForeground,
+          ),
         ),
       ],
     );
@@ -611,12 +615,12 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
+              leading: const Icon(CupertinoIcons.camera),
               title: const Text('Take photo'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
+              leading: const Icon(CupertinoIcons.photo_on_rectangle),
               title: const Text('Choose from gallery'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
@@ -715,7 +719,7 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
                 onPressed: _pickReceipt,
                 tooltip: 'Attach receipt',
                 icon: Icon(
-                  Icons.photo_camera_outlined,
+                  CupertinoIcons.camera,
                   color: palette.mutedForeground,
                 ),
               ),
@@ -773,7 +777,7 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
                           left: 4,
                           bottom: 4,
                           child: Icon(
-                            Icons.error_outline,
+                            CupertinoIcons.exclamationmark_circle,
                             size: 18,
                             color: OewangColors.coral,
                           ),
@@ -784,7 +788,10 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
                         child: IconButton(
                           tooltip: 'Remove receipt',
                           onPressed: () => _removeTile(tile),
-                          icon: Icon(Icons.cancel, color: palette.foreground),
+                          icon: Icon(
+                            CupertinoIcons.xmark_circle_fill,
+                            color: palette.foreground,
+                          ),
                         ),
                       ),
                     ],
@@ -820,7 +827,7 @@ class _AttachmentPreviewPage extends StatelessWidget {
               child: IconButton(
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close, color: Colors.white),
+                icon: const Icon(CupertinoIcons.xmark, color: Colors.white),
               ),
             ),
           ),

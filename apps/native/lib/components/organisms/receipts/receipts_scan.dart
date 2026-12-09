@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,12 +23,12 @@ Future<void> scanReceipt(BuildContext context, WidgetRef ref) async {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
+            leading: const Icon(CupertinoIcons.camera),
             title: const Text('Take photo'),
             onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
           ),
           ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
+            leading: const Icon(CupertinoIcons.photo_on_rectangle),
             title: const Text('Choose from gallery'),
             onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
           ),

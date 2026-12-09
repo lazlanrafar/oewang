@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -49,7 +50,7 @@ class MainShell extends ConsumerWidget {
                   heroTag: 'scanReceipt',
                   tooltip: 'Scan a receipt',
                   onPressed: () => scanReceipt(context, ref),
-                  child: const Icon(Icons.document_scanner_outlined),
+                  child: const Icon(CupertinoIcons.doc_text_viewfinder),
                 ),
                 const SizedBox(height: 12),
                 OewangFab(onPressed: () => _onAddTransaction(context)),

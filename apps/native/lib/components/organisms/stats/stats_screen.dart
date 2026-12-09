@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -174,7 +175,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           title: Text(p.label),
                           trailing: p == _period
                               ? const Icon(
-                                  Icons.check,
+                                  CupertinoIcons.checkmark,
                                   color: OewangColors.coral,
                                 )
                               : null,
@@ -375,7 +376,7 @@ class _TopPills extends StatelessWidget {
                   ),
                   const SizedBox(width: 2),
                   Icon(
-                    Icons.arrow_drop_down,
+                    CupertinoIcons.chevron_down,
                     size: 18,
                     color: palette.foreground,
                   ),
@@ -411,7 +412,7 @@ class _PeriodBar extends StatelessWidget {
         children: [
           IconButton(
             onPressed: onPrev,
-            icon: Icon(Icons.chevron_left, color: fg),
+            icon: Icon(CupertinoIcons.chevron_left, color: fg),
           ),
           Expanded(
             child: Center(
@@ -427,7 +428,7 @@ class _PeriodBar extends StatelessWidget {
           ),
           IconButton(
             onPressed: onNext,
-            icon: Icon(Icons.chevron_right, color: fg),
+            icon: Icon(CupertinoIcons.chevron_right, color: fg),
           ),
         ],
       ),
@@ -696,7 +697,11 @@ class _NoteBody extends StatelessWidget {
                   style: OewangFonts.sans(color: palette.mutedForeground),
                 ),
               ),
-              const Icon(Icons.sort, size: 18, color: OewangColors.coral),
+              const Icon(
+                CupertinoIcons.sort_down,
+                size: 18,
+                color: OewangColors.coral,
+              ),
               Expanded(
                 child: Text(
                   'Amount',
@@ -847,7 +852,7 @@ class _BudgetHeader extends StatelessWidget {
                         style: OewangFonts.sans(color: palette.foreground),
                       ),
                       Icon(
-                        Icons.chevron_right,
+                        CupertinoIcons.chevron_right,
                         size: 18,
                         color: palette.mutedForeground,
                       ),

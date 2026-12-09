@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_header.dart';
@@ -130,7 +131,10 @@ class _CalendarContentState extends State<CalendarContent> {
               IconButton(
                 tooltip: 'Previous month',
                 onPressed: () => _stepMonth(-1),
-                icon: Icon(Icons.chevron_left, color: palette.foreground),
+                icon: Icon(
+                  CupertinoIcons.chevron_left,
+                  color: palette.foreground,
+                ),
               ),
               Expanded(
                 child: Text(
@@ -145,7 +149,10 @@ class _CalendarContentState extends State<CalendarContent> {
               IconButton(
                 tooltip: 'Next month',
                 onPressed: () => _stepMonth(1),
-                icon: Icon(Icons.chevron_right, color: palette.foreground),
+                icon: Icon(
+                  CupertinoIcons.chevron_right,
+                  color: palette.foreground,
+                ),
               ),
             ],
           ),

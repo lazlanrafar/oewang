@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -30,7 +31,7 @@ class MonthPickerBar extends StatelessWidget {
         children: [
           IconButton(
             onPressed: onPrev,
-            icon: Icon(Icons.chevron_left, color: fg),
+            icon: Icon(CupertinoIcons.chevron_left, color: fg),
           ),
           Expanded(
             child: Center(
@@ -46,7 +47,7 @@ class MonthPickerBar extends StatelessWidget {
           ),
           IconButton(
             onPressed: onNext,
-            icon: Icon(Icons.chevron_right, color: fg),
+            icon: Icon(CupertinoIcons.chevron_right, color: fg),
           ),
         ],
       ),

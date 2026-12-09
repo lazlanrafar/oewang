@@ -27,6 +27,7 @@ import 'dart:io';
 
 import 'package:decimal/decimal.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -237,7 +238,7 @@ void main() {
         of: find.byType(OewangBottomNav),
         // The first tab is labelled with the month, so it goes by its icon.
         matching: label == 'Trans'
-            ? find.byIcon(Icons.menu_book_outlined)
+            ? find.byIcon(CupertinoIcons.book)
             : find.text(label),
       ),
     );
@@ -409,7 +410,9 @@ void main() {
     await waitFor(tester, find.text('Account Group'));
     await tester.tap(find.text('Account Group'));
     await waitFor(tester, find.byType(AccountGroupScreen));
-    await tester.tap(inScreen(AccountGroupScreen, find.byIcon(Icons.add)));
+    await tester.tap(
+      inScreen(AccountGroupScreen, find.byIcon(CupertinoIcons.add)),
+    );
     await waitFor(tester, find.byType(AccountGroupFormScreen));
     await typeInto(
       tester,
@@ -441,7 +444,7 @@ void main() {
 
     // 3. Account with an opening balance: create, then adjust.
     await tab(tester, 'Accounts');
-    await tester.tap(inScreen(WalletsScreen, find.byIcon(Icons.add)));
+    await tester.tap(inScreen(WalletsScreen, find.byIcon(CupertinoIcons.add)));
     await waitFor(tester, find.byType(AccountFormScreen));
     await tapRow(tester, AccountFormScreen, 'Group');
     await waitFor(tester, find.text(groupRenamed));
@@ -558,7 +561,9 @@ void main() {
     Future<void> category(String menu, String name, String renamed) async {
       await openMore(tester, menu);
       await waitFor(tester, find.byType(CategoryListScreen));
-      await tester.tap(inScreen(CategoryListScreen, find.byIcon(Icons.add)));
+      await tester.tap(
+        inScreen(CategoryListScreen, find.byIcon(CupertinoIcons.add)),
+      );
       await waitFor(tester, find.byType(CategoryFormScreen));
       await typeInto(
         tester,
@@ -604,7 +609,7 @@ void main() {
     await tester.tap(
       createBudget.evaluate().isNotEmpty
           ? createBudget
-          : inScreen(BudgetSettingScreen, find.byIcon(Icons.add)),
+          : inScreen(BudgetSettingScreen, find.byIcon(CupertinoIcons.add)),
     );
     await waitFor(tester, find.byType(BudgetFormScreen));
     await tapRow(tester, BudgetFormScreen, 'Category');
@@ -634,7 +639,7 @@ void main() {
 
     // 7. An expense of 50.000 in that category from the new account.
     await tab(tester, 'Trans');
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await keypad(tester, '50000');
     await waitFor(tester, find.text(expenseCatRenamed));
     await tester.ensureVisible(find.text(expenseCatRenamed).last);
@@ -826,7 +831,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1)); // the session's role lands
     expect(container.read(canWriteProvider), isFalse);
     // No add button on Trans., Accounts or Budget Setting.
-    expect(find.byIcon(Icons.add).hitTestable(), findsNothing);
+    expect(find.byIcon(CupertinoIcons.add).hitTestable(), findsNothing);
     await snap(tester, '20-viewer-trans');
     await tab(tester, 'Accounts');
     await reveal(
@@ -834,9 +839,12 @@ void main() {
       WalletsScreen,
       inScreen(WalletsScreen, find.text(accountRenamed)),
     );
-    expect(inScreen(WalletsScreen, find.byIcon(Icons.add)), findsNothing);
     expect(
-      inScreen(WalletsScreen, find.byIcon(Icons.edit_outlined)),
+      inScreen(WalletsScreen, find.byIcon(CupertinoIcons.add)),
+      findsNothing,
+    );
+    expect(
+      inScreen(WalletsScreen, find.byIcon(CupertinoIcons.pencil)),
       findsNothing,
     );
     await tester.tap(inScreen(WalletsScreen, find.text(accountRenamed)));
@@ -846,7 +854,10 @@ void main() {
     await openMore(tester, 'Budget Setting');
     await waitFor(tester, find.byType(BudgetSettingScreen));
     await tester.pump(const Duration(seconds: 1));
-    expect(inScreen(BudgetSettingScreen, find.byIcon(Icons.add)), findsNothing);
+    expect(
+      inScreen(BudgetSettingScreen, find.byIcon(CupertinoIcons.add)),
+      findsNothing,
+    );
     await snap(tester, '22-viewer-budget');
     await back(tester, 'Settings');
   });

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -46,7 +47,10 @@ class FormDrawerHeader extends StatelessWidget {
               tooltip: 'Close',
               visualDensity: VisualDensity.compact,
               onPressed: onClose,
-              icon: const Icon(Icons.close, color: DrawerMetrics.onHeader),
+              icon: const Icon(
+                CupertinoIcons.xmark,
+                color: DrawerMetrics.onHeader,
+              ),
             ),
           ],
         ),

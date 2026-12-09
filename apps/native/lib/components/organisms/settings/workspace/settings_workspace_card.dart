@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/press_scale.dart';
@@ -85,7 +86,7 @@ class _Card extends ConsumerWidget {
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  Icons.business_outlined,
+                  CupertinoIcons.briefcase,
                   color: palette.foreground,
                   size: 18,
                 ),
@@ -124,7 +125,11 @@ class _Card extends ConsumerWidget {
                   ],
                 ),
               ),
-              Icon(Icons.unfold_more, color: palette.mutedForeground, size: 18),
+              Icon(
+                CupertinoIcons.chevron_up_chevron_down,
+                color: palette.mutedForeground,
+                size: 18,
+              ),
             ],
           ),
         ),

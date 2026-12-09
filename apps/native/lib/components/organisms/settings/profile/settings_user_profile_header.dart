@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -134,7 +135,7 @@ class _BodyState extends ConsumerState<_Body> {
                         child: Padding(
                           padding: const EdgeInsets.all(8),
                           child: Icon(
-                            Icons.photo_camera,
+                            CupertinoIcons.camera_fill,
                             size: 16,
                             color: palette.primaryForeground,
                           ),
@@ -167,7 +168,7 @@ class _BodyState extends ConsumerState<_Body> {
                   ),
                   const SizedBox(width: 6),
                   Icon(
-                    Icons.edit_outlined,
+                    CupertinoIcons.pencil,
                     size: 16,
                     color: palette.mutedForeground,
                   ),

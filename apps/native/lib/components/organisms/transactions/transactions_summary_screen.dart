@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/money_text.dart';
@@ -150,7 +151,7 @@ class _AccountsCard extends StatelessWidget {
     }
 
     return _Card(
-      icon: Icons.savings_outlined,
+      icon: CupertinoIcons.creditcard,
       title: 'Accounts',
       child: Column(children: rows),
     );
@@ -166,7 +167,7 @@ class _BudgetCard extends StatelessWidget {
     final palette = context.palette;
     final percent = totals.percent;
     return _Card(
-      icon: Icons.account_balance_wallet_outlined,
+      icon: CupertinoIcons.chart_pie,
       title: 'Budget',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,7 +274,7 @@ class _ExportCard extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.grid_on, color: Color(0xFF1FA463)),
+              const Icon(CupertinoIcons.table, color: Color(0xFF1FA463)),
               const SizedBox(width: 8),
               Text(
                 'Export data to Excel',

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,7 +49,7 @@ class ChatSessionsScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'New chat',
             onPressed: () => _open(context, ref, AppRoutes.chatNew),
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
           ),
         ],
       ),
@@ -111,12 +112,12 @@ class ChatSessionsScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
+              leading: const Icon(CupertinoIcons.pencil),
               title: const Text('Rename'),
               onTap: () => Navigator.of(ctx).pop('rename'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline),
+              leading: const Icon(CupertinoIcons.trash),
               title: const Text('Delete'),
               onTap: () => Navigator.of(ctx).pop('delete'),
             ),

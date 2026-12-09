@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -18,7 +19,7 @@ class TransactionsHeader extends StatelessWidget {
           IconButton(
             tooltip: 'Search',
             onPressed: onSearchTap,
-            icon: Icon(Icons.search, color: fg),
+            icon: Icon(CupertinoIcons.search, color: fg),
           ),
           Expanded(
             child: Center(

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -117,19 +118,19 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             children: [
               if (canWrite && !d.isPaid)
                 tile(
-                  Icons.payments_outlined,
+                  CupertinoIcons.money_dollar_circle,
                   'Record payment',
                   () => then(() => _recordPayment(d)),
                 ),
               tile(
-                Icons.receipt_long_outlined,
+                CupertinoIcons.doc_plaintext,
                 'Payments',
                 () => then(() => _payments(d)),
               ),
               if (canWrite) ...[
-                tile(Icons.edit_outlined, 'Edit', () => then(() => _edit(d))),
+                tile(CupertinoIcons.pencil, 'Edit', () => then(() => _edit(d))),
                 tile(
-                  Icons.delete_outline,
+                  CupertinoIcons.trash,
                   'Delete',
                   () => then(() => _delete(d)),
                   OewangColors.coral,
@@ -239,13 +240,13 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: 'Contacts',
             onPressed: () => context.push(AppRoutes.contacts),
-            icon: Icon(Icons.people_outline, color: palette.foreground),
+            icon: Icon(CupertinoIcons.person_2, color: palette.foreground),
           ),
           if (onAdd != null)
             IconButton(
               tooltip: 'Add debt',
               onPressed: onAdd,
-              icon: Icon(Icons.add, color: palette.foreground),
+              icon: Icon(CupertinoIcons.add, color: palette.foreground),
             ),
         ],
       ),
@@ -678,7 +679,7 @@ class DebtPaymentsScreen extends ConsumerWidget {
                             ? IconButton(
                                 tooltip: 'Cancel payment',
                                 icon: const Icon(
-                                  Icons.undo,
+                                  CupertinoIcons.arrow_uturn_left,
                                   color: OewangColors.coral,
                                 ),
                                 onPressed: () => _cancel(context, ref, p),

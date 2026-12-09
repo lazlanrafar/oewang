@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_header.dart';
@@ -275,7 +276,11 @@ class _AmountKeypadState extends ConsumerState<AmountKeypad> {
           onClose: widget.onClose,
           actions: showTabs
               ? const [
-                  Icon(Icons.language, color: DrawerMetrics.onHeader, size: 22),
+                  Icon(
+                    CupertinoIcons.globe,
+                    color: DrawerMetrics.onHeader,
+                    size: 22,
+                  ),
                   SizedBox(width: 8),
                 ]
               : const [],
@@ -318,7 +323,7 @@ class _AmountKeypadState extends ConsumerState<AmountKeypad> {
                   _Cell.digit('1', () => _onDigit('1')),
                   _Cell.digit('2', () => _onDigit('2')),
                   _Cell.digit('3', () => _onDigit('3')),
-                  _Cell.icon(Icons.backspace_outlined, _onBackspace),
+                  _Cell.icon(CupertinoIcons.delete_left, _onBackspace),
                 ],
               ),
               _KeyRow(

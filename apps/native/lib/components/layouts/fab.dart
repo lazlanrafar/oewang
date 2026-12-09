@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 
@@ -17,7 +18,7 @@ class OewangFab extends StatelessWidget {
       foregroundColor: palette.primaryForeground,
       elevation: 2,
       onPressed: onPressed,
-      child: const Icon(Icons.add, size: 28),
+      child: const Icon(CupertinoIcons.add, size: 28),
     );
   }
 }

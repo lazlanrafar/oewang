@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,26 +41,26 @@ class SettingsScreen extends ConsumerWidget {
                     const WorkspaceCard(),
                     const SectionLabel('Assistant'),
                     ListRow(
-                      icon: Icons.chat_bubble_outline,
+                      icon: CupertinoIcons.chat_bubble,
                       title: 'Chat',
                       onTap: () => context.push(AppRoutes.chat),
                     ),
                     ListRow(
-                      icon: Icons.inventory_2_outlined,
+                      icon: CupertinoIcons.archivebox,
                       title: 'Vault',
                       subtitle: 'Receipts, statements and attachments',
                       onTap: () => context.push(AppRoutes.vault),
                     ),
                     const SectionLabel('Trans.'),
                     ListRow(
-                      icon: Icons.repeat,
+                      icon: CupertinoIcons.repeat,
                       title: 'Repeat Setting',
                       trailing: const _ComingSoonBadge(),
                       trailingLabel: 'Coming soon',
                       onTap: () => _comingSoon(context, 'Repeat Setting'),
                     ),
                     ListRow(
-                      icon: Icons.content_copy_outlined,
+                      icon: CupertinoIcons.doc_on_doc,
                       title: 'Copy-Paste Settings',
                       trailing: const _ComingSoonBadge(),
                       trailingLabel: 'Coming soon',
@@ -67,30 +68,30 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const SectionLabel('Category/Accounts'),
                     ListRow(
-                      icon: Icons.add_circle_outline,
+                      icon: CupertinoIcons.add_circled,
                       title: 'Income Category Setting',
                       onTap: () => context.push(AppRoutes.categoriesIncome),
                     ),
                     ListRow(
-                      icon: Icons.remove_circle_outline,
+                      icon: CupertinoIcons.minus_circle,
                       title: 'Expenses Category Setting',
                       onTap: () => context.push(AppRoutes.categoriesExpense),
                     ),
                     ListRow(
-                      icon: Icons.savings_outlined,
+                      icon: CupertinoIcons.creditcard,
                       title: 'Accounts Setting',
                       subtitle:
                           'Account Group, Accounts, Include in totals, Transfer',
                       onTap: () => context.push(AppRoutes.accountsSettings),
                     ),
                     ListRow(
-                      icon: Icons.account_balance_wallet_outlined,
+                      icon: CupertinoIcons.chart_pie,
                       title: 'Budget Setting',
                       onTap: () => context.push(AppRoutes.budgetSettings),
                     ),
                     const SectionLabel('Settings'),
                     ListRow(
-                      icon: Icons.refresh,
+                      icon: CupertinoIcons.arrow_clockwise,
                       title: 'Backup',
                       subtitle: 'Export, Import, A complete reset',
                       trailing: const _ComingSoonBadge(),
@@ -98,14 +99,14 @@ class SettingsScreen extends ConsumerWidget {
                       onTap: () => _comingSoon(context, 'Backup'),
                     ),
                     ListRow(
-                      icon: Icons.lock_outline,
+                      icon: CupertinoIcons.lock,
                       title: 'Passcode',
                       trailing: const _ComingSoonBadge(),
                       trailingLabel: 'Coming soon',
                       onTap: () => _comingSoon(context, 'Passcode'),
                     ),
                     ListRow(
-                      icon: Icons.payments_outlined,
+                      icon: CupertinoIcons.money_dollar_circle,
                       title: 'Main Currency Setting',
                       subtitle: _currencyLabel(
                         ref
@@ -116,44 +117,44 @@ class SettingsScreen extends ConsumerWidget {
                       onTap: () => context.push(AppRoutes.mainCurrency),
                     ),
                     ListRow(
-                      icon: Icons.group_outlined,
+                      icon: CupertinoIcons.person_3,
                       title: 'Members',
                       onTap: () => context.push(AppRoutes.members),
                     ),
                     ListRow(
-                      icon: Icons.notifications_none,
+                      icon: CupertinoIcons.bell,
                       title: 'Alarm Setting',
                       trailing: const _ComingSoonBadge(),
                       trailingLabel: 'Coming soon',
                       onTap: () => _comingSoon(context, 'Alarm'),
                     ),
                     ListRow(
-                      icon: Icons.palette_outlined,
+                      icon: CupertinoIcons.paintbrush,
                       title: 'Style',
                       onTap: () => context.push(AppRoutes.style),
                     ),
                     ListRow(
-                      icon: Icons.rocket_launch_outlined,
+                      icon: CupertinoIcons.rocket,
                       title: 'Application Icon',
                       trailing: const _ComingSoonBadge(),
                       trailingLabel: 'Coming soon',
                       onTap: () => _comingSoon(context, 'Application Icon'),
                     ),
                     ListRow(
-                      icon: Icons.translate,
+                      icon: CupertinoIcons.globe,
                       title: 'Language Setting',
                       trailing: const _ComingSoonBadge(),
                       trailingLabel: 'Coming soon',
                       onTap: () => _comingSoon(context, 'Language'),
                     ),
                     ListRow(
-                      icon: Icons.send_outlined,
+                      icon: CupertinoIcons.paperplane,
                       title: 'Telegram',
                       onTap: () => context.push(AppRoutes.telegram),
                     ),
                     const _AddPasskeyRow(),
                     ListRow(
-                      icon: Icons.privacy_tip_outlined,
+                      icon: CupertinoIcons.shield,
                       title: 'Privacy Policy',
                       onTap: () async => launchUrl(
                         Uri.parse(privacyPolicyUrl(ref.read(envProvider))),
@@ -161,18 +162,18 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     ListRow(
-                      icon: Icons.feedback_outlined,
+                      icon: CupertinoIcons.chat_bubble_text,
                       title: 'Send Feedback',
                       onTap: () => context.push(AppRoutes.feedbackForm),
                     ),
                     const SizedBox(height: 8),
                     ListRow(
-                      icon: Icons.logout,
+                      icon: CupertinoIcons.square_arrow_right,
                       title: 'Log out',
                       onTap: () async => _confirmLogout(context, ref),
                     ),
                     ListRow(
-                      icon: Icons.delete_forever,
+                      icon: CupertinoIcons.trash_fill,
                       title: 'Delete Account',
                       onTap: () async => _confirmDeleteAccount(context, ref),
                     ),
@@ -254,7 +255,7 @@ class _AddPasskeyRow extends ConsumerWidget {
     final vm = ref.watch(passkeyViewModelProvider);
     if (!vm.supported) return const SizedBox.shrink();
     return ListRow(
-      icon: Icons.key_outlined,
+      icon: CupertinoIcons.lock_shield,
       title: 'Add a passkey',
       subtitle: 'Sign in with Face ID or Touch ID',
       onTap: () async {

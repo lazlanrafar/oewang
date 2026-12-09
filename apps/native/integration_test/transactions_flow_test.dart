@@ -15,6 +15,7 @@
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,7 +212,7 @@ void main() {
     final walletName =
         (wallets as Success<List<Wallet>, AppError>).value.first.name;
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await waitFor(tester, find.byType(AmountKeypad));
     await keypad(tester, '25000');
     await waitFor(tester, find.text(category.name));

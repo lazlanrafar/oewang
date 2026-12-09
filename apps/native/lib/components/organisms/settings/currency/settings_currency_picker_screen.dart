@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -34,7 +35,7 @@ class _CurrencyPickerScreenState extends State<CurrencyPickerScreen> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   prefixIcon: Icon(
-                    Icons.search,
+                    CupertinoIcons.search,
                     color: palette.mutedForeground,
                   ),
                   hintText: 'Search',

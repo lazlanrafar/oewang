@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -132,7 +133,7 @@ class _Header extends StatelessWidget {
             child: editing
                 ? IconButton(
                     onPressed: onToggleEdit,
-                    icon: Icon(Icons.close, color: fg),
+                    icon: Icon(CupertinoIcons.xmark, color: fg),
                   )
                 : null,
           ),
@@ -150,11 +151,11 @@ class _Header extends StatelessWidget {
             if (!editing)
               IconButton(
                 onPressed: onToggleEdit,
-                icon: Icon(Icons.edit_outlined, color: fg),
+                icon: Icon(CupertinoIcons.pencil, color: fg),
               ),
             IconButton(
               onPressed: onAdd,
-              icon: Icon(Icons.add, color: fg),
+              icon: Icon(CupertinoIcons.add, color: fg),
             ),
           ] else
             // Balances the title against the left slot.

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_header.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
@@ -297,7 +298,11 @@ class _GridCell extends StatelessWidget {
               ),
               if (selected) ...[
                 const SizedBox(width: 6),
-                Icon(Icons.check, size: 16, color: palette.foreground),
+                Icon(
+                  CupertinoIcons.checkmark,
+                  size: 16,
+                  color: palette.foreground,
+                ),
               ],
             ],
           ),
@@ -447,7 +452,7 @@ class _EntityListContentState<T> extends State<EntityListContent<T>> {
                       visualDensity: VisualDensity.compact,
                       onPressed: _toggleSearch,
                       icon: const Icon(
-                        Icons.search,
+                        CupertinoIcons.search,
                         color: DrawerMetrics.onHeader,
                       ),
                     ),

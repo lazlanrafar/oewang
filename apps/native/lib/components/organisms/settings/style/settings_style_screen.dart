@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/section_label.dart';
@@ -109,7 +110,11 @@ class _Row extends StatelessWidget {
               ),
             ),
             if (selected)
-              const Icon(Icons.check, color: OewangColors.coral, size: 20),
+              const Icon(
+                CupertinoIcons.checkmark,
+                color: OewangColors.coral,
+                size: 20,
+              ),
           ],
         ),
       ),

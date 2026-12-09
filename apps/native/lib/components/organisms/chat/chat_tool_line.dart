@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_radius.dart';
@@ -70,7 +71,9 @@ class _ChatToolLineState extends State<ChatToolLine> {
                   const SizedBox(width: OewangSpacing.sm),
                   Text('Used ${finished.length} tools', style: style),
                   Icon(
-                    _open ? Icons.expand_less : Icons.expand_more,
+                    _open
+                        ? CupertinoIcons.chevron_up
+                        : CupertinoIcons.chevron_down,
                     size: 16,
                     color: palette.mutedForeground,
                   ),
@@ -100,12 +103,12 @@ class _ChatToolLineState extends State<ChatToolLine> {
         ),
       ),
       ToolStatus.ok => Icon(
-        Icons.check,
+        CupertinoIcons.checkmark,
         size: 14,
         color: palette.mutedForeground,
       ),
       ToolStatus.failed => Icon(
-        Icons.error_outline,
+        CupertinoIcons.exclamationmark_circle,
         size: 14,
         color: Theme.of(context).colorScheme.error,
       ),

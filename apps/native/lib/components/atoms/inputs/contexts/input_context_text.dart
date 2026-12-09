@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
 import 'package:oewang/components/atoms/inputs/extensions/input_decoration_extension.dart';
@@ -26,7 +27,7 @@ Widget buildTextContext(
           tooltip: obscured ? 'Show password' : 'Hide password',
           onPressed: onToggleObscure,
           icon: Icon(
-            obscured ? Icons.visibility_off : Icons.visibility,
+            obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
             size: 18,
             color: palette.mutedForeground.withValues(alpha: 0.6),
           ),

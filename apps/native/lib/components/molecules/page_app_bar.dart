@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -35,7 +36,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
         icon: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.chevron_left),
+            const Icon(CupertinoIcons.chevron_left),
             const SizedBox(width: 6),
             Flexible(
               child: Text(

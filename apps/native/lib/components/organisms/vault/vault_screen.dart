@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -185,7 +186,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 : IconButton(
                     tooltip: 'Upload',
                     onPressed: () => _upload(vm),
-                    icon: const Icon(Icons.upload_outlined),
+                    icon: const Icon(CupertinoIcons.square_arrow_up),
                   ),
         ],
       ),
@@ -204,7 +205,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 textInputAction: TextInputAction.search,
                 decoration: const InputDecoration(
                   hintText: 'Search files',
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: Icon(CupertinoIcons.search),
                 ),
                 onSubmitted: (text) => vm.setQuery(
                   VaultQuery(search: text.trim(), type: q.type, sort: q.sort),
@@ -238,7 +239,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   PopupMenuButton<String>(
                     tooltip: 'Sort',
                     initialValue: q.sort,
-                    icon: const Icon(Icons.sort),
+                    icon: const Icon(CupertinoIcons.sort_down),
                     onSelected: (sort) => vm.setQuery(
                       VaultQuery(search: q.search, type: q.type, sort: sort),
                     ),
@@ -292,8 +293,8 @@ class _Tile extends StatelessWidget {
                       ? Image.memory(thumb, fit: BoxFit.cover)
                       : Icon(
                           file.isImage
-                              ? Icons.image_outlined
-                              : Icons.picture_as_pdf_outlined,
+                              ? CupertinoIcons.photo
+                              : CupertinoIcons.doc_text,
                           color: palette.mutedForeground,
                         ),
                 ),
