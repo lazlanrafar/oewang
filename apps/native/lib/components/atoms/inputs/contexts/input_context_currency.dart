@@ -49,17 +49,28 @@ Widget buildCurrencyContext(
     widget,
     label: label,
     onTap: open,
-    value: Text(
-      AmountFormat.currency(
-        widget.amount ?? Decimal.zero,
-        currency: currency,
-        useCode: true,
-      ),
-      style: OewangFonts.currency(
-        color: widget.valueColor ?? palette.foreground,
-        fontSize: 16,
-      ),
-    ),
+    // A zero amount reads as untouched, the way Money Manager leaves Amount
+    // empty, but still names its currency so the wallet's currency is known
+    // before typing (OEW-121).
+    value: (widget.amount ?? Decimal.zero) == Decimal.zero
+        ? Text(
+            widget.placeholder.isEmpty ? currency : widget.placeholder,
+            style: OewangFonts.sans(
+              color: palette.mutedForeground,
+              fontSize: 15,
+            ),
+          )
+        : Text(
+            AmountFormat.currency(
+              widget.amount ?? Decimal.zero,
+              currency: currency,
+              useCode: true,
+            ),
+            style: OewangFonts.currency(
+              color: widget.valueColor ?? palette.foreground,
+              fontSize: 16,
+            ),
+          ),
   );
 }
 
@@ -366,15 +377,14 @@ class _CurrencyTabs extends StatelessWidget {
                 color: code == selected
                     ? DrawerMetrics.currencyBarSelected
                     : null,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
+                height: 40,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Text(
                   code,
                   style: OewangFonts.sans(
                     color: DrawerMetrics.onHeader,
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: code == selected
                         ? FontWeight.w600
                         : FontWeight.w400,
@@ -427,8 +437,9 @@ class _KeyRow extends StatelessWidget {
                                 cell.label!,
                                 style: OewangFonts.sans(
                                   color: fg(cell.kind),
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w500,
+                                  // Money Manager's OK sits a little smaller
+                                  // than its digits.
+                                  fontSize: cell.kind == _CellKind.ok ? 17 : 19,
                                 ),
                               ),
                       ),

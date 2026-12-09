@@ -12,7 +12,6 @@ import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
-import 'package:oewang/components/atoms/section_label.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/transactions/transactions_form_view_model.dart';
@@ -49,6 +48,10 @@ T? _firstOrNull<T>(Iterable<T> items, bool Function(T) test) {
   }
   return null;
 }
+
+/// Width of the label column, so values start 83pt from the edge as in
+/// Money Manager.
+const double _labelWidth = 67;
 
 class TransactionFormScreen extends ConsumerStatefulWidget {
   const TransactionFormScreen({super.key, this.transaction, this.receipt});
@@ -137,18 +140,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
         (baseCurrency == null || baseCurrency.isEmpty ? 'IDR' : baseCurrency);
 
     return Scaffold(
-      appBar: PageAppBar(
-        title: title,
-        backLabel: 'Trans.',
-        actions: [
-          if (vm.isEditing && ref.watch(canWriteProvider))
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(CupertinoIcons.trash),
-              onPressed: () => _delete(vm),
-            ),
-        ],
-      ),
+      appBar: PageAppBar(title: title, backLabel: 'Trans.'),
       body: SafeArea(
         child: FormDrawerHost(
           // A Builder here (below FormDrawerHost/FormDrawerScope in the tree)
@@ -321,7 +313,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     selected: vm.state.type,
                     onChanged: vm.setType,
                   ),
-                  Divider(height: 1, color: palette.border),
                   Input(
                     context: InputContext.date,
                     date: vm.state.date,
@@ -361,6 +352,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     },
                     labelPosition: InputLabelPosition.left,
                     variant: InputVariant.underline,
+                    labelWidth: _labelWidth,
                   ),
 
                   _AmountRow(
@@ -379,20 +371,19 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     Input(
                       context: InputContext.select,
                       label: 'Category',
-                      placeholder: 'Choose a category',
-                      labelPosition: InputLabelPosition.left,
-                      variant: InputVariant.underline,
+                      labelWidth: _labelWidth,
                       entity: categoryEntity(),
                     ),
                     Input(
                       context: InputContext.select,
                       label: 'Account',
-                      placeholder: 'Choose an account',
+                      labelWidth: _labelWidth,
                       entity: accountEntity(),
                     ),
                   ],
                   FormFieldRow(
-                    label: 'Description',
+                    label: 'Note',
+                    labelWidth: _labelWidth,
                     child: isAutocomplete
                         ? Autocomplete<String>(
                             initialValue: TextEditingValue(text: vm.state.note),
@@ -443,11 +434,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                 FormDrawerScope.maybeOf(context)?.close(),
                           ),
                   ),
-                  const SizedBox(height: 24),
-                  Container(height: 8, color: palette.muted),
-                  const SectionLabel('Note'),
-                  _DescriptionRow(vm: vm),
+                  const SizedBox(height: 27),
+                  Container(height: 9, color: palette.muted),
                   const SizedBox(height: 12),
+                  _DescriptionRow(vm: vm),
                   if (vm.save.error != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -457,7 +447,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                         style: OewangFonts.sans(color: OewangColors.coral),
                       ),
                     ),
-                  _ActionRow(vm: vm),
+                  _ActionRow(
+                    vm: vm,
+                    onDelete: ref.watch(canWriteProvider)
+                        ? () => _delete(vm)
+                        : null,
+                  ),
                 ],
               );
             },
@@ -483,20 +478,12 @@ class _AmountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tx = Theme.of(context).extension<TransactionColors>()!;
-    final palette = context.palette;
-    final color = switch (vm.state.type) {
-      TransactionType.income => tx.income,
-      TransactionType.expense => tx.expense,
-      _ => palette.foreground,
-    };
-
     return Input(
       context: InputContext.currency,
       label: 'Amount',
+      labelWidth: _labelWidth,
       amount: vm.state.amount,
       currency: currency,
-      valueColor: color,
       onAmountChanged: vm.setAmount,
       onAmountSubmitted: onSubmitted,
     );
@@ -526,13 +513,13 @@ class _TransferWalletsRow extends StatelessWidget {
               Input(
                 context: InputContext.select,
                 label: 'From',
-                placeholder: 'Choose an account',
+                labelWidth: _labelWidth,
                 entity: fromEntity,
               ),
               Input(
                 context: InputContext.select,
                 label: 'To',
-                placeholder: 'Choose an account',
+                labelWidth: _labelWidth,
                 entity: toEntity,
               ),
             ],
@@ -693,7 +680,7 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -702,10 +689,10 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
             children: [
               Expanded(
                 child: Input(
-                  hintText: 'Note (optional)',
+                  hintText: 'Description',
                   variant: InputVariant.underline,
                   maxLines: 5,
-                  minLines: 3,
+                  minLines: 1,
                   controller:
                       TextEditingController(text: widget.vm.state.description)
                         ..selection = TextSelection.collapsed(
@@ -837,10 +824,16 @@ class _AttachmentPreviewPage extends StatelessWidget {
   }
 }
 
+/// Money Manager's bottom buttons. A new transaction gets Save and Continue
+/// (save, then start another). An opened one gets Delete until a field
+/// changes, then a single Save.
 class _ActionRow extends ConsumerWidget {
-  const _ActionRow({required this.vm});
+  const _ActionRow({required this.vm, this.onDelete});
 
   final TransactionFormViewModel vm;
+
+  /// Null when the member may not write; the edit form then shows nothing.
+  final VoidCallback? onDelete;
 
   Future<void> _onSave(
     BuildContext context,
@@ -866,22 +859,40 @@ class _ActionRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Row(
+    final save = Button(
+      label: 'Save',
+      loading: vm.save.running,
+      onPressed: vm.canSave
+          ? () => _onSave(context, ref, keepOpen: false)
+          : null,
+    );
+
+    final Widget row;
+    if (vm.isEditing && !vm.isDirty) {
+      if (onDelete == null) return const SizedBox.shrink();
+      row = Row(
         children: [
           Expanded(
             child: Button(
-              label: 'Save',
-              loading: vm.save.running,
-              onPressed: vm.canSave
-                  ? () => _onSave(context, ref, keepOpen: false)
-                  : null,
+              label: 'Delete',
+              variant: ButtonVariant.outlined,
+              leading: const Icon(CupertinoIcons.trash, size: 18),
+              onPressed: onDelete,
             ),
           ),
-          const SizedBox(width: 12),
+          // Money Manager's Copy and Bookmark sit here; oewang has neither.
+          const Spacer(flex: 2),
+        ],
+      );
+    } else if (vm.isEditing) {
+      row = save;
+    } else {
+      row = Row(
+        children: [
+          Expanded(child: save),
+          const SizedBox(width: 8),
           SizedBox(
-            width: 130,
+            width: 94,
             child: Button(
               label: 'Continue',
               variant: ButtonVariant.outlined,
@@ -891,7 +902,12 @@ class _ActionRow extends ConsumerWidget {
             ),
           ),
         ],
-      ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(15, 28, 15, 16),
+      child: row,
     );
   }
 }

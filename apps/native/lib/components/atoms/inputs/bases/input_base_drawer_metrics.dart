@@ -8,8 +8,13 @@ import 'package:oewang/core/theme/oewang_palette.dart';
 class DrawerMetrics {
   const DrawerMetrics._();
 
-  /// Fixed content height for all panels (excludes the bottom safe-area inset).
-  static const double height = 340;
+  /// Fixed content height for all panels (excludes the bottom safe-area
+  /// inset): Money Manager's keypad, a 44pt header, a 40pt currency bar and
+  /// five 54pt key rows.
+  static const double height = 354;
+
+  /// Height of the black title bar on every panel.
+  static const double headerHeight = 44;
 
   /// Panel surface — matches the page background (white in light mode); the
   /// solid black header provides the separation, not elevation.

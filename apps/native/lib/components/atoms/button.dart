@@ -59,19 +59,24 @@ class Button extends StatelessWidget {
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2, color: fg),
           )
-        : Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 8)],
-              Text(
-                label,
-                style: OewangFonts.sans(
-                  color: fg,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+        // Shrinks rather than overflows in a narrow button (the form's 94pt
+        // Continue), and still sizes itself in unbounded width.
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 8)],
+                Text(
+                  label,
+                  style: OewangFonts.sans(
+                    color: fg,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
 
     return SizedBox(
@@ -84,6 +89,9 @@ class Button extends StatelessWidget {
           disabledBackgroundColor: bg,
           disabledForegroundColor: fg.withValues(alpha: 0.5),
           elevation: 0,
+          // Room for a label in a narrow button such as the form's 94pt
+          // Continue.
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           side: border == null ? null : BorderSide(color: border),
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         ),

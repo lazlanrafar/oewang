@@ -60,7 +60,7 @@ Widget buildTextContext(
     },
     onChanged: widget.onChanged,
     onFieldSubmitted: widget.onSubmitted,
-    style: OewangFonts.sans(color: palette.foreground, fontSize: 14),
+    style: OewangFonts.sans(color: palette.foreground, fontSize: 15),
     decoration: base.withVariant(
       widget.variant,
       palette,

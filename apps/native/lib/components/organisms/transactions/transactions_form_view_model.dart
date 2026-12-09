@@ -111,6 +111,7 @@ class TransactionFormViewModel extends ChangeNotifier {
        _fromReceipt = receipt != null {
     if (editing != null) _state = _stateFrom(editing);
     if (receipt != null) _state = _stateFromReceipt(receipt);
+    _initial = _state;
     save = Command<NewTransactionDraft, Transaction>(_runSave)
       ..addListener(notifyListeners);
     _loadPickers();
@@ -124,6 +125,14 @@ class TransactionFormViewModel extends ChangeNotifier {
   final bool _fromReceipt;
 
   bool get isEditing => _editingId != null;
+
+  // Every setter builds a new state, so identity is enough to tell whether
+  // anything was touched since the form opened.
+  late final TransactionFormState _initial;
+
+  /// True once any field changed. An edit form shows Save only then, as
+  /// Money Manager does; before that it offers Delete.
+  bool get isDirty => !identical(_state, _initial);
 
   TransactionFormState _state = TransactionFormState.initial();
   List<Wallet> _walletOptions = const [];

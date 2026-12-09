@@ -255,10 +255,11 @@ void main() {
 
     // 6. Delete from the edit form.
     await tester.tap(find.text('Nasi goreng'));
-    await waitFor(tester, find.byTooltip('Delete'));
+    await waitFor(tester, find.text('Delete'));
     // Let the form's route finish sliding in; a tap mid-transition misses.
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.byTooltip('Delete').last);
+    await tester.ensureVisible(find.text('Delete').last);
+    await tester.tap(find.text('Delete').last);
     await waitFor(tester, find.text('Delete transaction?'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Delete').last);

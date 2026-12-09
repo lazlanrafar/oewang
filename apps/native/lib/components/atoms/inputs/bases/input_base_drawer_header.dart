@@ -26,8 +26,9 @@ class FormDrawerHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: DrawerMetrics.header,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: Container(
+        height: DrawerMetrics.headerHeight,
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
         child: Row(
           children: [
             if (titleWidget != null)
@@ -37,7 +38,7 @@ class FormDrawerHeader extends StatelessWidget {
                 title,
                 style: OewangFonts.sans(
                   color: DrawerMetrics.onHeader,
-                  fontSize: 15,
+                  fontSize: 17,
                 ),
               ),
               const Spacer(),

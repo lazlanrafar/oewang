@@ -108,6 +108,7 @@ Widget inputSelectRow(
         color: hasValue
             ? (widget.valueColor ?? palette.foreground)
             : palette.mutedForeground,
+        fontSize: 15,
       ),
     ),
   );
@@ -115,7 +116,7 @@ Widget inputSelectRow(
 
 EdgeInsets _variantPadding(InputVariant variant) => switch (variant) {
   InputVariant.none => const EdgeInsets.symmetric(vertical: 2),
-  InputVariant.underline => const EdgeInsets.symmetric(vertical: 8),
+  InputVariant.underline => underlineValuePadding,
   InputVariant.outlined || InputVariant.filled => const EdgeInsets.symmetric(
     horizontal: 12,
     vertical: 10,

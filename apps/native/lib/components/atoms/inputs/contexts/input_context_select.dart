@@ -222,7 +222,7 @@ class GridPickerContent<T> extends StatelessWidget {
             padding: EdgeInsets.zero,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
-              mainAxisExtent: 56,
+              mainAxisExtent: 54,
             ),
             itemCount: items.length,
             itemBuilder: (context, index) {
@@ -291,7 +291,7 @@ class _GridCell extends StatelessWidget {
                   textAlign: hasLeading ? TextAlign.start : TextAlign.center,
                   style: OewangFonts.sans(
                     color: palette.foreground,
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),

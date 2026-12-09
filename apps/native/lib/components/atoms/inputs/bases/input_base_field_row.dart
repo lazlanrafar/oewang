@@ -16,12 +16,16 @@ import 'package:oewang/core/theme/oewang_typography.dart';
 ///   tap anywhere on the row focus it.
 /// - [onTap] runs when the row (label / empty area) is tapped; defaults to
 ///   focusing [focusNode] when one is given.
+/// Space around a value above its underline: the line starts 7pt left of the
+/// text and the row comes out at [FormFieldRow.minRowHeight].
+const underlineValuePadding = EdgeInsets.fromLTRB(7, 11, 0, 11);
+
 class FormFieldRow extends StatelessWidget {
   const FormFieldRow({
     required this.label,
     required this.child,
     this.labelWidth = 84,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    this.padding = const EdgeInsets.fromLTRB(16, 0, 20, 0),
     this.height,
     this.showBorder = false,
     this.underline = false,
@@ -29,6 +33,8 @@ class FormFieldRow extends StatelessWidget {
     this.onTap,
     super.key,
   });
+
+  static const double minRowHeight = 44;
 
   final String label;
   final Widget child;
@@ -67,10 +73,7 @@ class FormFieldRow extends StatelessWidget {
                 ),
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: child,
-            ),
+            child: Padding(padding: underlineValuePadding, child: child),
           )
         : child;
     final row = Row(
@@ -81,6 +84,7 @@ class FormFieldRow extends StatelessWidget {
           child: Text(
             label,
             style: OewangFonts.sans(color: palette.mutedForeground),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         Expanded(child: value),
@@ -95,7 +99,11 @@ class FormFieldRow extends StatelessWidget {
               child: row,
             ),
           )
-        : Padding(padding: padding, child: row);
+        : ConstrainedBox(
+            // Money Manager's form rhythm: every row is at least 44pt.
+            constraints: const BoxConstraints(minHeight: minRowHeight),
+            child: Padding(padding: padding, child: row),
+          );
 
     if (!underline && (showBorder || focusNode != null)) {
       body = DecoratedBox(
