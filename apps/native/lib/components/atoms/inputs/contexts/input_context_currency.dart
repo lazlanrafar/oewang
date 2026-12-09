@@ -68,7 +68,7 @@ Widget buildCurrencyContext(
             ),
             style: OewangFonts.currency(
               color: widget.valueColor ?? palette.foreground,
-              fontSize: 16,
+              fontSize: 15,
             ),
           ),
   );

@@ -23,6 +23,8 @@ Widget buildDateContext(BuildContext context, Input widget) {
         ? null
         : DateFormatter.format(widget.date!, pattern: widget.datePattern),
     placeholder: widget.placeholder,
+    // Money Manager sets its date a point under its other values.
+    fontSize: 14,
     onTap: () => openDateDrawer(
       context,
       id: widget.drawerId ?? label,

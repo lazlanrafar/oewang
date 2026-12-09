@@ -83,7 +83,12 @@ class FormFieldRow extends StatelessWidget {
           width: labelWidth,
           child: Text(
             label,
-            style: OewangFonts.sans(color: palette.mutedForeground),
+            // Hedvig runs wider than SF Pro: 13.5 sets a label as wide as
+            // Money Manager's 15pt, where matching cap height made it wider.
+            style: OewangFonts.sans(
+              color: palette.mutedForeground,
+              fontSize: 13.5,
+            ),
             overflow: TextOverflow.ellipsis,
           ),
         ),

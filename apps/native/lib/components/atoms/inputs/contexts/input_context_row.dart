@@ -92,6 +92,7 @@ Widget inputSelectRow(
   required String? value,
   required VoidCallback onTap,
   String placeholder = '',
+  double fontSize = 15,
 }) {
   final palette = context.palette;
   final hasValue = value != null && value.isNotEmpty;
@@ -108,7 +109,7 @@ Widget inputSelectRow(
         color: hasValue
             ? (widget.valueColor ?? palette.foreground)
             : palette.mutedForeground,
-        fontSize: 15,
+        fontSize: fontSize,
       ),
     ),
   );
