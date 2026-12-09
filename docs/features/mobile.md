@@ -1,6 +1,6 @@
 # Feature: Mobile app
 
-Status: v1 draft, 2026-11-23. Part of the [oewang docs](../README.md). Implements [PRD](../prd.md#618-mobile-mob) MOB-1 to MOB-9 and PUSH-1 to PUSH-5. Decisions: [D113 to D116, D136 to D138](../architecture.md#decision-log). Tracked as epic OEW-083.
+Status: v1 draft, 2026-11-23. Part of the [oewang docs](../README.md). Implements [PRD](../prd.md#618-mobile-mob) MOB-1 to MOB-9 and PUSH-1 to PUSH-5. Decisions: [D113 to D116, D136 to D139](../architecture.md#decision-log). Tracked as epic OEW-083.
 
 The old Flutter app, ported to `apps/native` and moved onto the new API. Screens the old app had keep their look; the data layer underneath is new.
 
@@ -36,6 +36,7 @@ Icons come from `CupertinoIcons` only, never Material `Icons` ([D136](../archite
 
 The transaction form takes its layout, type sizes and edit behaviour from Money Manager, not the old app ([D137](../architecture.md#decision-log)): an opened transaction shows Delete until a field changes, then Save.
 Its input panels (keypad, calendar, category and account grids) copy Money Manager's exactly, colours included in light mode ([D138](../architecture.md#decision-log)).
+Filling it in behaves as Money Manager's does: the active field's coral underline, Note after the account, the keypad's typed expression in the Amount field ([D139](../architecture.md#decision-log)).
 
 ## Configuration
 

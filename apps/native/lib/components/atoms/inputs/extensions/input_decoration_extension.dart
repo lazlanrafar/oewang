@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/input_variant.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -33,7 +34,7 @@ extension InputDecorationVariant on InputDecoration {
           border: border,
           enabledBorder: border,
           focusedBorder: border.copyWith(
-            borderSide: BorderSide(color: palette.foreground),
+            borderSide: const BorderSide(color: DrawerMetrics.active),
           ),
         );
       case InputVariant.outlined:

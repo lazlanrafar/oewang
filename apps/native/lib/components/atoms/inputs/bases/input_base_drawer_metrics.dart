@@ -69,4 +69,7 @@ class DrawerMetrics {
 
   /// The keypad's OK key.
   static const Color ok = Color(0xFFFF6255);
+
+  /// The underline of the field being filled, a panel's or a text field's.
+  static const Color active = Color(0xFFFF603B);
 }

@@ -53,6 +53,7 @@ class Input extends StatefulWidget {
     this.focusNode,
     this.hintText,
     this.autofocus = false,
+    this.clearable = false,
     this.obscureText = false,
     this.maxLines = 1,
     this.minLines,
@@ -126,6 +127,10 @@ class Input extends StatefulWidget {
   final FocusNode? focusNode;
   final String? hintText;
   final bool autofocus;
+
+  /// `text` only, with a [focusNode]: a clear button shows while the field
+  /// is focused, as in Money Manager's Note.
+  final bool clearable;
   final bool obscureText;
 
   /// `text` only. `> 1` (or null) makes a multi-line editor; pair with

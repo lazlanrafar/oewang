@@ -38,7 +38,10 @@ void main() {
     final disabled = mapDioError(
       _refused('USER_DISABLED', 'this account is disabled'),
     );
-    expect(disabled.message, 'This account is disabled. Contact Oewang support.');
+    expect(
+      disabled.message,
+      'This account is disabled. Contact Oewang support.',
+    );
   });
 
   // PLN-7
@@ -70,7 +73,9 @@ void main() {
   });
 
   test('any other refusal keeps the API message', () {
-    final other = mapDioError(_refused('INSUFFICIENT_ROLE', 'insufficient role'));
+    final other = mapDioError(
+      _refused('INSUFFICIENT_ROLE', 'insufficient role'),
+    );
     expect(other.message, 'insufficient role');
   });
 }

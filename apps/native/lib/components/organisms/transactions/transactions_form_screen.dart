@@ -82,6 +82,18 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   // nothing re-opens it. Instead we wait and open once loading finishes.
   bool _pendingAdvanceFromAmount = false;
 
+  // Note's focus, so picking the account can move on to it as Money Manager
+  // does. With autocomplete on, the Autocomplete owns the node it hands to
+  // its field; this keeps a reference to it.
+  final FocusNode _noteFocus = FocusNode();
+  FocusNode? _autocompleteNoteFocus;
+
+  @override
+  void dispose() {
+    _noteFocus.dispose();
+    super.dispose();
+  }
+
   // The old app's one delete was a swipe that only one transaction setting
   // turned on, and that setting went with its API; edit mode is where a
   // delete now lives.
@@ -129,19 +141,23 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
     // The amount is saved in the selected wallet's currency; before one is
     // picked (or while wallets load) show the workspace's base currency.
-    final baseCurrency = ref
-        .watch(currentWorkspaceProvider)
-        .valueOrNull
-        ?.currencyCode;
-    String amountCurrency() =>
-        _firstOrNull(
-          vm.walletOptions,
-          (w) => w.id == vm.state.walletId,
-        )?.currency ??
-        widget.transaction?.amount.currency ??
-        (baseCurrency == null || baseCurrency.isEmpty ? 'IDR' : baseCurrency);
+    // Read live, not captured: an open keypad's builder outlives this build,
+    // and the workspace may still be loading when it first opens.
+    ref.watch(currentWorkspaceProvider);
+    String amountCurrency() {
+      final base = ref.read(currentWorkspaceProvider).valueOrNull?.currencyCode;
+      return _firstOrNull(
+            vm.walletOptions,
+            (w) => w.id == vm.state.walletId,
+          )?.currency ??
+          widget.transaction?.amount.currency ??
+          (base == null || base.isEmpty ? 'IDR' : base);
+    }
 
     return Scaffold(
+      // FormDrawerHost keeps the form above the keyboard itself, so a panel
+      // that replaces the keyboard lands at the bottom at once.
+      resizeToAvoidBottomInset: false,
       appBar: PageAppBar(title: title, backLabel: 'Trans.'),
       // The host keeps the form clear of the home indicator itself, so an
       // open panel can run to the screen's edge as Money Manager's do.
@@ -177,6 +193,17 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 await vm.reloadPickers();
               }
 
+              // After the account (or To), Money Manager moves on to Note
+              // with the keyboard up, once the panel has gone.
+              void advanceToNote() {
+                if (vm.state.note.isNotEmpty) return;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  (isAutocomplete ? _autocompleteNoteFocus : _noteFocus)
+                      ?.requestFocus();
+                });
+              }
+
               void editAccounts() => visit(AppRoutes.accountsSettings);
               void addAccount() => visit(AppRoutes.accountForm);
 
@@ -192,7 +219,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 items: vm.walletOptions,
                 labelOf: (w) => w.name,
                 idOf: (w) => w.id,
-                onSelected: (w) => vm.setToWallet(w.id),
+                onSelected: (w) {
+                  vm.setToWallet(w.id);
+                  advanceToNote();
+                },
               );
               EntitySelect<Wallet> fromWalletEntity() => EntitySelect<Wallet>(
                 sheetTitle: 'From',
@@ -230,7 +260,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 items: vm.walletOptions,
                 labelOf: (w) => w.name,
                 idOf: (w) => w.id,
-                onSelected: (w) => vm.setWallet(w.id),
+                onSelected: (w) {
+                  vm.setWallet(w.id);
+                  advanceToNote();
+                },
               );
               EntitySelect<Category> categoryEntity() => EntitySelect<Category>(
                 gridColumns: 3,
@@ -436,8 +469,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                   focusNode,
                                   onFieldSubmitted,
                                 ) {
+                                  _autocompleteNoteFocus = focusNode;
                                   return Input(
                                     variant: InputVariant.underline,
+                                    clearable: true,
                                     controller: textController,
                                     focusNode: focusNode,
                                     onChanged: vm.setNote,
@@ -450,6 +485,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                           )
                         : Input(
                             variant: InputVariant.underline,
+                            clearable: true,
+                            focusNode: _noteFocus,
                             controller:
                                 TextEditingController(text: vm.state.note)
                                   ..selection = TextSelection.collapsed(

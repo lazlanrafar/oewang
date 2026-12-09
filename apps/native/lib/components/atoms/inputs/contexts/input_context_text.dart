@@ -38,7 +38,7 @@ Widget buildTextContext(
   if (widget.hintText != null) base = base.copyWith(hintText: widget.hintText);
 
   final multiline = widget.maxLines != 1;
-  final field = TextFormField(
+  Widget textField({Widget? suffixIcon}) => TextFormField(
     controller: controller,
     focusNode: focusNode,
     autofocus: widget.autofocus,
@@ -67,6 +67,30 @@ Widget buildTextContext(
       suffixIcon: suffixIcon,
     ),
   );
+
+  final node = focusNode;
+  final field = widget.clearable && node != null
+      ? ListenableBuilder(
+          listenable: node,
+          builder: (_, _) => textField(
+            suffixIcon: node.hasFocus
+                ? IconButton(
+                    tooltip: 'Clear',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      controller.clear();
+                      widget.onChanged?.call('');
+                    },
+                    icon: Icon(
+                      CupertinoIcons.clear_circled_solid,
+                      size: 18,
+                      color: palette.mutedForeground,
+                    ),
+                  )
+                : suffixIcon,
+          ),
+        )
+      : textField(suffixIcon: suffixIcon);
 
   if (widget.label == null) return field;
   return Column(

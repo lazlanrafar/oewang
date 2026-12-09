@@ -14,6 +14,18 @@ class FormDrawerController extends ChangeNotifier {
   /// The open panel's height above the bottom safe-area inset.
   double get height => _height;
 
+  String? _entry;
+
+  /// What the open panel has typed so far, e.g. the keypad's "5 + 8", for
+  /// its field to show in place of its value. Cleared when the panel goes.
+  String? get entry => _entry;
+
+  void setEntry(String? entry) {
+    if (_entry == entry) return;
+    _entry = entry;
+    notifyListeners();
+  }
+
   void open(
     String id,
     WidgetBuilder builder, {
@@ -26,6 +38,7 @@ class FormDrawerController extends ChangeNotifier {
     _id = id;
     _builder = builder;
     _height = height;
+    _entry = null;
     notifyListeners();
   }
 
@@ -33,6 +46,7 @@ class FormDrawerController extends ChangeNotifier {
     if (_builder == null) return;
     _id = null;
     _builder = null;
+    _entry = null;
     notifyListeners();
   }
 }
@@ -63,7 +77,10 @@ class FormDrawerScope extends InheritedWidget {
 /// bottom. Each panel sets its own height. When the host sits above the
 /// bottom safe area (its screen uses `SafeArea(bottom: false)`), an open
 /// panel runs down to the screen's edge as Money Manager's do, and the closed
-/// form keeps clear of the inset.
+/// form keeps clear of the inset. The host also keeps the form clear of the
+/// keyboard when its screen sets `resizeToAvoidBottomInset: false`, so a panel
+/// replacing the keyboard lands at the bottom at once rather than above the
+/// keyboard while it slides away.
 class FormDrawerHost extends StatefulWidget {
   const FormDrawerHost({required this.child, super.key});
 
@@ -85,6 +102,7 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context).bottom;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return FormDrawerScope(
       controller: _controller,
       child: ListenableBuilder(
@@ -97,7 +115,9 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
             children: [
               Expanded(
                 child: Padding(
-                  padding: EdgeInsets.only(bottom: open ? 0 : inset),
+                  padding: EdgeInsets.only(
+                    bottom: open ? 0 : (keyboard > inset ? keyboard : inset),
+                  ),
                   child: widget.child,
                 ),
               ),

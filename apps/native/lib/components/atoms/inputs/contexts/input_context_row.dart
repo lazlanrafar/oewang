@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -133,7 +134,11 @@ BoxDecoration _variantDecoration(
   return switch (variant) {
     InputVariant.none => const BoxDecoration(),
     InputVariant.underline => BoxDecoration(
-      border: Border(bottom: BorderSide(color: color)),
+      border: Border(
+        bottom: BorderSide(
+          color: focused ? DrawerMetrics.active : palette.border,
+        ),
+      ),
     ),
     InputVariant.outlined => BoxDecoration(border: Border.all(color: color)),
     InputVariant.filled => BoxDecoration(color: palette.muted),
