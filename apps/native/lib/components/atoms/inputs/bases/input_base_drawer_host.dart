@@ -161,9 +161,26 @@ class _AnimatedDrawerBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 140),
+      // A panel fading out keeps its own height, clipped, so the taller
+      // calendar does not overflow the shorter panel replacing it.
       layoutBuilder: (currentChild, previousChildren) => Stack(
         alignment: Alignment.topCenter,
-        children: [...previousChildren, if (currentChild != null) currentChild],
+        children: [
+          for (final previous in previousChildren)
+            Positioned.fill(
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  // The tallest panel, so a grid panel still gets a bound.
+                  maxHeight:
+                      DrawerMetrics.calendarHeight +
+                      MediaQuery.paddingOf(context).bottom,
+                  child: previous,
+                ),
+              ),
+            ),
+          ?currentChild,
+        ],
       ),
       child: child,
     );
