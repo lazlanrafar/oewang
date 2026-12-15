@@ -59,6 +59,19 @@ def test_bytes_that_are_not_a_pdf_yield_nothing_rather_than_raising() -> None:
     assert pdf_text(b"") is None
 
 
+def test_a_parser_crash_of_any_type_yields_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Malformed PDFs raise KeyError, TypeError and zlib.error out of pypdf;
+    each one is a document to escalate on, not a 500."""
+    from app.modules.extraction import pdf_text as module
+
+    def broken(_stream: object) -> None:
+        raise KeyError("/Root")
+
+    monkeypatch.setattr(module, "PdfReader", broken)
+
+    assert pdf_text(b"%PDF-1.7 truncated") is None
+
+
 def test_a_text_layer_receipt_parses_well_enough_to_skip_the_model() -> None:
     text = pdf_text(fixture_bytes("receipt_text_layer.pdf"))
     assert text is not None

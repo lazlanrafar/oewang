@@ -33,7 +33,6 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from pypdf import PdfReader
-from pypdf.errors import PyPdfError
 
 from app.modules.extraction.results import (
     LineItem,
@@ -130,7 +129,9 @@ def pdf_text(data: bytes) -> str | None:
         reader = PdfReader(io.BytesIO(data))
         pages = reader.pages[:MAX_PAGES]
         text = "\n".join(page.extract_text() or "" for page in pages)
-    except (PyPdfError, ValueError, OSError, RecursionError) as error:
+    # Everything: a malformed PDF raises KeyError, TypeError or zlib.error
+    # too, and any of them must escalate to the vision pass, not 500.
+    except Exception as error:
         logger.info("the PDF text layer could not be read: %s", type(error).__name__)
         return None
 
