@@ -351,8 +351,14 @@ class TransactionFormViewModel extends ChangeNotifier {
     );
   }
 
+  /// Bumped by [resetForContinue]. Widgets holding their own per-draft state
+  /// (the receipt tiles) key on it so a new draft starts them empty.
+  int get draft => _draft;
+  int _draft = 0;
+
   void resetForContinue() {
     save.reset();
+    _draft++;
     _state = TransactionFormState(
       type: _state.type,
       date: _state.date,

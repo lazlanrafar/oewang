@@ -13,6 +13,7 @@ import 'package:oewang/data/repositories_fake/categories_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/transactions_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/vault_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/wallets_repository_fake.dart';
+import 'package:oewang/domain/models/receipt_draft.dart';
 import 'package:oewang/domain/models/session.dart';
 
 class _FixedSession extends SessionController {
@@ -20,6 +21,25 @@ class _FixedSession extends SessionController {
   AsyncValue<Session?> build() =>
       const AsyncData(Session(userId: 'u', workspaceId: 'ws', role: 'owner'));
 }
+
+Widget _form(TransactionFormScreen screen) => ProviderScope(
+  overrides: [
+    sessionControllerProvider.overrideWith(_FixedSession.new),
+    walletsRepositoryProvider.overrideWith(
+      (ref) => WalletsRepositoryFake() as WalletsRepository,
+    ),
+    categoriesRepositoryProvider.overrideWith(
+      (ref) => CategoriesRepositoryFake() as CategoriesRepository,
+    ),
+    transactionsRepositoryProvider.overrideWith(
+      (ref) => TransactionsRepositoryFake() as TransactionsRepository,
+    ),
+    vaultRepositoryProvider.overrideWith(
+      (ref) => VaultRepositoryFake() as VaultRepository,
+    ),
+  ],
+  child: MaterialApp(theme: AppTheme.light(), home: screen),
+);
 
 void main() {
   testWidgets('Continue clears the note and description fields too', (
@@ -30,29 +50,7 @@ void main() {
       ..physicalSize = const Size(800, 2400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sessionControllerProvider.overrideWith(_FixedSession.new),
-          walletsRepositoryProvider.overrideWith(
-            (ref) => WalletsRepositoryFake() as WalletsRepository,
-          ),
-          categoriesRepositoryProvider.overrideWith(
-            (ref) => CategoriesRepositoryFake() as CategoriesRepository,
-          ),
-          transactionsRepositoryProvider.overrideWith(
-            (ref) => TransactionsRepositoryFake() as TransactionsRepository,
-          ),
-          vaultRepositoryProvider.overrideWith(
-            (ref) => VaultRepositoryFake() as VaultRepository,
-          ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: const TransactionFormScreen(),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_form(const TransactionFormScreen()));
     await tester.pumpAndSettle();
 
     final noteField = find.descendant(
@@ -79,5 +77,27 @@ void main() {
     expect(tester.widget<EditableText>(noteField).controller.text, isEmpty);
     expect(find.text('Lunch'), findsNothing);
     expect(find.text('with Ana'), findsNothing);
+  });
+
+  testWidgets('Continue clears the receipt tiles with their ids', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(800, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const receipt = ReceiptDraft(vaultFileId: 'vf-1');
+    await tester.pumpWidget(
+      _form(const TransactionFormScreen(receipt: receipt)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
+
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+        .read(transactionFormVmProvider((editing: null, receipt: receipt)))
+        .resetForContinue();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GridView), findsNothing);
   });
 }

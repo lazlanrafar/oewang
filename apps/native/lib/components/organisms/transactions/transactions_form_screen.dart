@@ -519,7 +519,9 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   const SizedBox(height: 27),
                   Container(height: 9, color: palette.muted),
                   const SizedBox(height: 12),
-                  _DescriptionRow(vm: vm),
+                  // Keyed per draft: Continue clears attachmentIds, and the
+                  // tiles (and any upload still running) go with them.
+                  _DescriptionRow(key: ValueKey(vm.draft), vm: vm),
                   if (vm.save.error != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -648,7 +650,7 @@ class _AttachmentTile {
 /// as `attachmentIds` when the form is saved. Tapping a tile opens a
 /// full-screen preview; the × removes it (doesn't delete it from the vault).
 class _DescriptionRow extends ConsumerStatefulWidget {
-  const _DescriptionRow({required this.vm});
+  const _DescriptionRow({required this.vm, super.key});
   final TransactionFormViewModel vm;
 
   @override
