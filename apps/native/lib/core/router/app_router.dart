@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/layouts/main_shell.dart';
 import 'package:oewang/components/layouts/splash_screen.dart';
-import 'package:oewang/components/molecules/panel_greys.dart';
 import 'package:oewang/components/organisms/auth/auth_login_screen.dart';
 import 'package:oewang/components/organisms/auth/auth_onboarding_screen.dart';
 import 'package:oewang/components/organisms/auth/auth_register_screen.dart';
@@ -219,15 +218,13 @@ GoRouter buildAppRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.transactionForm,
-        builder: (context, state) => PanelGreys(
-          child: TransactionFormScreen(
-            transaction: state.extra is Transaction
-                ? state.extra! as Transaction
-                : null,
-            receipt: state.extra is ReceiptDraft
-                ? state.extra! as ReceiptDraft
-                : null,
-          ),
+        builder: (context, state) => TransactionFormScreen(
+          transaction: state.extra is Transaction
+              ? state.extra! as Transaction
+              : null,
+          receipt: state.extra is ReceiptDraft
+              ? state.extra! as ReceiptDraft
+              : null,
         ),
       ),
       GoRoute(
@@ -264,8 +261,7 @@ GoRouter buildAppRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.transactionSearch,
-        builder: (context, state) =>
-            const PanelGreys(child: TransactionSearchScreen()),
+        builder: (context, state) => const TransactionSearchScreen(),
       ),
       GoRoute(
         path: AppRoutes.accountForm,
@@ -406,10 +402,8 @@ GoRouter buildAppRouter(Ref ref) {
               GoRoute(
                 path: AppRoutes.trans,
                 pageBuilder: (context, state) => NoTransitionPage(
-                  child: PanelGreys(
-                    child: TransactionsScreen(
-                      detail: state.uri.queryParameters['detail'],
-                    ),
+                  child: TransactionsScreen(
+                    detail: state.uri.queryParameters['detail'],
                   ),
                 ),
               ),

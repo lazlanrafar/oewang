@@ -84,17 +84,20 @@ class OewangColorsLight {
   // Surfaces
   static const Color background = Color(0xFFFFFFFF); // hsl(0 0% 100%)
   static const Color foreground = Color(0xFF121212); // hsl(0 0% 7%)
-  static const Color card = Color(0xFFF5F2EB); // hsl(45 18% 96%)
+  // The currency picker's cool greys (Money Manager's), not the web's warm
+  // shadcn ones: muted, card, popover and accent share panelShade, and the
+  // border is panelLine.
+  static const Color card = Color(0xFFF7F6FA);
   static const Color cardForeground = Color(0xFF09090B);
-  static const Color popover = Color(0xFFF5F2EB);
+  static const Color popover = Color(0xFFF7F6FA);
   static const Color popoverForeground = Color(0xFF09090B);
 
   // Muted / accent / border
-  static const Color muted = Color(0xFFE5E2D9); // hsl(40 11% 89%)
+  static const Color muted = Color(0xFFF7F6FA);
   static const Color mutedForeground = Color(0xFF616161); // hsl(0 0% 38%)
-  static const Color accent = Color(0xFFF0EEE8); // hsl(40 10% 94%)
+  static const Color accent = Color(0xFFF7F6FA);
   static const Color accentForeground = Color(0xFF18181B);
-  static const Color border = Color(0xFFDAD8D2); // hsl(45 5% 85%)
+  static const Color border = Color(0xFFE6E6E6);
   static const Color input = Color(0xFFE5E5EC); // hsl(240 5.9% 90%)
 
   // Primary
