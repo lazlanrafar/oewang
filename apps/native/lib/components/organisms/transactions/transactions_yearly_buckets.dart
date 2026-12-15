@@ -33,17 +33,23 @@ List<WeeklyBucket> bucketsForMonth(
   // Each "week" runs Sunday → Saturday. Walk the month from the first Sunday
   // ≤ the 1st (so the first bucket spans the prior month's tail) through the
   // last Saturday ≥ the last day.
-  final firstSunday = firstOfMonth.subtract(
-    Duration(days: firstOfMonth.weekday % 7),
+  // Calendar arithmetic, never Duration: a day across a DST change is 23 or
+  // 25 hours, which would leave a bucket off midnight.
+  final firstSunday = DateTime(
+    month.year,
+    month.month,
+    1 - firstOfMonth.weekday % 7,
   );
-  final lastSaturday = lastOfMonth.add(
-    Duration(days: 6 - (lastOfMonth.weekday % 7)),
+  final lastSaturday = DateTime(
+    month.year,
+    month.month,
+    lastOfMonth.day + 6 - lastOfMonth.weekday % 7,
   );
 
   final buckets = <WeeklyBucket>[];
   var start = firstSunday;
   while (!start.isAfter(lastSaturday)) {
-    final end = start.add(const Duration(days: 6));
+    final end = DateTime(start.year, start.month, start.day + 6);
     final (:income, :expense) = sumByType(
       txs.where((t) => !t.date.isBefore(start) && !t.date.isAfter(end)),
       currency: currency,
@@ -51,7 +57,7 @@ List<WeeklyBucket> bucketsForMonth(
     buckets.add(
       WeeklyBucket(start: start, end: end, income: income, expense: expense),
     );
-    start = start.add(const Duration(days: 7));
+    start = DateTime(start.year, start.month, start.day + 7);
   }
 
   // Newest first, matching the IMG_1828 ordering.

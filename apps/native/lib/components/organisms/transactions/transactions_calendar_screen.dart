@@ -73,8 +73,11 @@ class _CalendarGrid extends StatelessWidget {
   List<DateTime> _gridDays() {
     final first = DateTime(month.year, month.month);
     final leading = first.weekday % 7;
-    final start = first.subtract(Duration(days: leading));
-    return [for (var i = 0; i < 42; i++) start.add(Duration(days: i))];
+    // Calendar days, not Durations: across a DST change a day is not 24h.
+    return [
+      for (var i = 0; i < 42; i++)
+        DateTime(month.year, month.month, 1 - leading + i),
+    ];
   }
 
   @override
