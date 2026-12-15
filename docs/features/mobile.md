@@ -250,6 +250,8 @@ fvm flutter drive -d emulator-5554 \
 
 Version `2.0.0+7` in `pubspec.yaml`. Store builds come only from `.github/workflows/mobile-release.yml`, run by hand; its secrets, the build number rule and the owner's manual steps are in [Deployment, Mobile](../deployment.md#mobile).
 
+- **Permissions.** Android declares `POST_NOTIFICATIONS` itself; iOS carries purpose strings for the camera and the photo library only. Nothing reads the phone's contacts (debt contacts are the workspace's own, `/v1/contacts*`), so neither platform asks for them: a store reviewer flags a permission the app never uses.
+
 ## Push, links, Telegram and passkeys in the app (PUSH-1, MOB-9)
 
 - **Device token.** `SessionController` tells `PushService` every session change. Each time the session enters a workspace (sign-in, creating, joining or switching to one) the FCM token is registered with `POST /v1/device-tokens`; the first time is when the app asks permission to notify, never on the sign-in screen. A refreshed token is registered while in a workspace. Sign-out sends `DELETE /v1/device-tokens` before the session's tokens are cleared; a failure never blocks it. The token is never logged.
