@@ -20,6 +20,18 @@ import 'package:oewang/core/theme/oewang_typography.dart';
 /// text and the row comes out at [FormFieldRow.minRowHeight].
 const underlineValuePadding = EdgeInsets.fromLTRB(7, 11, 0, 11);
 
+/// An underlined value that is not a text field (a select, a chip row): always
+/// exactly [FormFieldRow.minRowHeight] tall with its content centred, so a row
+/// of chips is as tall as a row of text and every underline sits at the row's
+/// foot whatever the font's line height.
+Widget underlineValueBox(Widget child) => SizedBox(
+  height: FormFieldRow.minRowHeight,
+  child: Padding(
+    padding: EdgeInsets.only(left: underlineValuePadding.left),
+    child: Align(alignment: Alignment.centerLeft, child: child),
+  ),
+);
+
 class FormFieldRow extends StatelessWidget {
   const FormFieldRow({
     required this.label,
@@ -73,7 +85,7 @@ class FormFieldRow extends StatelessWidget {
                 ),
               ),
             ),
-            child: Padding(padding: underlineValuePadding, child: child),
+            child: underlineValueBox(child),
           )
         : child;
     final row = Row(

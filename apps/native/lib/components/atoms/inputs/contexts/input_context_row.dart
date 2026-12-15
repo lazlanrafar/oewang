@@ -35,7 +35,9 @@ Widget inputFieldLayout(
   final controller = FormDrawerScope.maybeOf(context);
   Widget box({required bool focused}) => DecoratedBox(
     decoration: _variantDecoration(widget.variant, palette, focused: focused),
-    child: Padding(padding: _variantPadding(widget.variant), child: content),
+    child: widget.variant == InputVariant.underline
+        ? underlineValueBox(content)
+        : Padding(padding: _variantPadding(widget.variant), child: content),
   );
   final fieldBox = controller == null
       ? box(focused: false)
@@ -118,7 +120,8 @@ Widget inputSelectRow(
 
 EdgeInsets _variantPadding(InputVariant variant) => switch (variant) {
   InputVariant.none => const EdgeInsets.symmetric(vertical: 2),
-  InputVariant.underline => underlineValuePadding,
+  // Drawn by underlineValueBox instead, at a fixed height.
+  InputVariant.underline => EdgeInsets.zero,
   InputVariant.outlined || InputVariant.filled => const EdgeInsets.symmetric(
     horizontal: 12,
     vertical: 10,

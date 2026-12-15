@@ -34,6 +34,12 @@ extension InputDecorationVariant on InputDecoration {
           // text row lines up with them.
           isDense: true,
           contentPadding: underlineValuePadding,
+          // A single-line field is exactly as tall as a select row; a
+          // multi-line one grows past it. The decorator adds the underline's
+          // 1pt below this.
+          constraints: const BoxConstraints(
+            minHeight: FormFieldRow.minRowHeight - 1,
+          ),
           border: border,
           enabledBorder: border,
           focusedBorder: border.copyWith(

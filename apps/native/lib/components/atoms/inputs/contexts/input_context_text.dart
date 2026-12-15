@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/extensions/input_decoration_extension.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/inputs/input_style.dart';
@@ -44,6 +45,9 @@ Widget buildTextContext(
     obscureText: obscured,
     maxLines: obscured ? 1 : widget.maxLines,
     minLines: widget.minLines,
+    // Centred in the fixed row height a single-line field shares with the
+    // select rows beside it.
+    textAlignVertical: multiline ? null : TextAlignVertical.center,
     keyboardType:
         widget.keyboardType ??
         (multiline ? TextInputType.multiline : style.keyboardType()),
@@ -59,10 +63,9 @@ Widget buildTextContext(
       color: palette.foreground,
       fontSize: OewangFonts.callout,
     ),
-    decoration: base.withVariant(
-      widget.variant,
-      palette,
-      suffixIcon: suffixIcon,
+    decoration: _singleLineUnderline(
+      base.withVariant(widget.variant, palette, suffixIcon: suffixIcon),
+      underline: widget.variant == InputVariant.underline && !multiline,
     ),
   );
 
@@ -107,3 +110,16 @@ Widget buildTextContext(
     ],
   );
 }
+
+/// A single-line underlined field takes its height from the decoration's
+/// minimum (the row height every select row shares) rather than from padding
+/// around the font's line, which differs between fonts and made a text row
+/// taller than the rows beside it.
+InputDecoration _singleLineUnderline(
+  InputDecoration d, {
+  required bool underline,
+}) => underline
+    ? d.copyWith(
+        contentPadding: EdgeInsets.only(left: underlineValuePadding.left),
+      )
+    : d;
