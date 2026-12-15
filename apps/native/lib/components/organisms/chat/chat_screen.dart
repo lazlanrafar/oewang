@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/chat/chat_artifact_card.dart';
 import 'package:oewang/components/organisms/chat/chat_bubble.dart';
+import 'package:oewang/components/organisms/chat/chat_report_sheet.dart';
 import 'package:oewang/components/organisms/chat/chat_tool_line.dart';
 import 'package:oewang/components/organisms/chat/chat_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -62,7 +63,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (turn.status == TurnStatus.failed)
         Text(_failure(turn.errorCode), style: muted),
       if (turn.status == TurnStatus.stopped) Text('Stopped.', style: muted),
-      for (final m in vm.messages.reversed) _Message(message: m),
+      for (final m in vm.messages.reversed)
+        _Message(message: m, sessionId: vm.sessionId),
     ];
 
     return Scaffold(
@@ -138,16 +140,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 }
 
 class _Message extends StatelessWidget {
-  const _Message({required this.message});
+  const _Message({required this.message, this.sessionId});
 
   final ChatMessage message;
+  final String? sessionId;
 
   @override
   Widget build(BuildContext context) {
     if (message.role == ChatRole.user) {
       return ChatBubble(text: message.content, fromUser: true);
     }
-    return _Answer(text: message.content, calls: message.toolCalls);
+    final session = sessionId;
+    // A stopped or failed turn has no stored id until the session reloads.
+    final stored = !message.id.startsWith('local-');
+    return _Answer(
+      text: message.content,
+      calls: message.toolCalls,
+      onReport: session == null || !stored
+          ? null
+          : () => showChatReportSheet(
+              context,
+              sessionId: session,
+              messageId: message.id,
+            ),
+    );
   }
 }
 
@@ -165,11 +181,17 @@ class _LiveTurn extends StatelessWidget {
 
 /// The assistant's side: tools first, then the words, then any analysis.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.text, required this.calls, this.phase});
+  const _Answer({
+    required this.text,
+    required this.calls,
+    this.phase,
+    this.onReport,
+  });
 
   final String text;
   final List<ToolCall> calls;
   final String? phase;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +212,12 @@ class _Answer extends StatelessWidget {
           ChatBubble(text: displayText(text), fromUser: false),
         for (final call in calls)
           if (call.artifact != null) ChatArtifactCard(artifact: call.artifact!),
+        if (onReport != null)
+          IconButton(
+            tooltip: 'Report',
+            onPressed: onReport,
+            icon: Icon(CupertinoIcons.flag, color: palette.mutedForeground),
+          ),
       ],
     );
   }

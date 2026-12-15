@@ -97,7 +97,7 @@ Public keys are not secrets. The FCM config files (`google-services.json`, `Goog
 | `settings/currency/settings_main_currency_screen` | `/v1/workspaces/current/currency/*` |
 | `settings/workspace/*` | `GET /v1/workspaces`, `POST /v1/auth/switch-workspace` |
 | `settings/feedback` | `POST /v1/feedback` |
-| new: chat | `/v1/ai/sessions*`, `POST /v1/ai/chat/stream` |
+| new: chat | `/v1/ai/sessions*`, `POST /v1/ai/chat/stream`, `POST /v1/feedback` (report an answer) |
 | new: receipt scan | `POST /v1/ai/receipt/parse`, `POST /v1/receipts/pending` |
 | new: vault (also the form's attachment tiles, now thumbnails) | `/v1/vault/files*` |
 | new: Telegram | `/v1/integrations/telegram*` |
@@ -142,6 +142,7 @@ Adapted from the web app's screens with the old app's components and tokens.
 
 - **Entry points.** The More tab has an "Assistant" section with Chat and Vault, open to every role. Scan a receipt is a small button above the Trans. tab's add button, shown to writers only (the upload and the read are admin+). The Trans. header's right slot stays reserved for the sync status.
 - **Chat.** `/chat` lists sessions (newest first; long press to rename or delete, delete behind a confirm), `/chat/new` makes the session on the first message, `/chat/:id` opens one. `ApiClient.stream` posts the turn and opens each event under `OWE1|sse|session|request|seq` (`owe1/owe1_stream.dart`); a dropped, reordered or unsealed event ends the turn as failed. A stream that closes without `done` or `error` is also a failure. Stop cancels the subscription, which drops the connection (CHAT-9). Tool calls render as the web's one line ("Used N tools" when several); a `delete_transaction` refused with `CONFIRMATION_REQUIRED` (D20) is a failed call, and the assistant's question is answered in the next message.
+- **Report an answer.** Each stored assistant answer has a flag button (Google Play's generative AI policy). It opens `chat/chat_report_sheet.dart`: a reason (Offensive, Harmful, Wrong, Other) and an optional note, sent through the feedback repository as `POST /v1/feedback` with type `report`. The message holds the reason, the chat session id, the message id and the note; never the answer text. Any role can report, viewers included, because it writes nothing to the workspace. The message id is the one the API writes into `done`, so a stopped or failed answer has no flag until the session is opened again.
 - **Analyses.** An `artifact` (spending, income, burn rate, budget) is drawn inline under its answer instead of in a side canvas, which a phone has no room for, with hatch bars (D93, `molecules/hatch_bar.dart`). Figures are the API's decimals; bar lengths read a double for geometry only (D89).
 - **Follow-up: saved cards.** The web answers a chat `create_transaction` with a saved card, an `artifact` of type `transaction` ([chat](chat.md#saved-transaction-cards)); `ChatArtifact.read` drops that type, so the phone shows the text and the tool line only.
 - **Not yet on mobile:** Markdown rendering and tappable entity links (text shows the link label only), file attachments in the composer, chat suggestions.

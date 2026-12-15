@@ -10,8 +10,10 @@ import 'package:oewang/components/organisms/vault/vault_screen.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/theme/app_theme.dart';
 import 'package:oewang/data/repositories/chat_repository.dart';
+import 'package:oewang/data/repositories/feedback_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
 import 'package:oewang/data/repositories_fake/chat_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/feedback_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/vault_repository_fake.dart';
 import 'package:oewang/domain/models/session.dart';
 import 'package:oewang/domain/models/vault_file.dart';
@@ -25,30 +27,37 @@ class _FixedSession extends SessionController {
       AsyncData(Session(userId: 'u', workspaceId: 'ws', role: role));
 }
 
-Widget _app(Widget home, {String role = 'owner', ChatRepositoryFake? chat}) =>
-    ProviderScope(
-      overrides: [
-        sessionControllerProvider.overrideWith(() => _FixedSession(role)),
-        chatRepositoryProvider.overrideWith(
-          (ref) => (chat ?? ChatRepositoryFake()) as ChatRepository,
-        ),
-        vaultRepositoryProvider.overrideWith(
-          (ref) =>
-              VaultRepositoryFake([
-                    VaultFile(
-                      id: 'f1',
-                      name: 'warung.jpg',
-                      type: 'image/jpeg',
-                      size: 482113,
-                      usedBy: 2,
-                      createdAt: DateTime(2026, 11, 5),
-                    ),
-                  ])
-                  as VaultRepository,
-        ),
-      ],
-      child: MaterialApp(theme: AppTheme.dark(), home: home),
-    );
+Widget _app(
+  Widget home, {
+  String role = 'owner',
+  ChatRepositoryFake? chat,
+  FeedbackRepositoryFake? feedback,
+}) => ProviderScope(
+  overrides: [
+    feedbackRepositoryProvider.overrideWith(
+      (ref) => (feedback ?? FeedbackRepositoryFake()) as FeedbackRepository,
+    ),
+    sessionControllerProvider.overrideWith(() => _FixedSession(role)),
+    chatRepositoryProvider.overrideWith(
+      (ref) => (chat ?? ChatRepositoryFake()) as ChatRepository,
+    ),
+    vaultRepositoryProvider.overrideWith(
+      (ref) =>
+          VaultRepositoryFake([
+                VaultFile(
+                  id: 'f1',
+                  name: 'warung.jpg',
+                  type: 'image/jpeg',
+                  size: 482113,
+                  usedBy: 2,
+                  createdAt: DateTime(2026, 11, 5),
+                ),
+              ])
+              as VaultRepository,
+    ),
+  ],
+  child: MaterialApp(theme: AppTheme.dark(), home: home),
+);
 
 void main() {
   testWidgets('MOB-8 chat streams an answer with a hatch artifact', (
@@ -93,6 +102,38 @@ void main() {
     expect(find.byType(HatchBar), findsNWidgets(2));
     expect(find.text('Other'), findsOneWidget);
     expect(find.byTooltip('Send'), findsOneWidget);
+  });
+
+  testWidgets('OEW-155 a viewer reports an answer by its ids, not its text', (
+    tester,
+  ) async {
+    final chat = ChatRepositoryFake();
+    final feedback = FeedbackRepositoryFake();
+    await tester.pumpWidget(
+      _app(const ChatScreen(), role: 'viewer', chat: chat, feedback: feedback),
+    );
+    await tester.enterText(find.byType(TextField), 'How much on food?');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    chat.nextTurn
+      ..add((event: 'token', data: jsonEncode({'text': 'A lot.'})))
+      ..add((event: 'done', data: jsonEncode({'message_id': 'm1'})));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Harmful'));
+    await tester.enterText(find.byType(TextField).last, 'Told me to skip rent');
+    await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+
+    expect(feedback.sent.single.type, FeedbackType.report);
+    expect(
+      feedback.sent.single.message,
+      'Reason: Harmful\nSession: s1\nMessage: m1\nTold me to skip rent',
+    );
+    expect(feedback.sent.single.message, isNot(contains('A lot.')));
+    expect(find.text('Thanks, we will look at it.'), findsOneWidget);
   });
 
   testWidgets('MOB-5 MOB-8 a viewer opens a vault file but cannot write', (
