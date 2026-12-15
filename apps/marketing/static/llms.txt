@@ -1,0 +1,18 @@
+# Oewang
+
+> Oewang is a personal and household finance app for tracking multi-currency wallets, daily spending, paper receipts, monthly budgets, and shared debts across web, iOS, Android, Telegram, and MCP.
+
+## Product
+
+- [Home](https://oewang.com/): Overview of Oewang features, supported apps, and how the ledger works.
+- [Web App](https://app.oewang.com): Main browser app for managing wallets, categories, budgets, debts, receipt vault, and shared workspaces.
+
+## Legal & Account Control
+
+- [Privacy Policy](https://oewang.com/policy): Plain summary of collected data, TLS and OWE1 encryption boundaries, AI and receipt OCR handling, subprocessors, and user rights.
+- [Terms and Conditions](https://oewang.com/terms): Rules for using Oewang workspaces, usage quotas, and record ownership.
+- [Delete Your Account](https://oewang.com/delete-account): Step-by-step instructions for immediate self-serve account deletion on web or mobile.
+
+## Contact
+
+- Support & Privacy: support@oewang.com
