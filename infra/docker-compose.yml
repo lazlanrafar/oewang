@@ -109,6 +109,9 @@ services:
     env_file:
       - ../.env
     environment:
+      # Only `development` relaxes the production checks; unset is
+      # production. Set here so the stack never depends on .env.
+      APP_ENV: development
       API_INTERNAL_URL: http://api:3002
       PORT: 3004
       # This process holds no database connection (D3), and no storage
