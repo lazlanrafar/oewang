@@ -35,6 +35,7 @@ from decimal import Decimal, InvalidOperation
 from pypdf import PdfReader
 
 from app.modules.extraction.results import (
+    MAX_AMOUNT,
     LineItem,
     ReceiptResult,
     StatementResult,
@@ -168,9 +169,11 @@ def _amount(raw: str) -> Decimal | None:
         return None
 
     try:
-        return Decimal(cleaned)
+        value = Decimal(cleaned)
     except InvalidOperation:
         return None
+    # The cap parse_money applies: a long reference number is not an amount.
+    return value if value < MAX_AMOUNT else None
 
 
 def _trailing_amount(line: str) -> Decimal | None:

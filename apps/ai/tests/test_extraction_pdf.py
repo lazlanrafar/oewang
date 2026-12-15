@@ -185,6 +185,14 @@ def test_an_absurd_amount_is_refused() -> None:
     assert parse_money("1" + "0" * 20) is None
 
 
+def test_a_long_reference_number_is_not_a_statement_amount() -> None:
+    """The text layer's amounts carry parse_money's cap, so a trailing
+    transfer reference does not become a row worth quadrillions."""
+    result = parse_statement_text("2026-11-02 TRF KE 12345678901234567890")
+
+    assert result.rows == ()
+
+
 # ------------------------------------------------------- the answer parser
 
 
