@@ -56,9 +56,16 @@ function isPublic(pathname: string): boolean {
 
 /**
  * Routes a signed-in person may see before they have a workspace (D109):
- * the check page, creating one, joining one by invitation, signing out.
+ * the check page, creating one, joining one by invitation, signing out, and
+ * deleting the account (AUTH-15), which needs no workspace to do.
  */
-const ONBOARDING_PREFIXES = ['/sync', '/workspace-create', '/accept-invite', '/logout'];
+const ONBOARDING_PREFIXES = [
+	'/sync',
+	'/workspace-create',
+	'/accept-invite',
+	'/logout',
+	'/account/delete'
+];
 
 function isOnboarding(pathname: string): boolean {
 	return ONBOARDING_PREFIXES.some((prefix) => pathname.startsWith(prefix));

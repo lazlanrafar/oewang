@@ -267,6 +267,20 @@
 			{t('account.security.logout_all')}
 		</Button>
 	</section>
+
+	<Separator />
+
+	<!-- AUTH-15: the same page Google Play links to, so it lives at its own URL. -->
+	<section class="space-y-4">
+		<div class="space-y-1">
+			<h2 class="text-sm font-medium">{t('account.delete.entry_title')}</h2>
+			<p class="text-muted-foreground text-xs">{t('account.delete.entry_description')}</p>
+		</div>
+		<Button variant="outline-destructive" size="sm" href="/account/delete">
+			<Trash2 class="mr-2 h-4 w-4" />
+			{t('account.delete.entry_action')}
+		</Button>
+	</section>
 </div>
 
 <ConfirmDialog
