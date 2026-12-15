@@ -33,13 +33,18 @@ async function credentialCount(cdp: CDPSession, authenticatorId: string): Promis
 	return credentials.length;
 }
 
-async function addPasskeyInAccount(page: Page): Promise<void> {
+async function addPasskeyInAccount(page: Page, password: string): Promise<void> {
 	await page.goto('/account/security');
 	await expect(page.getByText('No passkeys yet.')).toBeVisible();
 	// A click before hydration does nothing; a repeat after it is refused by
 	// excludeCredentials, so retrying cannot make a second passkey.
+	// Adding takes the current password (D142); filled each try, as typing
+	// before hydration may not reach the bound value.
 	await actUntil(
-		() => page.getByRole('button', { name: 'Add a passkey' }).click(),
+		async () => {
+			await page.locator('#passkey-password').fill(password);
+			await page.getByRole('button', { name: 'Add a passkey' }).click();
+		},
 		() => expect(page.getByRole('button', { name: /^Remove / })).toBeVisible({ timeout: 5000 })
 	);
 	await expect(page.getByText('Passkey added. Use it next time you sign in.')).toBeVisible();
@@ -61,13 +66,14 @@ test.describe('passkeys', () => {
 	test('one added in Account signs in with no password, once only', async ({ page }) => {
 		const { cdp, id } = await virtualAuthenticator(page);
 
-		await signIn(page);
-		await addPasskeyInAccount(page);
+		const account = await signIn(page);
+		await addPasskeyInAccount(page, account.password);
 		expect(await credentialCount(cdp, id)).toBe(1);
 		await expect(page.getByText('Not used yet')).toBeVisible();
 		await page.screenshot({ path: `${SHOTS}/1-added.png`, fullPage: true });
 
 		// The same device is refused a second one (excludeCredentials).
+		await page.locator('#passkey-password').fill(account.password);
 		await page.getByRole('button', { name: 'Add a passkey' }).click();
 		await expect(page.getByText('The passkey was not added. Try again.')).toBeVisible();
 		await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(1);
@@ -88,8 +94,8 @@ test.describe('passkeys', () => {
 	test('a removed passkey no longer signs in', async ({ page }) => {
 		const { cdp, id } = await virtualAuthenticator(page);
 
-		await signIn(page);
-		await addPasskeyInAccount(page);
+		const account = await signIn(page);
+		await addPasskeyInAccount(page, account.password);
 
 		await page.getByRole('button', { name: /^Remove / }).click();
 		await page.getByRole('button', { name: 'Remove', exact: true }).click();
