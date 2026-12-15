@@ -45,8 +45,8 @@ T? _firstOrNull<T>(Iterable<T> items, bool Function(T) test) {
   return null;
 }
 
-/// IMG_1836 — create/edit wallet form. Description is captured locally but
-/// dropped on save (the API doesn't accept it). The amount is the balance to
+/// IMG_1836 — create/edit wallet form. The old screen's Description is left
+/// out: a wallet has no description in the API. The amount is the balance to
 /// arrive at: a change saves through `/v1/wallets/{id}/adjust` (TXN-3).
 class AccountFormScreen extends ConsumerStatefulWidget {
   const AccountFormScreen({super.key, this.wallet});
@@ -160,15 +160,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                         options: currencyOptions,
                         selectedCode: currency,
                         onSelect: vm.setCurrency,
-                      ),
-                    ),
-                    FormFieldRow(
-                      label: 'Description',
-                      labelWidth: _labelWidth,
-                      child: Input(
-                        variant: InputVariant.underline,
-                        onChanged: vm.setDescription,
-                        onTap: () => FormDrawerScope.maybeOf(context)?.close(),
                       ),
                     ),
                     if (vm.save.error != null)

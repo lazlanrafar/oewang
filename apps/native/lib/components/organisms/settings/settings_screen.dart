@@ -175,7 +175,18 @@ class SettingsScreen extends ConsumerWidget {
                     ListRow(
                       icon: CupertinoIcons.trash_fill,
                       title: 'Delete Account',
-                      onTap: () async => _confirmDeleteAccount(context, ref),
+                      // shortcut: the API has no self-service erase route, so
+                      // say so rather than confirm an erase that cannot
+                      // happen; bring back a destructive confirm and
+                      // deleteAccount() when it does. The row stays: the
+                      // stores require in-app account deletion.
+                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Deleting the account is not available yet',
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -218,31 +229,6 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (!confirm) return;
     await ref.read(sessionControllerProvider.notifier).clear();
-  }
-
-  Future<void> _confirmDeleteAccount(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final confirm = await showConfirmDialog(
-      context,
-      title: 'Delete Account',
-      message:
-          'This permanently erases your account data. This cannot be undone.',
-      confirmLabel: 'Delete',
-      isDestructive: true,
-    );
-    if (!confirm) return;
-    final result = await ref.read(usersRepositoryProvider).deleteAccount();
-    if (!context.mounted) return;
-    final error = result.fold((_) => null, (error) => error);
-    if (error == null) {
-      await ref.read(sessionControllerProvider.notifier).clear();
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
-    }
   }
 }
 
