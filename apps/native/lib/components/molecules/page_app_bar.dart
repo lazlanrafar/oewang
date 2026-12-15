@@ -29,25 +29,41 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
     final palette = context.palette;
     return AppBar(
       surfaceTintColor: Colors.transparent,
-      leading: IconButton(
-        tooltip: backLabel,
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.only(left: 8, right: 8),
-        icon: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(CupertinoIcons.chevron_left),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                backLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+      // Money Manager's back: the chevron near the screen's edge and the
+      // label beside it, with iOS's fade on press. A Material IconButton
+      // centred this in the leading slot, leaving a gap on the left.
+      leading: Semantics(
+        button: true,
+        label: backLabel,
+        excludeSemantics: true,
+        child: CupertinoButton(
+          padding: const EdgeInsets.only(left: 8, right: 8),
+          minimumSize: const Size(44, 44),
+          alignment: Alignment.centerLeft,
+          onPressed: () => Navigator.of(context).maybePop(),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                CupertinoIcons.chevron_left,
+                size: 26,
+                color: palette.foreground,
               ),
-            ),
-          ],
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  backLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: OewangFonts.sans(
+                    color: palette.foreground,
+                    fontSize: OewangFonts.title,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        onPressed: () => Navigator.of(context).maybePop(),
       ),
       leadingWidth: 130,
       title: Text(
@@ -55,7 +71,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
         style: OewangFonts.sans(
           color: palette.foreground,
           fontSize: OewangFonts.title,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
         ),
       ),
       actions: actions,
