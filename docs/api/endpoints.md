@@ -524,8 +524,8 @@ Soft-deletes the file and its live `transaction_attachments` rows in one databas
 | GET | `/v1/ai/sessions` | any | Sessions, newest activity first |
 | POST | `/v1/ai/sessions` | any | Create a session |
 | GET | `/v1/ai/sessions/{id}` | any | Session with its messages. Saved transaction cards are re-read by id ([chat](../features/chat.md#saved-transaction-cards)) |
-| PATCH | `/v1/ai/sessions/{id}` | any | Rename |
-| DELETE | `/v1/ai/sessions/{id}` | any | Soft delete |
+| PATCH | `/v1/ai/sessions/{id}` | admin+ | Rename. A member reads the workspace's chats but does not change them |
+| DELETE | `/v1/ai/sessions/{id}` | admin+ | Soft delete |
 | POST | `/v1/ai/sessions/{id}/files` | any | `{attachment_ids}`, at least one, each in the workspace. Stores a user message of files with no words and starts no turn: no model call (OEW-135). A session still titled `New chat` is renamed `Receipt`. 201 with the message |
 | POST | `/v1/ai/sessions/{id}/cards` | admin+ | `{transaction_id}`. Appends an assistant message carrying the [saved card](../features/chat.md#saved-transaction-cards) for a transaction confirmed beside the conversation, stored as one `create_transaction` call with the card as its artifact. No model call. A session still titled `New chat` or `Receipt` takes the saved transaction's name. 404 for a session or a transaction outside the workspace (OEW-135). 201 with the message |
 | POST | `/v1/ai/chat/stream` | any | Server-sent events. Persists both messages (CHAT-2). *plan: `chat`* |

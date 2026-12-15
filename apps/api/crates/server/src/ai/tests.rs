@@ -1105,6 +1105,41 @@ mod saved_without_a_turn {
         response.status().as_u16()
     }
 
+    /// A member reads the workspace's chats; renaming or deleting one is a
+    /// write, refused below admin like every other.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_refuse_a_member_renaming_or_deleting_a_chat(pool: PgPool) {
+        let (_, ours, _) = setup(&pool).await;
+        let app = Router::new()
+            .route(
+                "/v1/ai/sessions/{id}",
+                axum::routing::patch(handler::rename_session).delete(handler::delete_session),
+            )
+            .with_state(test_support::state(pool.clone(), test_support::NOWHERE));
+        let send = |method: &str, user: &str, role: Role| {
+            let secret = test_support::config().jwt_secret;
+            let ttl = std::time::Duration::from_secs(60);
+            let bearer = token::issue_access_token(&secret, user, Some((WORKSPACE, role)), ttl)
+                .unwrap()
+                .token;
+            app.clone().oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(format!("/v1/ai/sessions/{ours}"))
+                    .header("authorization", format!("Bearer {bearer}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({ "title": "Mine" }).to_string()))
+                    .unwrap(),
+            )
+        };
+        let status = |response: axum::response::Response| response.status().as_u16();
+
+        assert_eq!(status(send("PATCH", MEMBER, Role::Member).await.unwrap()), 403);
+        assert_eq!(status(send("DELETE", MEMBER, Role::Member).await.unwrap()), 403);
+        assert_eq!(status(send("PATCH", USER, Role::Owner).await.unwrap()), 200);
+        assert_eq!(status(send("DELETE", USER, Role::Owner).await.unwrap()), 204);
+    }
+
     #[sqlx::test(migrations = "../../migrations")]
     async fn should_store_files_without_a_turn(pool: PgPool) {
         let (app, ours, theirs) = setup(&pool).await;
