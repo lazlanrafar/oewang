@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_radius.dart';
 
@@ -25,7 +26,7 @@ class HatchBar extends StatelessWidget {
     final palette = context.palette;
     final stroke = switch (tone) {
       HatchTone.neutral => palette.mutedForeground,
-      HatchTone.warning => Colors.amber,
+      HatchTone.warning => OewangColors.warning,
       HatchTone.over => Theme.of(context).colorScheme.error,
     };
     return SizedBox(

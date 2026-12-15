@@ -142,7 +142,7 @@ class _DailyList extends ConsumerWidget {
                             color: OewangColors.coral,
                             child: const Icon(
                               CupertinoIcons.trash,
-                              color: Colors.white,
+                              color: OewangColors.onFill,
                             ),
                           ),
                           child: rowWidget,

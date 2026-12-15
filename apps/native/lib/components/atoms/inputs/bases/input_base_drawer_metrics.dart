@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 
 /// Shared sizing and colours for the in-form input panels (amount, category,
@@ -30,46 +31,39 @@ class DrawerMetrics {
   /// Money Manager draws its grid lines two device pixels wide at 3x.
   static const double gridLine = 2 / 3;
 
-  static bool _light(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.light;
-
   /// Panel surface, white in light mode.
   static Color surface(BuildContext context) => context.palette.background;
 
   /// The grey behind the operator row, the weekday row, days outside the
   /// month and an unfilled end of a grid.
-  static Color shade(BuildContext c) =>
-      _light(c) ? const Color(0xFFF7F6FA) : c.palette.muted;
+  static Color shade(BuildContext c) => c.palette.panelShade;
 
-  static Color line(BuildContext c) =>
-      _light(c) ? const Color(0xFFE6E6E6) : c.palette.border;
+  static Color line(BuildContext c) => c.palette.panelLine;
 
-  static Color ink(BuildContext c) =>
-      _light(c) ? const Color(0xFF000000) : c.palette.foreground;
+  static Color ink(BuildContext c) => c.palette.panelInk;
 
   /// Weekday names, and days outside the month or out of range.
-  static Color weekdayInk(BuildContext c) =>
-      _light(c) ? const Color(0xFF7B7B7B) : c.palette.mutedForeground;
-  static Color outsideDayInk(BuildContext c) =>
-      _light(c) ? const Color(0xFF8D8D8D) : c.palette.mutedForeground;
+  static Color weekdayInk(BuildContext c) => c.palette.panelWeekdayInk;
+  static Color outsideDayInk(BuildContext c) => c.palette.panelOutsideDayInk;
 
-  static const Color sunday = Color(0xFFFF796E);
-  static const Color saturday = Color(0xFF59A6FF);
+  static const Color sunday = OewangColors.panelSunday;
+  static const Color saturday = OewangColors.panelSaturday;
 
   /// Solid header bar (title + actions) and its foreground.
-  static const Color header = Color(0xFF000000);
-  static const Color onHeader = Color(0xFFFFFFFF);
+  static const Color header = OewangColors.panelHeader;
+  static const Color onHeader = OewangColors.panelOnHeader;
 
   /// Currency selector bar (Rp / S$ / US$) and its selected cell.
-  static const Color currencyBar = Color(0xFF3F4671);
-  static const Color currencyBarSelected = Color(0xFF22294E);
+  static const Color currencyBar = OewangColors.panelCurrencyBar;
+  static const Color currencyBarSelected =
+      OewangColors.panelCurrencyBarSelected;
 
   /// Filled square behind the selected calendar day.
-  static const Color daySelected = Color(0xFF3F4671);
+  static const Color daySelected = OewangColors.panelDaySelected;
 
   /// The keypad's OK key.
-  static const Color ok = Color(0xFFFF6255);
+  static const Color ok = OewangColors.panelOk;
 
   /// The underline of the field being filled, a panel's or a text field's.
-  static const Color active = Color(0xFFFF603B);
+  static const Color active = OewangColors.panelActive;
 }

@@ -63,7 +63,7 @@ class SwipeActionRow extends StatelessWidget {
                     child: Text(
                       'Delete',
                       style: OewangFonts.sans(
-                        color: Colors.white,
+                        color: OewangColors.onFill,
                         fontSize: 15,
                       ),
                     ),

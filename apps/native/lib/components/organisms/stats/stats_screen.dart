@@ -144,14 +144,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   // Day-granular reference; the period nav steps it by the active unit.
   DateTime _anchor = DateTime.now();
 
-  static const _chartPalette = <Color>[
-    OewangColors.coral,
-    Color(0xFFFFA630),
-    Color(0xFFFFD23F),
-    Color(0xFF60A5FA),
-    Color(0xFFA78BFA),
-    Color(0xFF7DD3A1),
-  ];
+  static const _chartPalette = OewangColors.chart;
 
   void _step(int dir) {
     setState(() {
@@ -546,7 +539,7 @@ class _Pie extends StatelessWidget {
               radius: i == selectedIndex ? 114 : 100,
               title: i == selectedIndex ? '${slices[i].percent.round()}%' : '',
               titleStyle: OewangFonts.sans(
-                color: Colors.white,
+                color: OewangColors.onFill,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -586,7 +579,7 @@ class _CategoryRow extends StatelessWidget {
               child: Text(
                 '${slice.percent.round()}%',
                 style: OewangFonts.sans(
-                  color: Colors.white,
+                  color: OewangColors.onFill,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),

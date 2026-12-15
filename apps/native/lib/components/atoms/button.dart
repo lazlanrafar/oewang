@@ -109,7 +109,7 @@ class Button extends StatelessWidget {
       case ButtonVariant.outlined:
         return (palette.background, palette.foreground, palette.border);
       case ButtonVariant.danger:
-        return (OewangColors.coral, Colors.white, null);
+        return (OewangColors.coral, OewangColors.onFill, null);
       case ButtonVariant.ghost:
         return (palette.background, palette.foreground, null);
     }

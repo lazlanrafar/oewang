@@ -276,7 +276,7 @@ class _ExportCard extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(CupertinoIcons.table, color: Color(0xFF1FA463)),
+              const Icon(CupertinoIcons.table, color: OewangColors.spreadsheet),
               const SizedBox(width: 8),
               Text(
                 'Export data to Excel',

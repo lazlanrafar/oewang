@@ -49,7 +49,7 @@ class DailyGroupHeader extends StatelessWidget {
             child: Text(
               weekday,
               style: OewangFonts.sans(
-                color: Colors.white,
+                color: OewangColors.onFill,
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
               ),

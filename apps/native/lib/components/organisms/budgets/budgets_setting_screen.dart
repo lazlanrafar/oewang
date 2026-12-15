@@ -137,7 +137,7 @@ class BudgetSettingScreen extends ConsumerWidget {
                               ),
                               child: const Icon(
                                 CupertinoIcons.trash_fill,
-                                color: Colors.white,
+                                color: OewangColors.onFill,
                               ),
                             ),
                             child: _BudgetRow(

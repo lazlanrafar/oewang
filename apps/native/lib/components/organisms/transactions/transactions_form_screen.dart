@@ -835,14 +835,14 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
                       if (tile.uploading)
                         Positioned.fill(
                           child: ColoredBox(
-                            color: Colors.black.withValues(alpha: 0.4),
+                            color: OewangColors.scrim.withValues(alpha: 0.4),
                             child: const Center(
                               child: SizedBox(
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: OewangColors.onFill,
                                 ),
                               ),
                             ),
@@ -890,7 +890,7 @@ class _AttachmentPreviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: OewangColors.scrim,
       body: Stack(
         children: [
           Center(
@@ -903,7 +903,10 @@ class _AttachmentPreviewPage extends StatelessWidget {
               child: IconButton(
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(CupertinoIcons.xmark, color: Colors.white),
+                icon: const Icon(
+                  CupertinoIcons.xmark,
+                  color: OewangColors.onFill,
+                ),
               ),
             ),
           ),
