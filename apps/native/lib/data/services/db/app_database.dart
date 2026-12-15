@@ -139,6 +139,11 @@ class AppDatabase extends GeneratedDatabase {
     );
     for (var i = 0; i < fresh.length; i++) {
       if (local.contains(fresh[i]['id'])) continue;
+      // The fetch may reach past the range; only its own days are replaced.
+      final day = from != null ? dayOf(fresh[i]) : null;
+      if (day != null && (day.compareTo(from!) < 0 || day.compareTo(to!) > 0)) {
+        continue;
+      }
       await putRow(ws, kind, fresh[i], ord: i);
     }
   });

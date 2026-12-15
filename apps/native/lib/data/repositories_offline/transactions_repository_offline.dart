@@ -55,9 +55,16 @@ class TransactionsRepositoryOffline implements TransactionsRepository {
       }
     }
     if (month && query.page == 1) {
+      // The API filters by UTC day and the cache by local day: ask a day
+      // either side, and the cache keeps only the rows local to the month.
+      final f = query.from;
+      final t = query.to;
       final error = await _sync.pull(
         _kind,
-        () => _fetchAll(from, to),
+        () => _fetchAll(
+          _day(DateTime(f.year, f.month, f.day - 1)),
+          _day(DateTime(t.year, t.month, t.day + 1)),
+        ),
         from: from,
         to: to,
       );

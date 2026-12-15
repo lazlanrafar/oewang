@@ -119,9 +119,20 @@ class FakeApi implements HttpClientAdapter {
             ? _error(404, 'TRANSACTION_NOT_FOUND', 'Not found')
             : _ok(200, row);
       case 'GET':
+        // Like the API, the range is UTC days.
+        final from = o.queryParameters['start_date'] as String?;
+        final to = o.queryParameters['end_date'] as String?;
+        bool inRange(Json r) {
+          if (from == null || to == null) return true;
+          final day = (r['date'] as String?)?.substring(0, 10);
+          return day != null &&
+              day.compareTo(from) >= 0 &&
+              day.compareTo(to) <= 0;
+        }
+
         return _ok(200, [
           for (final r in table.values)
-            if (!deleted.contains(r['id'])) r,
+            if (!deleted.contains(r['id']) && inRange(r)) r,
         ]);
       case 'POST':
         final id = body['id'] as String;
@@ -668,6 +679,37 @@ void main() {
     final summary = (await h.transactions.summary(from: from, to: to)).ok;
     expect(summary.expense.amount, Decimal.parse('25'));
     expect(summary.income.amount, Decimal.zero);
+  });
+
+  test('MOB-6: a row on a month boundary in UTC is cached under its '
+      'local month', () async {
+    h.server.seed('wallets', {
+      'id': 'wcash000000000000000000000',
+      'name': 'Cash',
+      'balance': '0',
+      'currency_code': 'IDR',
+    });
+    await h.wallets.list();
+    final t = (await h.transactions.create(
+      draft('wcash000000000000000000000', '20'),
+    )).ok;
+    // Local 1 December whose UTC day is another (30 Nov in WIB).
+    final local = DateTime(2026, 12).timeZoneOffset.isNegative
+        ? DateTime(2026, 12, 1, 23)
+        : DateTime(2026, 12, 1, 1);
+    h.server.rows['transactions']![t.id]!['date'] = local
+        .toUtc()
+        .toIso8601String();
+
+    Future<List<Transaction>> month(int m) async => (await h.transactions.list(
+      TransactionsListQuery(
+        from: DateTime(2026, m),
+        to: DateTime(2026, m + 1, 0),
+      ),
+    )).ok;
+    expect(await month(11), isEmpty);
+    expect((await month(12)).map((r) => r.id), [t.id]);
+    expect(await month(11), isEmpty);
   });
 
   test('MOB-6: a viewer never queues a write', () async {
