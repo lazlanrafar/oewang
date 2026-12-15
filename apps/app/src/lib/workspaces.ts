@@ -49,10 +49,21 @@ export const WORKSPACE_CURRENCIES = [
 	'CAD'
 ];
 
-/** Where to go back to after switching: a path on this site, never elsewhere. */
+/**
+ * Where to go back to after switching: a path on this site, never elsewhere.
+ *
+ * Only a single leading slash is followed. A browser drops tabs and newlines
+ * from a URL and reads a backslash as a slash, so `/\t/evil.test` would land
+ * on another origin, and SvelteKit refuses to redirect to such a value (500).
+ * Any control character or backslash, raw or percent-encoded, falls back.
+ */
 export function safeNext(value: string | null | undefined, fallback = '/overview'): string {
-	if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
+	if (!value || !/^\/(?![/\\])/.test(value)) return fallback;
+	let decoded: string;
+	try {
+		decoded = decodeURIComponent(value);
+	} catch {
 		return fallback;
 	}
-	return value;
+	return /[\x00-\x1f\x7f\\]/.test(value + decoded) ? fallback : value;
 }

@@ -2,6 +2,7 @@ import { fail, redirect, type Actions } from '@sveltejs/kit';
 
 import { ApiError } from '$lib/server/api';
 import * as chat from '$lib/server/chat';
+import { safeNext } from '$lib/workspaces';
 
 import type { PageServerLoad } from './$types';
 
@@ -113,12 +114,10 @@ export const actions: Actions = {
  *
  * The list opens from the overview as well as from a conversation, and
  * renaming from the overview should leave the reader there. Only a path on
- * this site is followed: `//evil.test` and `/\evil.test` read as another
- * origin to a browser, so anything but a single leading slash falls back.
+ * this site is followed, by the same rule as every other `next` (safeNext).
  */
 function backTo(form: FormData, fallback: string): string {
-	const back = text(form, 'back');
-	return /^\/(?![/\\])/.test(back) ? back : fallback;
+	return safeNext(text(form, 'back'), fallback);
 }
 
 function text(form: FormData, key: string): string {
