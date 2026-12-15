@@ -60,14 +60,14 @@ void main() {
       matching: find.byType(EditableText),
     );
     await tester.enterText(noteField, 'Lunch');
-    final vm = ProviderScope.containerOf(
-      tester.element(find.byType(Scaffold).first),
-    ).read(transactionFormVmProvider((editing: null, receipt: null)));
-    vm
-      ..setDescription('with Ana')
-      ..setWallet('w-cash')
-      ..setCategory('cat-food')
-      ..setAmount(Decimal.fromInt(5000));
+    final vm =
+        ProviderScope.containerOf(
+            tester.element(find.byType(Scaffold).first),
+          ).read(transactionFormVmProvider((editing: null, receipt: null)))
+          ..setDescription('with Ana')
+          ..setWallet('w-cash')
+          ..setCategory('cat-food')
+          ..setAmount(Decimal.fromInt(5000));
     await tester.pumpAndSettle();
     expect(find.text('with Ana'), findsOneWidget);
 
