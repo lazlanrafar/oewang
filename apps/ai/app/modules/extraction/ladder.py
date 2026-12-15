@@ -381,7 +381,8 @@ async def run_ladder(
 
     # ------------------------------------------------- pass 0: no model
     if media_type == PDF_MEDIA_TYPE:
-        from_text = _text_layer_pass(kind, raw)
+        # Off the event loop: a large PDF parses for long enough to stall every other request.
+        from_text = await asyncio.to_thread(_text_layer_pass, kind, raw)
         if from_text is not None:
             answered = True
             score = calculate_quality_score(from_text, today=today)

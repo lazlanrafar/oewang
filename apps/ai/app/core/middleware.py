@@ -60,15 +60,15 @@ def _replace_headers(scope: Scope, changes: dict[bytes, bytes | None]) -> None:
 
 
 async def _read_body(receive: Receive) -> bytes:
-    body = b""
+    chunks: list[bytes] = []
     while True:
         message = await receive()
         if message["type"] != "http.request":
             break
-        body += message.get("body", b"")
+        chunks.append(message.get("body", b""))
         if not message.get("more_body", False):
             break
-    return body
+    return b"".join(chunks)
 
 
 def _replay(body: bytes, receive: Receive) -> Receive:
