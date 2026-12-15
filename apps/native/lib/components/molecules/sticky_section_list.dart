@@ -68,11 +68,13 @@ class _PinnedHeader extends SliverPersistentHeaderDelegate {
 }
 
 /// The default section header: a small grey label on the panel shade, with
-/// the panel line under it (Money Manager's letter header).
+/// the panel line under it (Money Manager's letter header), and an optional
+/// [trailing] at the right (an account group's subtotal).
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.label, {super.key});
+  const SectionHeader(this.label, {this.trailing, super.key});
 
   final String label;
+  final Widget? trailing;
 
   static const double height = 28;
 
@@ -87,12 +89,21 @@ class SectionHeader extends StatelessWidget {
         color: palette.panelShade,
         border: Border(bottom: BorderSide(color: palette.panelLine)),
       ),
-      child: Text(
-        label,
-        style: OewangFonts.sans(
-          color: palette.mutedForeground,
-          fontSize: OewangFonts.small,
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: OewangFonts.sans(
+                color: palette.mutedForeground,
+                fontSize: OewangFonts.small,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
       ),
     );
   }
