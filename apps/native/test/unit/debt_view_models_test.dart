@@ -148,6 +148,10 @@ void main() {
       expect(vm.walletAmount, d('1600000'));
       expect(await vm.submit(), isTrue);
       expect(debts.paid.single.exchangeRate, d('16000'));
+
+      // The Indonesian iOS decimal pad types a comma.
+      vm.rateField.text = '16234,5';
+      expect(vm.rate, d('16234.5'));
       expect(debts.paid.single.walletId, 'w-bca');
       vm.dispose();
     });

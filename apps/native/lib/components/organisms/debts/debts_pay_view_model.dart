@@ -54,8 +54,10 @@ class PayDebtViewModel extends ChangeNotifier {
 
   bool get needsRate => wallet != null && wallet!.currency != debt.currency;
 
-  Decimal? get rate =>
-      needsRate ? Decimal.tryParse(rateField.text.trim()) : null;
+  /// The Indonesian decimal pad types a comma; the API reads a point.
+  Decimal? get rate => needsRate
+      ? Decimal.tryParse(rateField.text.trim().replaceAll(',', '.'))
+      : null;
 
   /// What leaves or reaches the wallet, in its currency, for the preview.
   Decimal? get walletAmount {
