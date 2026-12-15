@@ -828,7 +828,7 @@ Carried over unchanged from the old app. The implementation lives in the transac
 | `income` | `wallet.balance += amount` |
 | `transfer` | `wallet.balance -= amount` and `to_wallet.balance += to_amount` |
 
-`amount` is in the source wallet's currency and `to_amount` in the destination wallet's currency, so a balance update is a plain addition and no conversion happens at write time. A transfer between two wallets of the same currency simply has `to_amount` equal to `amount`.
+`amount` is in the source wallet's currency and `to_amount` in the destination wallet's currency, so a balance update is a plain addition and no conversion happens at write time. A transfer between two wallets of the same currency has `to_amount` equal to `amount`: the API sets it so, whatever the client sent, because a different value would create or destroy the difference.
 
 **On soft delete** (TXN-5): reverse the original effect.
 
