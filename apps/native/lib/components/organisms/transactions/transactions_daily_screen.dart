@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/pull_to_refresh.dart';
+import 'package:oewang/components/molecules/sticky_section_list.dart';
 import 'package:oewang/components/organisms/transactions/transactions_daily_group_header.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
@@ -86,112 +87,75 @@ class _DailyList extends ConsumerWidget {
     final groups = groupByDay(items, currency: currency);
     return ColoredBox(
       color: palette.border.withValues(alpha: 0.5),
-      child: CustomScrollView(
-        slivers: [
-          for (final group in groups) ...[
-            SliverMainAxisGroup(
-              slivers: [
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _DayHeaderDelegate(group: group),
-                ),
-                SliverList.builder(
-                  itemCount: group.items.length,
-                  itemBuilder: (context, i) {
-                    final t = group.items[i];
-                    return Consumer(
-                      builder: (context, ref, _) {
-                        final settings = ref
-                            .watch(transactionSettingsProvider)
-                            .valueOrNull;
-                        final isDelete = settings?.swipeAction == 'Delete';
+      child: StickySectionList(
+        gap: 8,
+        sections: [
+          for (final group in groups)
+            (
+              header: DailyGroupHeader(group: group),
+              headerHeight: 48,
+              itemCount: group.items.length,
+              itemBuilder: (context, i) {
+                final t = group.items[i];
+                return Consumer(
+                  builder: (context, ref, _) {
+                    final settings = ref
+                        .watch(transactionSettingsProvider)
+                        .valueOrNull;
+                    final isDelete = settings?.swipeAction == 'Delete';
 
-                        final rowWidget = DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: palette.background,
-                            border: Border(
-                              bottom: BorderSide(color: palette.border),
-                            ),
-                          ),
-                          child: TransactionRow(
-                            transaction: t,
-                            onTap: canWrite
-                                ? () => context.push(
-                                    AppRoutes.transactionForm,
-                                    extra: t,
-                                  )
-                                : null,
-                          ),
+                    final rowWidget = DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: palette.background,
+                        border: Border(
+                          bottom: BorderSide(color: palette.border),
+                        ),
+                      ),
+                      child: TransactionRow(
+                        transaction: t,
+                        onTap: canWrite
+                            ? () => context.push(
+                                AppRoutes.transactionForm,
+                                extra: t,
+                              )
+                            : null,
+                      ),
+                    );
+
+                    if (!isDelete || !canWrite) {
+                      return rowWidget;
+                    }
+
+                    return Dismissible(
+                      key: ValueKey(t.id),
+                      direction: DismissDirection.endToStart,
+                      confirmDismiss: (_) async {
+                        final confirmed = await showConfirmDialog(
+                          context,
+                          title: 'Delete transaction?',
+                          message:
+                              'Are you sure you want to delete this transaction?',
                         );
-
-                        if (!isDelete || !canWrite) {
-                          return rowWidget;
-                        }
-
-                        return Dismissible(
-                          key: ValueKey(t.id),
-                          direction: DismissDirection.endToStart,
-                          confirmDismiss: (_) async {
-                            final confirmed = await showConfirmDialog(
-                              context,
-                              title: 'Delete transaction?',
-                              message:
-                                  'Are you sure you want to delete this transaction?',
-                            );
-                            if (!confirmed || !context.mounted) return false;
-                            return _delete(context, ref, t.id);
-                          },
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
-                            color: OewangColors.coral,
-                            child: const Icon(
-                              CupertinoIcons.trash,
-                              color: OewangColors.onFill,
-                            ),
-                          ),
-                          child: rowWidget,
-                        );
+                        if (!confirmed || !context.mounted) return false;
+                        return _delete(context, ref, t.id);
                       },
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 20),
+                        color: OewangColors.coral,
+                        child: const Icon(
+                          CupertinoIcons.trash,
+                          color: OewangColors.onFill,
+                        ),
+                      ),
+                      child: rowWidget,
                     );
                   },
-                ),
-              ],
+                );
+              },
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 8)),
-          ],
         ],
       ),
     );
   }
-}
-
-/// Pins the day header to the top while its group scrolls underneath.
-class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _DayHeaderDelegate({required this.group});
-
-  final DailyGroup group;
-  static const double _height = 48;
-
-  @override
-  double get minExtent => _height;
-
-  @override
-  double get maxExtent => _height;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return SizedBox(
-      height: _height,
-      child: DailyGroupHeader(group: group),
-    );
-  }
-
-  @override
-  bool shouldRebuild(_DayHeaderDelegate oldDelegate) =>
-      oldDelegate.group != group;
 }
