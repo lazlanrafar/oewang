@@ -16,6 +16,29 @@ import 'package:oewang/core/theme/oewang_typography.dart';
 ///   tap anywhere on the row focus it.
 /// - [onTap] runs when the row (label / empty area) is tapped; defaults to
 ///   focusing [focusNode] when one is given.
+/// The line an input's text sits on, fixed rather than left to the font, so
+/// 11pt above and below make every input exactly [FormFieldRow.minRowHeight].
+const double inputLineHeight = 22;
+
+/// An input's text: the callout size on the fixed [inputLineHeight].
+TextStyle inputTextStyle(Color color) => OewangFonts.sans(
+  color: color,
+  fontSize: OewangFonts.callout,
+  height: inputLineHeight / OewangFonts.callout,
+);
+
+/// Holds every line of a text field to [inputLineHeight], whatever glyph
+/// (an emoji, an accent) it holds.
+const inputStrut = StrutStyle(
+  fontSize: OewangFonts.callout,
+  height: inputLineHeight / OewangFonts.callout,
+  forceStrutHeight: true,
+);
+
+/// Room for an icon inside a field (the clear button, the search glyph)
+/// that keeps it inside the 44pt row; Material would otherwise reserve 48.
+const inputIconConstraints = BoxConstraints(minWidth: 40, minHeight: 22);
+
 /// Space around a value above its underline: the line starts 7pt left of the
 /// text and the row comes out at [FormFieldRow.minRowHeight].
 const underlineValuePadding = EdgeInsets.fromLTRB(7, 11, 0, 11);
