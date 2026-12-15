@@ -47,6 +47,9 @@ USER oewang
 
 ENV NODE_ENV=production
 ENV PORT=3000
+# adapter-node refuses bodies over 512K by default, and a CSV import posts
+# every row as one form field.
+ENV BODY_SIZE_LIMIT=8M
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
