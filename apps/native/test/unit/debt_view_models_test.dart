@@ -94,7 +94,7 @@ void main() {
       DebtsRepositoryFake debts,
       Debt target, {
       List<Wallet>? wallets,
-      Map<String, double>? rates,
+      Map<String, Decimal>? rates,
     }) => PayDebtViewModel(
       debt: target,
       debts: debts,
@@ -132,7 +132,12 @@ void main() {
       final target = debt(amount: '100', remaining: '100', currency: 'USD');
       final debts = DebtsRepositoryFake(seed: [target]);
       final bca = Wallet(id: 'w-bca', name: 'BCA');
-      final vm = payVm(debts, target, wallets: [bca], rates: {'IDR': 16250});
+      final vm = payVm(
+        debts,
+        target,
+        wallets: [bca],
+        rates: {'USD': d('16250'), 'IDR': Decimal.one},
+      );
       await vm.setWallet(bca);
       expect(vm.needsRate, isTrue);
       expect(vm.rateField.text, '16250');
@@ -145,6 +150,24 @@ void main() {
       expect(debts.paid.single.exchangeRate, d('16000'));
       expect(debts.paid.single.walletId, 'w-bca');
       vm.dispose();
+    });
+
+    test('a rate between two foreign currencies goes through the workspace '
+        'currency, and a closed screen ignores a late answer', () async {
+      final target = debt(currency: 'USD');
+      final dbs = Wallet(id: 'w-dbs', name: 'DBS', currency: 'SGD');
+      final vm = payVm(
+        DebtsRepositoryFake(seed: [target]),
+        target,
+        rates: {'USD': d('16250'), 'SGD': d('13000'), 'IDR': Decimal.one},
+      );
+      await vm.setWallet(dbs);
+      expect(vm.rateField.text, '1.25');
+
+      final late = payVm(DebtsRepositoryFake(seed: [target]), target);
+      final pending = late.setWallet(dbs);
+      late.dispose();
+      await pending; // writing the disposed controller would throw
     });
 
     test('a wallet in the debt currency sends no rate', () async {
