@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/organisms/transactions/transactions_daily_group_header.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
@@ -24,17 +25,21 @@ class TransactionsDailyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(monthTransactionsNotifierProvider(month));
-    return async.when(
-      data: (state) =>
-          _DailyList(items: state.items, currency: state.summary.currency),
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            e.toString(),
-            textAlign: TextAlign.center,
-            style: OewangFonts.sans(color: OewangColors.coral),
+    return PullToRefresh(
+      onRefresh: () =>
+          ref.refresh(monthTransactionsNotifierProvider(month).future),
+      child: async.when(
+        data: (state) =>
+            _DailyList(items: state.items, currency: state.summary.currency),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              e.toString(),
+              textAlign: TextAlign.center,
+              style: OewangFonts.sans(color: OewangColors.coral),
+            ),
           ),
         ),
       ),

@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/organisms/vault/vault_file_sheet.dart';
 import 'package:oewang/components/organisms/vault/vault_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -249,7 +250,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 ],
               ),
             ),
-            Expanded(child: body),
+            Expanded(
+              child: PullToRefresh(onRefresh: vm.reload, child: body),
+            ),
           ],
         ),
       ),

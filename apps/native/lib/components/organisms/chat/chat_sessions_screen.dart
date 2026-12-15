@@ -7,6 +7,7 @@ import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/rename_dialog.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/result.dart';
@@ -60,11 +61,11 @@ class ChatSessionsScreen extends ConsumerWidget {
         loading: () =>
             const Center(child: CircularProgressIndicator.adaptive()),
         error: (e, _) => Center(child: Text('$e', style: muted)),
-        data: (list) => list.isEmpty
-            ? const EmptyState(message: 'No chats yet. Start one with +.')
-            : RefreshIndicator(
-                onRefresh: () => ref.refresh(chatSessionsProvider.future),
-                child: ListView.separated(
+        data: (list) => PullToRefresh(
+          onRefresh: () => ref.refresh(chatSessionsProvider.future),
+          child: list.isEmpty
+              ? const EmptyState(message: 'No chats yet. Start one with +.')
+              : ListView.separated(
                   itemCount: list.length,
                   separatorBuilder: (_, _) =>
                       Divider(height: 1, color: palette.border),
@@ -81,7 +82,7 @@ class ChatSessionsScreen extends ConsumerWidget {
                     );
                   },
                 ),
-              ),
+        ),
       ),
     );
   }

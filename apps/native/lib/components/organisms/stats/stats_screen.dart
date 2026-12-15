@@ -8,6 +8,7 @@ import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/month_picker_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/stats/stats_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -276,49 +277,62 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ),
             Divider(height: 1, color: palette.border),
             Expanded(
-              child: switch (_topIndex) {
-                0 => overview.when(
-                  data: (o) => _StatsBody(
-                    slices: slices(o),
-                    chartPalette: _chartPalette,
-                  ),
-                  loading: _loading,
-                  error: _error,
-                ),
-                1 => overview.when(
-                  data: (o) => _BudgetBody(
-                    month: DateTime(_anchor.year, _anchor.month),
-                    statusAsync: ref.watch(
+              child: PullToRefresh(
+                onRefresh: () => Future.wait([
+                  ref.refresh(_overviewProvider(key).future),
+                  if (_topIndex == 1)
+                    ref.refresh(
                       _budgetStatusProvider(
                         DateTime(_anchor.year, _anchor.month),
-                      ),
+                      ).future,
                     ),
-                    slices: slices(o),
+                  if (_topIndex == 2)
+                    ref.refresh(_rangeTransactionsProvider(key).future),
+                ]),
+                child: switch (_topIndex) {
+                  0 => overview.when(
+                    data: (o) => _StatsBody(
+                      slices: slices(o),
+                      chartPalette: _chartPalette,
+                    ),
+                    loading: _loading,
+                    error: _error,
                   ),
-                  loading: _loading,
-                  error: _error,
-                ),
-                _ =>
-                  ref
-                      .watch(_rangeTransactionsProvider(key))
-                      .when(
-                        data: (range) => _NoteBody(
-                          partial: range.partial,
-                          rows: aggregateNotes(
-                            transactions: range.rows,
-                            incomeMode: _incomeMode,
-                            currency:
-                                ref
-                                    .watch(currentWorkspaceProvider)
-                                    .valueOrNull
-                                    ?.currencyCode ??
-                                '',
-                          ),
+                  1 => overview.when(
+                    data: (o) => _BudgetBody(
+                      month: DateTime(_anchor.year, _anchor.month),
+                      statusAsync: ref.watch(
+                        _budgetStatusProvider(
+                          DateTime(_anchor.year, _anchor.month),
                         ),
-                        loading: _loading,
-                        error: _error,
                       ),
-              },
+                      slices: slices(o),
+                    ),
+                    loading: _loading,
+                    error: _error,
+                  ),
+                  _ =>
+                    ref
+                        .watch(_rangeTransactionsProvider(key))
+                        .when(
+                          data: (range) => _NoteBody(
+                            partial: range.partial,
+                            rows: aggregateNotes(
+                              transactions: range.rows,
+                              incomeMode: _incomeMode,
+                              currency:
+                                  ref
+                                      .watch(currentWorkspaceProvider)
+                                      .valueOrNull
+                                      ?.currencyCode ??
+                                  '',
+                            ),
+                          ),
+                          loading: _loading,
+                          error: _error,
+                        ),
+                },
+              ),
             ),
           ],
         ),

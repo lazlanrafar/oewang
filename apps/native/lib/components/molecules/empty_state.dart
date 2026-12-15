@@ -27,6 +27,15 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    // A scroll view that fills the space, so a PullToRefresh above can pull it.
+    return CustomScrollView(
+      slivers: [
+        SliverFillRemaining(hasScrollBody: false, child: _body(palette)),
+      ],
+    );
+  }
+
+  Widget _body(OewangPalette palette) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),

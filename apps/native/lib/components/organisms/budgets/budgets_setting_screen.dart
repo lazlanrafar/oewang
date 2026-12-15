@@ -7,6 +7,7 @@ import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
@@ -102,60 +103,63 @@ class BudgetSettingScreen extends ConsumerWidget {
         ],
       ),
       body: SafeArea(
-        child: async.when(
-          data: (month) {
-            final budgets = month.budgets;
-            if (budgets.isEmpty) {
-              return EmptyState(
-                title: 'No budgets set',
-                message: 'Start tracking your spending by creating a budget.',
-                actionLabel: 'Create Budget',
-                onAction: canWrite ? () => _add(context, ref) : null,
-              );
-            }
-            return Column(
-              children: [
-                _SummaryHeader(totals: month.totals),
-                Divider(height: 1, color: palette.border),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (final b in budgets)
-                        if (!canWrite)
-                          _BudgetRow(budget: b)
-                        else
-                          Dismissible(
-                            key: ValueKey(b.id),
-                            direction: DismissDirection.endToStart,
-                            confirmDismiss: (_) =>
-                                _confirmDelete(context, ref, b),
-                            background: Container(
-                              color: OewangColors.coral,
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+        child: PullToRefresh(
+          onRefresh: () => ref.refresh(_budgetsProvider(shown).future),
+          child: async.when(
+            data: (month) {
+              final budgets = month.budgets;
+              if (budgets.isEmpty) {
+                return EmptyState(
+                  title: 'No budgets set',
+                  message: 'Start tracking your spending by creating a budget.',
+                  actionLabel: 'Create Budget',
+                  onAction: canWrite ? () => _add(context, ref) : null,
+                );
+              }
+              return Column(
+                children: [
+                  _SummaryHeader(totals: month.totals),
+                  Divider(height: 1, color: palette.border),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        for (final b in budgets)
+                          if (!canWrite)
+                            _BudgetRow(budget: b)
+                          else
+                            Dismissible(
+                              key: ValueKey(b.id),
+                              direction: DismissDirection.endToStart,
+                              confirmDismiss: (_) =>
+                                  _confirmDelete(context, ref, b),
+                              background: Container(
+                                color: OewangColors.coral,
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: const Icon(
+                                  CupertinoIcons.trash_fill,
+                                  color: OewangColors.onFill,
+                                ),
                               ),
-                              child: const Icon(
-                                CupertinoIcons.trash_fill,
-                                color: OewangColors.onFill,
+                              child: _BudgetRow(
+                                budget: b,
+                                onTap: () => _edit(context, ref, b),
                               ),
                             ),
-                            child: _BudgetRow(
-                              budget: b,
-                              onTap: () => _edit(context, ref, b),
-                            ),
-                          ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Text(
-              e.toString(),
-              style: OewangFonts.sans(color: OewangColors.coral),
+                ],
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(
+              child: Text(
+                e.toString(),
+                style: OewangFonts.sans(color: OewangColors.coral),
+              ),
             ),
           ),
         ),

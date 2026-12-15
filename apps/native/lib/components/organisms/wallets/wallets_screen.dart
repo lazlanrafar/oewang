@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/wallets/wallets_accounts_view_model.dart';
@@ -98,28 +99,31 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             ),
             Divider(height: 1, color: palette.border),
             Expanded(
-              child: vm.loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : vm.error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          vm.error!.message,
-                          textAlign: TextAlign.center,
-                          style: OewangFonts.sans(color: OewangColors.coral),
+              child: PullToRefresh(
+                onRefresh: vm.load,
+                child: vm.loading && vm.sections.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : vm.error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            vm.error!.message,
+                            textAlign: TextAlign.center,
+                            style: OewangFonts.sans(color: OewangColors.coral),
+                          ),
                         ),
+                      )
+                    : _AccountsList(
+                        sections: vm.sections,
+                        canWrite: canWrite,
+                        editing: _editing && canWrite,
+                        openId: _openId,
+                        onToggleOpen: (id) =>
+                            setState(() => _openId = _openId == id ? null : id),
+                        onDelete: (w) => _delete(vm, w),
                       ),
-                    )
-                  : _AccountsList(
-                      sections: vm.sections,
-                      canWrite: canWrite,
-                      editing: _editing && canWrite,
-                      openId: _openId,
-                      onToggleOpen: (id) =>
-                          setState(() => _openId = _openId == id ? null : id),
-                      onDelete: (w) => _delete(vm, w),
-                    ),
+              ),
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/core/format/amount_format.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
@@ -21,20 +22,24 @@ class TransactionsCalendarScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(monthTransactionsNotifierProvider(month));
-    return async.when(
-      data: (state) => _CalendarGrid(
-        month: month,
-        transactions: state.items,
-        currency: state.summary.currency,
-      ),
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            e.toString(),
-            textAlign: TextAlign.center,
-            style: OewangFonts.sans(color: OewangColors.coral),
+    return PullToRefresh(
+      onRefresh: () =>
+          ref.refresh(monthTransactionsNotifierProvider(month).future),
+      child: async.when(
+        data: (state) => _CalendarGrid(
+          month: month,
+          transactions: state.items,
+          currency: state.summary.currency,
+        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              e.toString(),
+              textAlign: TextAlign.center,
+              style: OewangFonts.sans(color: OewangColors.coral),
+            ),
           ),
         ),
       ),
