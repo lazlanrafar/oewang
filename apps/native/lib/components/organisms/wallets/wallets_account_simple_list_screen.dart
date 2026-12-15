@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/sticky_section_list.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -129,18 +130,21 @@ class _AccountSimpleListScreenState
       onDelete: canWrite ? () => _delete(w) : null,
       onEdit: canWrite ? () => _edit(w) : null,
     );
-    return ListView(
-      children: [
-        // Only render a group header when it actually has accounts.
-        for (final g in groups)
-          if ((byGroup[g.id] ?? const []).isNotEmpty) ...[
-            _GroupHeader(name: g.name),
-            for (final w in byGroup[g.id]!) rowFor(w),
-          ],
-        if ((byGroup[null] ?? const []).isNotEmpty) ...[
-          const _GroupHeader(name: 'Others'),
-          for (final w in byGroup[null]!) rowFor(w),
-        ],
+    return StickySectionList(
+      sections: [
+        // A group header only when the group has accounts; ungrouped
+        // wallets go under Others.
+        for (final (name, id) in [
+          for (final g in groups) (g.name, g.id),
+          ('Others', null),
+        ])
+          if ((byGroup[id] ?? const []).isNotEmpty)
+            (
+              header: SectionHeader(name),
+              headerHeight: SectionHeader.height,
+              itemCount: byGroup[id]!.length,
+              itemBuilder: (context, i) => rowFor(byGroup[id]![i]),
+            ),
       ],
     );
   }
@@ -151,24 +155,4 @@ class _AccountSimpleListScreenState
       style: OewangFonts.sans(color: OewangColors.coral),
     ),
   );
-}
-
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({required this.name});
-  final String name;
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      color: palette.muted,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text(
-        name,
-        style: OewangFonts.sans(
-          color: palette.mutedForeground,
-          fontSize: OewangFonts.small,
-        ),
-      ),
-    );
-  }
 }

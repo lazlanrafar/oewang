@@ -36,7 +36,7 @@ Icons come from `CupertinoIcons` only, never Material `Icons` ([D136](../archite
 
 The transaction form takes its layout, type sizes and edit behaviour from Money Manager, not the old app ([D137](../architecture.md#decision-log)): an opened transaction shows Delete until a field changes, then Save.
 Its input panels (keypad, calendar, category and account grids) copy Money Manager's exactly, colours included in light mode ([D138](../architecture.md#decision-log)). The system keyboard keeps its own look, with no panel header on top; a panel giving way to the keyboard stays up until the keyboard has covered it, so the form does not jump.
-A grouped list (Trans. days, the currency picker's letters, the Accounts and Include in totals groups) is `StickySectionList`: each section's header stays pinned at the top while its rows scroll under it. `SectionHeader` is the default header, a small grey label on the panel shade.
+A grouped list (Trans. days, the currency picker's letters, the account groups on Accounts, Include in totals and the account list) is `StickySectionList`: each section's header stays pinned at the top while its rows scroll under it. `SectionHeader` is the default header, a small grey label on the panel shade.
 Every screen uses the same cool greys in light mode: muted, card and accent are Money Manager's `#F7F6FA` and lines are `#E6E6E6`, in place of the web's warm greys. Dark mode is unchanged.
 Filling it in behaves as Money Manager's does: the active field's coral underline, Note after the account, the keypad's typed expression in the Amount field ([D139](../architecture.md#decision-log)).
 
