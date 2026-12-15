@@ -109,7 +109,8 @@ class ServiceKeyMiddleware:
             return await self.app(scope, receive, send)
 
         offered = header(scope, HEADER_API_KEY)
-        if not hmac.compare_digest(offered, self.api_key):
+        # Bytes: compare_digest raises on a str holding a non-ASCII character.
+        if not hmac.compare_digest(offered.encode("utf-8"), self.api_key.encode("utf-8")):
             response = error_response(
                 "UNAUTHORIZED",
                 "a valid x-api-key is required",
