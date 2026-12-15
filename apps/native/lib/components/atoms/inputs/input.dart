@@ -52,6 +52,7 @@ class Input extends StatefulWidget {
     this.controller,
     this.focusNode,
     this.hintText,
+    this.leadingIcon,
     this.autofocus = false,
     this.clearable = false,
     this.obscureText = false,
@@ -126,6 +127,10 @@ class Input extends StatefulWidget {
   /// focus while still rendering through the shared underline/outlined look.
   final FocusNode? focusNode;
   final String? hintText;
+
+  /// `text` only: an icon inside the field before the text, in the
+  /// placeholder's grey (the search magnifier).
+  final IconData? leadingIcon;
   final bool autofocus;
 
   /// `text` only, with a [focusNode]: a clear button shows while the field

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -31,32 +32,27 @@ class _CurrencyPickerScreenState extends State<CurrencyPickerScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: TextField(
+              child: Input(
+                variant: InputVariant.filled,
+                leadingIcon: CupertinoIcons.search,
+                hintText: 'Search',
                 onChanged: (v) => setState(() => _query = v),
-                decoration: InputDecoration(
-                  prefixIcon: Icon(
-                    CupertinoIcons.search,
-                    color: palette.mutedForeground,
-                  ),
-                  hintText: 'Search',
-                  filled: true,
-                  fillColor: palette.muted,
-                  border: const OutlineInputBorder(
-                    borderSide: BorderSide.none,
-                    borderRadius: BorderRadius.zero,
-                  ),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                style: OewangFonts.sans(color: palette.foreground),
               ),
             ),
             Expanded(
               child: ListView(
                 children: [
                   for (final entry in grouped.entries) ...[
+                    // Money Manager's letter header: the panel shade between
+                    // its lines.
                     Container(
                       width: double.infinity,
-                      color: palette.muted,
+                      decoration: BoxDecoration(
+                        color: palette.panelShade,
+                        border: Border(
+                          bottom: BorderSide(color: palette.panelLine),
+                        ),
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 6,
@@ -72,7 +68,12 @@ class _CurrencyPickerScreenState extends State<CurrencyPickerScreen> {
                     for (final c in entry.value)
                       InkWell(
                         onTap: () => Navigator.of(context).pop(c),
-                        child: Padding(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: palette.panelLine),
+                            ),
+                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 14,

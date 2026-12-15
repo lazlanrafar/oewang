@@ -13,6 +13,7 @@ extension InputDecorationVariant on InputDecoration {
     InputVariant variant,
     OewangPalette palette, {
     Widget? suffixIcon,
+    IconData? leadingIcon,
   }) {
     final hint = OewangFonts.sans(
       color: palette.mutedForeground,
@@ -68,10 +69,13 @@ extension InputDecorationVariant on InputDecoration {
         );
       case InputVariant.filled:
         return copyWith(
-          hintStyle: hint,
+          hintStyle: hint.copyWith(color: palette.inputInk),
           suffixIcon: suffixIcon,
+          prefixIcon: leadingIcon == null
+              ? null
+              : Icon(leadingIcon, size: 20, color: palette.inputInk),
           filled: true,
-          fillColor: palette.muted,
+          fillColor: palette.inputFill,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 10,

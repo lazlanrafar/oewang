@@ -64,7 +64,12 @@ Widget buildTextContext(
       fontSize: OewangFonts.callout,
     ),
     decoration: _singleLineUnderline(
-      base.withVariant(widget.variant, palette, suffixIcon: suffixIcon),
+      base.withVariant(
+        widget.variant,
+        palette,
+        suffixIcon: suffixIcon,
+        leadingIcon: widget.leadingIcon,
+      ),
       underline: widget.variant == InputVariant.underline && !multiline,
     ),
   );

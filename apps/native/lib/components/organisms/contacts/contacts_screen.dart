@@ -175,6 +175,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               child: Input(
                 controller: _search,
                 variant: InputVariant.filled,
+                leadingIcon: CupertinoIcons.search,
                 hintText: 'Search name, email or phone',
                 onChanged: (_) => setState(() {}),
               ),

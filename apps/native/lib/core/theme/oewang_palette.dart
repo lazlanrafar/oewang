@@ -27,6 +27,8 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     required this.panelInk,
     required this.panelWeekdayInk,
     required this.panelOutsideDayInk,
+    required this.inputFill,
+    required this.inputInk,
   });
 
   factory OewangPalette.dark() => const OewangPalette(
@@ -47,6 +49,8 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     panelInk: OewangColors.foreground,
     panelWeekdayInk: OewangColors.mutedForeground,
     panelOutsideDayInk: OewangColors.mutedForeground,
+    inputFill: OewangColors.muted,
+    inputInk: OewangColors.mutedForeground,
   );
 
   factory OewangPalette.light() => const OewangPalette(
@@ -67,6 +71,8 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     panelInk: OewangColorsLight.panelInk,
     panelWeekdayInk: OewangColorsLight.panelWeekdayInk,
     panelOutsideDayInk: OewangColorsLight.panelOutsideDayInk,
+    inputFill: OewangColorsLight.inputFill,
+    inputInk: OewangColorsLight.inputInk,
   );
 
   final Color background;
@@ -90,6 +96,10 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
   final Color panelWeekdayInk;
   final Color panelOutsideDayInk;
 
+  /// The filled input's fill, and its leading icon and placeholder.
+  final Color inputFill;
+  final Color inputInk;
+
   @override
   OewangPalette copyWith({
     Color? background,
@@ -109,6 +119,8 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     Color? panelInk,
     Color? panelWeekdayInk,
     Color? panelOutsideDayInk,
+    Color? inputFill,
+    Color? inputInk,
   }) {
     return OewangPalette(
       background: background ?? this.background,
@@ -128,6 +140,8 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
       panelInk: panelInk ?? this.panelInk,
       panelWeekdayInk: panelWeekdayInk ?? this.panelWeekdayInk,
       panelOutsideDayInk: panelOutsideDayInk ?? this.panelOutsideDayInk,
+      inputFill: inputFill ?? this.inputFill,
+      inputInk: inputInk ?? this.inputInk,
     );
   }
 
@@ -163,6 +177,8 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
       panelOutsideDayInk:
           Color.lerp(panelOutsideDayInk, other.panelOutsideDayInk, t) ??
           panelOutsideDayInk,
+      inputFill: Color.lerp(inputFill, other.inputFill, t) ?? inputFill,
+      inputInk: Color.lerp(inputInk, other.inputInk, t) ?? inputInk,
     );
   }
 }

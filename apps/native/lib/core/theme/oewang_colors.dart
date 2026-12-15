@@ -113,6 +113,10 @@ class OewangColorsLight {
   // Money Manager's input panel greys (D138). Dark mode uses the palette's
   // muted, border, foreground and muted-foreground instead.
   static const Color panelShade = Color(0xFFF7F6FA);
+  // Money Manager's filled input (its search field): the fill, and the grey
+  // of its leading icon and placeholder.
+  static const Color inputFill = Color(0xFFE7E7EB);
+  static const Color inputInk = Color(0xFF8E8E93);
   static const Color panelLine = Color(0xFFE6E6E6);
   static const Color panelInk = Color(0xFF000000);
   static const Color panelWeekdayInk = Color(0xFF7B7B7B);

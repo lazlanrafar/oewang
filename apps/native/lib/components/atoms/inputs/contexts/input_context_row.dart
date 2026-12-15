@@ -144,6 +144,6 @@ BoxDecoration _variantDecoration(
       ),
     ),
     InputVariant.outlined => BoxDecoration(border: Border.all(color: color)),
-    InputVariant.filled => BoxDecoration(color: palette.muted),
+    InputVariant.filled => BoxDecoration(color: palette.inputFill),
   };
 }
