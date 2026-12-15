@@ -398,6 +398,11 @@ pub async fn complete_password_reset(
     oewang_db::repositories::mcp::revoke_all_for_user(&mut *tx, &user_id)
         .await
         .map_err(|error| oewang_domain::AppError::Internal(anyhow::anyhow!(error)))?;
+    // And passkeys: one added from a stolen session would otherwise sign the
+    // thief straight back in after the reset.
+    oewang_db::repositories::passkeys::soft_delete_all_for_user(&mut *tx, &user_id)
+        .await
+        .map_err(internal)?;
 
     tx.commit().await.map_err(internal)?;
 

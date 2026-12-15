@@ -178,6 +178,7 @@ pub async fn finish_registration(
     ceremony_id: &str,
     name: Option<&str>,
     credential: &RegisterPublicKeyCredential,
+    current_password: &str,
 ) -> Result<passkeys::PasskeyRow> {
     let name = name
         .map(str::trim)
@@ -197,6 +198,25 @@ pub async fn finish_registration(
         .map_err(internal)?
         .ok_or_else(ceremony_expired)?;
     let state: PasskeyRegistration = serde_json::from_value(state).map_err(json_internal)?;
+
+    // A passkey is a way in that outlives the session, so adding one takes
+    // the password, as changing it does: an access token alone (a stolen
+    // session) must not become a permanent login. After the claim, so each
+    // guess costs a fresh ceremony. Every account has a password (passkeys
+    // are added once signed in), so there is no passkey-only case to exempt.
+    let credentials = accounts::find_credentials_by_id(pool, actor.user_id)
+        .await
+        .map_err(internal)?
+        .ok_or(AppError::Unauthenticated)?;
+    if !crate::auth::password::verify(current_password.to_string(), credentials.password_hash)
+        .await
+    {
+        // A field error, not INVALID_CREDENTIALS: a 401 signs the browser out.
+        return Err(AppError::validation([(
+            "current_password",
+            "That is not your current password.",
+        )]));
+    }
 
     let passkey = webauthn
         .finish_passkey_registration(credential, &state)

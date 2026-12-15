@@ -103,7 +103,8 @@ Unlike the old app, logout really ends the session (D38).
 |---|---|
 | Logout | Revoke the refresh row, clear both cookies |
 | Logout everywhere | Revoke every live row for the user, and end every Telegram link they hold (D85) |
-| Password change or reset | Revoke every live row for the user, and end every Telegram link they hold (D85) |
+| Password change | Revoke every live row for the user, and end every Telegram link they hold (D85). Passkeys stay: the person changing it is signed in and proved the old password |
+| Password reset | The same, and remove every passkey: the reset may be because someone else holds the account, and a passkey they added would sign them back in |
 | Removed from a workspace | Revoke every live row for the user, and end their Telegram link in that workspace |
 | Reuse detected | Revoke the family |
 | Account deleted | Revoke every live row, end every Telegram link, MCP token, passkey and device token, and refuse the user on every session check ([below](#deleting-an-account)) |
@@ -133,7 +134,7 @@ It happens at once, in one transaction, with nothing left for later:
 
 A second way in, beside the password (AUTH-14, D110). WebAuthn through `webauthn-rs`, with the app's origin from `APP_URL` as the relying party: the browser only ever talks to the app (D5), so the API's own address plays no part.
 
-- **Adding.** From Account, Security. The API starts a registration that requires a resident (discoverable) key and user verification, and excludes the user's existing credentials, so a device that already holds one refuses to make a second. The answer is checked, the credential ID is refused if it was ever registered to any account, and the passkey is stored with an audit row `passkey.added`.
+- **Adding.** From Account, Security. The API starts a registration that requires a resident (discoverable) key and user verification, and excludes the user's existing credentials, so a device that already holds one refuses to make a second. The finish call must carry the account's current password (`current_password`, a 422 field error when wrong), because a passkey outlives the session that added it: without the check, a stolen access token could become a permanent login. Every account has a password, since passkeys are only added once signed in, so there is no passkey-only case to exempt; were one added, it would need a recent sign-in instead, which the access token cannot show today (it carries `iat`, renewed on every refresh, not the time of sign-in). The answer is checked, the credential ID is refused if it was ever registered to any account, and the passkey is stored with an audit row `passkey.added`.
 - **Signing in.** A button on the login page. The API starts a discoverable authentication, so no email is asked for. The answer names its credential and user handle; the passkey row is found by credential ID, the handle must be the one derived for that row's owner, and the signature, user verification and counter are checked. Then a session opens exactly as a password login's does. Every failure answers `INVALID_CREDENTIALS`, and the two routes share the credential rate limit (AUTH-6).
 - **Ceremony state.** The server half of each ceremony is a `passkey_ceremonies` row, claimed once (`used_at`) within five minutes, and claimed before the answer is checked, so a failed answer spends it too. A registration can be claimed only by the user who started it.
 - **User handle.** The first 16 bytes of SHA-256 of the user ID. Nothing on the authenticator names the account, and the same handle for every registration means a second passkey on the same device replaces the first.

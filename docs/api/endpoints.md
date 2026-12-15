@@ -39,7 +39,7 @@ These four are the only plaintext routes ([exceptions](encryption.md#plaintext-e
 | POST | `/v1/auth/logout-all` | any session | Revoke every live refresh row for the user |
 | GET | `/v1/auth/sessions` | any session | The user's live sessions, with user agent and last use |
 | POST | `/v1/auth/forgot-password` | public | Always answers 204, whether or not the address exists (AUTH-10) |
-| POST | `/v1/auth/reset-password` | public | Token plus a new password. Revokes every session on success |
+| POST | `/v1/auth/reset-password` | public | Token plus a new password. Revokes every session on success, and removes every passkey |
 | GET | `/v1/auth/me` | any session | Current user (with `profile_picture`, a photo version id or null), workspace and role; `workspace` and `role` are null for a session with no workspace (D109) |
 | PATCH | `/v1/auth/me` | any | `{name}`; a blank name clears it (AUTH-11) |
 | PUT | `/v1/auth/me/colors` | any | `{income_color, expense_color}`, each `#rrggbb` or null for the default; both every time. Audited as `user.colors_updated`. `GET /v1/auth/me` returns them on `user` (UI-9, D100) |
@@ -52,7 +52,7 @@ These four are the only plaintext routes ([exceptions](encryption.md#plaintext-e
 | POST | `/v1/auth/switch-workspace` | any session | Re-scope the JWT to another workspace the user belongs to, from a session with or without one (WS-2) |
 | GET | `/v1/auth/passkeys` | any | The user's passkeys: `{id, name, created_at, last_used_at}` (AUTH-14, D110) |
 | POST | `/v1/auth/passkeys/register/start` | any | `{ceremony_id, options}`: WebAuthn creation options for the browser. At most 20 passkeys |
-| POST | `/v1/auth/passkeys/register/finish` | any | `{ceremony_id, name, credential}`. 201 with the passkey. A failed check is a 422 on `passkey`. Audited `passkey.added` |
+| POST | `/v1/auth/passkeys/register/finish` | any | `{ceremony_id, name, credential, current_password}`. 201 with the passkey. A missing or wrong `current_password` is a 422 on `current_password`, checked after the ceremony is claimed, so the next attempt starts again; a failed authenticator check is a 422 on `passkey`. On the credential rate limit. Audited `passkey.added` |
 | DELETE | `/v1/auth/passkeys/{id}` | any | Soft-delete one of your own passkeys. Audited `passkey.removed` |
 | POST | `/v1/auth/passkey/sign-in/start` | public | `{ceremony_id, options}`: request options for any passkey the browser holds for the site |
 | POST | `/v1/auth/passkey/sign-in/finish` | public | `{ceremony_id, credential}`. A session, as login answers. Any failure is `INVALID_CREDENTIALS` |

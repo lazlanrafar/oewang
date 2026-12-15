@@ -66,6 +66,9 @@ pub struct FinishRegistrationRequest {
     pub ceremony_id: String,
     pub name: Option<String>,
     pub credential: RegisterPublicKeyCredential,
+    /// Missing reads as empty, which fails the check with a field error.
+    #[serde(default)]
+    pub current_password: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -114,6 +117,7 @@ pub async fn finish_registration(
         &body.ceremony_id,
         body.name.as_deref(),
         &body.credential,
+        &body.current_password,
     )
     .await
     .map(|row| {
