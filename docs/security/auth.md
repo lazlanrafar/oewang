@@ -106,6 +106,7 @@ Unlike the old app, logout really ends the session (D38).
 | Password change or reset | Revoke every live row for the user, and end every Telegram link they hold (D85) |
 | Removed from a workspace | Revoke every live row for the user, and end their Telegram link in that workspace |
 | Reuse detected | Revoke the family |
+| Account deleted | Revoke every live row, end every Telegram link, MCP token, passkey and device token, and refuse the user on every session check ([below](#deleting-an-account)) |
 
 The access token still lives up to 15 minutes after revocation, because nothing is checked on a read. That window is the deliberate trade for not hitting the database on every request; writes re-read the membership row, so an access token that outlives a removal cannot write.
 
@@ -114,6 +115,19 @@ The access token still lives up to 15 minutes after revocation, because nothing 
 Signing up opens a session with no workspace (D109): no `wid`, no `role`, and a null `refresh_tokens.workspace_id`. Logging in does the same for someone who belongs to no workspace. Such a session passes the `AuthUser` extractor, which serves the routes that belong to a person: `me`, the workspace list, creating a workspace, accepting an invitation, switching, the session list and signing out. The `Auth` extractor, which every workspace route takes, refuses it with `NO_WORKSPACE`. A refresh keeps it without a workspace; joining one is a switch.
 
 The app sends every sign-in through `/sync`, which moves a session without a workspace into the first one the user belongs to, or to `/workspace-create`. `hooks.server.ts` reads `wid` from the access token to send a workspace-less session there from any other page. It reads, it does not verify: the API checks the signature on every call and refuses workspace data whatever the app decided.
+
+## Deleting an account
+
+A person deletes their own account from any session, with or without a workspace (AUTH-15, D140): `GET /v1/auth/me/deletion` lists the shared workspaces they own, and `POST /v1/auth/me/delete` does it. The confirmation is the word `DELETE`, exactly, not the password: a passkey-only account has none to give, and the session already proves who is asking.
+
+It happens at once, in one transaction, with nothing left for later:
+
+- The user row is soft-deleted (`users.deleted_at`) and anonymised: the email becomes `deleted-{id}@deleted.invalid`, a placeholder that is unique and cannot receive mail, so the real address can register again; the name becomes `Deleted user`; the photo and colours are cleared; the password hash becomes a value no password verifies against.
+- Every refresh token is revoked, every Telegram link, passkey and device token is soft-deleted, and every MCP token (OAuth grants included) is revoked.
+- Memberships are soft-deleted. A workspace the person owns alone is soft-deleted with them; one shared with others is deleted or handed to a member, as the request says for each, and a request missing a decision is refused whole (`WORKSPACE_DECISION_REQUIRED`).
+- One audit row per affected workspace, in the same transaction: `workspace.deleted`, `workspace.ownership_transferred` or `member.left`.
+
+`check_access` treats a deleted user as `UNAUTHENTICATED`, so an access token still inside its 15 minutes stops working on the next request, read or write, and the client signs out rather than showing "disabled". The photo object is removed after the commit; a failure there leaves an unreferenced object and a log line, never a row pointing at nothing. The route shares the credential rate budget (AUTH-6).
 
 ## Passkeys
 
@@ -284,7 +298,7 @@ Internal routes are bound to the internal network in deployment and additionally
 
 | Scope | Limit |
 |---|---|
-| Credential routes | 10 requests per 15 minutes per browser address (AUTH-6) |
+| Credential routes | 10 requests per 15 minutes per browser address (AUTH-6). Account deletion counts here too (AUTH-15) |
 | `login`, `register`, `forgot-password` | Also 10 per 15 minutes per email address, each route on its own (D112) |
 | Credential routes, all callers | 1,000 per 15 minutes per source, the backstop (D112) |
 | Authenticated routes | 300 per minute per browser address |

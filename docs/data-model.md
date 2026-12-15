@@ -82,6 +82,7 @@ erDiagram
 | `income_color`, `expense_color` | text | Nullable, `#rrggbb` lowercase (checked). The colours this user sees income and expense in; null is the default (D100) |
 | `password_hash` | text | Argon2id. Never returned by any endpoint (AUTH-1) |
 | `disabled_at` | timestamptz | Nullable. Set while an operator has disabled the account (CSL-7, D127): no sign-in, no session |
+| `deleted_at` | timestamptz | Nullable, migration `0028`. Set when the person deleted their account (AUTH-15, D140). The row stays for what points at it, anonymised in the same transaction: `email` becomes `deleted-{id}@deleted.invalid` (so the address can register again), `name` becomes `Deleted user`, the photo and colours are cleared, and `password_hash` becomes a value no password verifies against. Every session check refuses it |
 | `console_role_id` | text | Nullable, FK `console_roles`. The person's operator role in the console (D125); null for everyone who is not an operator. Partial index where not null |
 | `created_at`, `updated_at` | timestamp | |
 
@@ -292,7 +293,7 @@ Migration `0015`, D104, FB-1. What a member sent from Settings → Feedback. Ope
 | `id` | text | CUID2, primary key |
 | `workspace_id` | text | FK workspaces, cascade |
 | `user_id` | text | FK users, cascade. Who sent it |
-| `type` | text | `bug`, `feature` or `other` |
+| `type` | text | `bug`, `feature`, `other` or `report` (migration `0029`: a report on an AI answer, FB-2) |
 | `message` | text | `CHECK` 1 to 5000 characters, trimmed by the service |
 | `status` | text | `open` (default) or `done`, set by an operator (CSL-8) |
 | `operator_note` | text | Nullable, at most 2000 characters. Seen only in the console |

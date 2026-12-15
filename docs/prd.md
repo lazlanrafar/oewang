@@ -129,6 +129,7 @@ Requirement IDs are referenced by every other doc and by each backlog story. The
 | AUTH-12 | A user may change their password by giving the current one. Every other session and Telegram link ends; the browser that changed it stays signed in (D94). |
 | AUTH-13 | A user may set and remove a profile photo. It is kept as a 256px square JPEG under the user, not a workspace, and served through the app (D94). |
 | AUTH-14 | A signed-in user may add passkeys and remove them, and sign in with one instead of a password, without typing an email first. A failed passkey sign-in answers as a wrong password does (D110). |
+| AUTH-15 | A signed-in user may delete their own account by sending the word `DELETE`. It happens at once, in one transaction: the user row is anonymised (the email freed for a new sign-up) and soft-deleted, and every session, Telegram link, MCP token, passkey and device token ends. They leave the workspaces they do not own; one they own alone is deleted with them; for each one they own that others use, the request either deletes it or hands it to one of those members, and a request missing a decision is refused whole. Each affected workspace gets an audit row (D140). |
 | WS-1 | A user may belong to several workspaces, with one role per workspace. |
 | WS-2 | A user may switch workspace and receives a re-scoped JWT. |
 | WS-3 | A workspace owner or admin may invite a user by email and remove a member. An invitation is accepted only by the account with the address it was sent to, and accepting never changes the role of someone already in the workspace. Only an owner may change or remove an owner. Every invite, revoke, join, role change and removal is audited. Settings → Members lists both (D104). |
@@ -388,6 +389,7 @@ Added by D104, from the old app's feedback section.
 | ID | Requirement |
 |---|---|
 | FB-1 | Any member may send feedback from Settings → Feedback: a type (bug, feature, other) and a message of at most 5000 characters. It is stored with the sender and the workspace, and audited. There is no screenshot and no inbox in the product; rows are read in the database. |
+| FB-2 | Any member may report an answer from the AI assistant. The report is feedback of type `report`, its message carrying the reason and the chat session and message ids, stored, audited and read in the console as other feedback is. |
 
 ### 6.17 MCP (MCP)
 

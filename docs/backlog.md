@@ -1135,3 +1135,16 @@ Requirements: PLN-7
 - [x] Plain messages for the three refusal codes, web and mobile
 - [x] Verify in browser
 
+
+## M18. Store release minimum
+
+What the app stores ask of a release (OEW-155).
+
+### US-090: Delete your account, report an AI answer (OEW-155)
+Requirements: AUTH-15, FB-2
+
+- [x] API: `GET /v1/auth/me/deletion` and `POST /v1/auth/me/delete`, at once in one transaction, a decision per shared workspace, an audit row per affected workspace (D140)
+- [x] API: feedback type `report`
+- [ ] Web: delete the account from Account, report an answer in the chat
+- [ ] Mobile: delete the account, report an answer in the chat
+- [ ] Verify in browser
