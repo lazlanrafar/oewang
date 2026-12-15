@@ -32,7 +32,13 @@ pub enum Owe1ClientError {
     #[error("the AI service is unreachable: {0}")]
     Transport(String),
     #[error("the AI service answered {code}: {message}")]
-    Api { code: String, message: String },
+    Api {
+        code: String,
+        message: String,
+        /// The tokens a failed call still spent, from the envelope's
+        /// `meta.usage`, so the plan limit counts them (D128).
+        usage: Option<serde_json::Value>,
+    },
     #[error("the AI service answered something this client cannot read: {0}")]
     Malformed(String),
     #[error("no pinned signing key for {kid}")]
@@ -65,6 +71,14 @@ impl Owe1ClientError {
 struct Envelope<T> {
     data: Option<T>,
     error: Option<ErrorBody>,
+    #[serde(default)]
+    meta: Option<MetaBody>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MetaBody {
+    #[serde(default)]
+    usage: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -425,6 +439,7 @@ impl Owe1Client {
             return Err(Owe1ClientError::Api {
                 code: error.code,
                 message: error.message,
+                usage: envelope.meta.and_then(|meta| meta.usage),
             });
         }
 
@@ -486,6 +501,7 @@ impl Owe1Client {
             return Err(Owe1ClientError::Api {
                 code: "AI_UNAVAILABLE".into(),
                 message: format!("handshake failed with status {status}"),
+                usage: None,
             });
         }
 
@@ -1093,6 +1109,43 @@ mod tests {
             timeout,
         )
         .unwrap()
+    }
+
+    /// D128: an error answer can still have run the model, and says what it
+    /// spent in `meta.usage`; the error carries it to the caller's meter.
+    #[test]
+    fn should_carry_the_usage_of_a_failed_call() {
+        let client = client("127.0.0.1:9".parse().unwrap(), DEFAULT_TIMEOUT);
+        let session = Session {
+            id: "s1".into(),
+            keys: SessionKeys {
+                client_to_server: [1; 32],
+                server_to_client: [2; 32],
+            },
+            expires_at: i64::MAX,
+        };
+        let envelope = json!({
+            "data": null,
+            "error": { "code": "RECEIPT_UNREADABLE", "message": "unreadable" },
+            "meta": { "request_id": "r1", "usage": { "input": 900, "output": 12 } },
+        });
+        let sealed = seal::seal(
+            &session.keys.server_to_client,
+            &aad::response(&session.id, "r1", 422),
+            &serde_json::to_vec(&envelope).unwrap(),
+        )
+        .unwrap();
+        let raw = serde_json::to_vec(&sealed).unwrap();
+
+        let error = client
+            .read_envelope::<serde_json::Value>(&session, "r1", 422, &raw)
+            .unwrap_err();
+
+        assert!(
+            matches!(&error, Owe1ClientError::Api { code, usage: Some(usage), .. }
+                if code == "RECEIPT_UNREADABLE" && usage["input"] == 900),
+            "{error:?}"
+        );
     }
 
     #[tokio::test]

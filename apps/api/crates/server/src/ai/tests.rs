@@ -556,6 +556,45 @@ async fn should_store_the_assistant_message_when_the_stream_ends(pool: PgPool) {
     assert_eq!(done["usage"]["output"], json!(4));
 }
 
+/// D128: a turn that fails after the model ran still spent its tokens, and
+/// the AI service sends them on the `error` event.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_record_the_tokens_of_a_turn_that_ends_in_an_error(pool: PgPool) {
+    fixture(&pool).await;
+    let session = service::create(&pool, actor(), None).await.unwrap();
+    let (sender, _receiver) = mpsc::channel::<Frame>(16);
+
+    let events = Scripted::new(vec![
+        ("token", json!({ "text": "Let me" })),
+        (
+            "error",
+            json!({ "code": "AI_UNAVAILABLE", "usage": { "input": 30, "output": 2 } }),
+        ),
+    ]);
+
+    stream::pump(
+        events,
+        sender,
+        pool.clone(),
+        WORKSPACE.to_string(),
+        session.id.clone(),
+        Sealer::new(None),
+        STREAM_DEADLINE,
+        None,
+        crate::usage::TurnMeter::for_channel(USER, "web"),
+    )
+    .await;
+
+    let tokens: i64 = sqlx::query_scalar(
+        "SELECT (input_tokens + output_tokens)::bigint FROM ai_usage WHERE workspace_id = $1",
+    )
+    .bind(WORKSPACE)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(tokens, 32);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn should_store_the_words_either_side_of_a_tool_as_two_paragraphs(pool: PgPool) {
     fixture(&pool).await;

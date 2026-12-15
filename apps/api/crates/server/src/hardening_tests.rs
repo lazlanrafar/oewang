@@ -91,6 +91,7 @@ fn should_keep_every_configured_secret_out_of_the_logs() {
         let upstream = oewang_clients::Owe1ClientError::Api {
             code: "SOMETHING_ELSE".into(),
             message: format!("rejected with {SERVICE_KEY}"),
+            usage: None,
         };
         tracing::warn!(code = upstream.code(), "the extraction call failed");
     });
