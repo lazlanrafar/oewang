@@ -7,7 +7,6 @@ import 'package:oewang/data/repositories_fake/device_tokens_repository_fake.dart
 import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/data/services/db/app_database.dart';
 import 'package:oewang/data/services/push/push_messaging.dart';
-import 'package:oewang/data/services/push/push_service.dart';
 import 'package:oewang/domain/models/session.dart';
 
 class _NoPush implements PushMessaging {
