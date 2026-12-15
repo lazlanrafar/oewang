@@ -38,6 +38,19 @@ The transaction form takes its layout, type sizes and edit behaviour from Money 
 Its input panels (keypad, calendar, category and account grids) copy Money Manager's exactly, colours included in light mode ([D138](../architecture.md#decision-log)).
 Filling it in behaves as Money Manager's does: the active field's coral underline, Note after the account, the keypad's typed expression in the Amount field ([D139](../architecture.md#decision-log)).
 
+A component owns its look, as on the web: a screen passes data, a documented variant and at most its placement. Colours are named in `core/theme` (`OewangPalette` for what flips with the mode, `OewangColors` for what does not) and sizes on the `OewangFonts` scale (`micro` 10 to `displayLarge` 26); a screen writes neither a hex value nor a number for a font size. The shared pieces in `components/molecules`:
+
+| Molecule | Used for |
+|---|---|
+| `TabHeader` | The bottom-tab roots (Trans., Accounts, Debts, Settings): 48pt, title centred, 17pt w500, icon actions either side |
+| `PageAppBar` | Every sub-screen, Search included: back label and centred title, 17pt w500 |
+| `OewangSegmentedTabs` | Every segmented control (Stats, transaction type, debt type, feedback type): card track, 2px inset, 32pt segments in a 44pt tap row |
+| `MonthPickerBar` | The `< period >` bar on Trans. and Stats; the caller formats the label |
+| `ListRow` | Plain list rows and action-sheet entries; `dense` and `destructive` variants |
+| `EmptyState` | A list with no rows: one muted line, optional title and action |
+
+Rows that copy a ported screen's own layout (transaction rows, the calendar, the summary cards) stay private to their screen.
+
 ## Configuration
 
 Set at build time with `--dart-define-from-file=env/<name>.json`, never from a bundled `.env` asset:
