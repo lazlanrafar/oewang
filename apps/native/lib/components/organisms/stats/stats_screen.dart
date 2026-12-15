@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
+import 'package:oewang/components/molecules/month_picker_bar.dart';
 import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/stats/stats_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -259,7 +260,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 ],
               ),
             ),
-            _PeriodBar(
+            MonthPickerBar(
               label: _periodLabel(),
               onPrev: () => _step(-1),
               onNext: () => _step(1),
@@ -360,52 +361,6 @@ class _PeriodButton extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// `< period label >` bar — like MonthPickerBar but renders an arbitrary label
-/// (month / week range / year) for the Stats period filter.
-class _PeriodBar extends StatelessWidget {
-  const _PeriodBar({
-    required this.label,
-    required this.onPrev,
-    required this.onNext,
-  });
-
-  final String label;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = context.palette.foreground;
-    return SizedBox(
-      height: 36,
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: onPrev,
-            icon: Icon(CupertinoIcons.chevron_left, color: fg),
-          ),
-          Expanded(
-            child: Center(
-              child: Text(
-                label,
-                style: OewangFonts.sans(
-                  color: fg,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: onNext,
-            icon: Icon(CupertinoIcons.chevron_right, color: fg),
-          ),
-        ],
       ),
     );
   }

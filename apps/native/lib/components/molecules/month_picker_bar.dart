@@ -1,30 +1,26 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 
-/// `< Jan 2026 >` bar used across all Trans sub-tabs.
+/// `< Jan 2026 >` bar: a period label between previous and next chevrons.
+/// Shared by the Trans. sub-tabs (a month or a year) and Stats (a month, a
+/// week range or a year); the caller formats [label].
 class MonthPickerBar extends StatelessWidget {
   const MonthPickerBar({
-    required this.month,
+    required this.label,
     required this.onPrev,
     required this.onNext,
-    this.yearOnly = false,
     super.key,
   });
 
-  final DateTime month;
+  final String label;
   final VoidCallback onPrev;
   final VoidCallback onNext;
-  final bool yearOnly;
 
   @override
   Widget build(BuildContext context) {
     final fg = context.palette.foreground;
-    final label = yearOnly
-        ? DateFormat('yyyy').format(month)
-        : DateFormat('MMM yyyy').format(month);
     return SizedBox(
       height: 36,
       child: Row(
