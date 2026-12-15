@@ -8,6 +8,7 @@ import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
+import 'package:oewang/components/molecules/totals_row.dart';
 import 'package:oewang/components/organisms/wallets/wallets_accounts_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -163,25 +164,11 @@ class _SummaryRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _Cell(label: 'Assets', value: assets, color: tx.income),
-              ),
-              Expanded(
-                child: _Cell(
-                  label: 'Liabilities',
-                  value: liabilities,
-                  color: tx.expense,
-                ),
-              ),
-              Expanded(
-                child: _Cell(
-                  label: 'Total',
-                  value: total,
-                  color: palette.foreground,
-                ),
-              ),
+          TotalsRow(
+            cells: [
+              (label: 'Assets', amount: assets, color: tx.income),
+              (label: 'Liabilities', amount: liabilities, color: tx.expense),
+              (label: 'Total', amount: total, color: palette.foreground),
             ],
           ),
           if (note != null) ...[
@@ -196,30 +183,6 @@ class _SummaryRow extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class _Cell extends StatelessWidget {
-  const _Cell({required this.label, required this.value, required this.color});
-  final String label;
-  final Money value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: OewangFonts.sans(
-            color: context.palette.mutedForeground,
-            fontSize: OewangFonts.body,
-          ),
-        ),
-        const SizedBox(height: 2),
-        MoneyText(amount: value, color: color),
-      ],
     );
   }
 }

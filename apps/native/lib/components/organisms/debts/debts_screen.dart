@@ -14,6 +14,7 @@ import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
+import 'package:oewang/components/molecules/totals_row.dart';
 import 'package:oewang/components/organisms/debts/debts_pay_view_model.dart';
 import 'package:oewang/components/organisms/transactions/transactions_sub_tab_bar.dart';
 import 'package:oewang/components/organisms/wallets/wallets_screen.dart'
@@ -328,60 +329,16 @@ class _SummaryHeader extends StatelessWidget {
     );
   }
 
-  Widget _cells(DebtSummary? s, OewangPalette palette) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _cell(
-              'Owed to you',
-              s?.owedToYou,
-              OewangColors.blue,
-              palette,
-            ),
-          ),
-          VerticalDivider(width: 17, thickness: 1, color: palette.border),
-          Expanded(
-            child: _cell('You owe', s?.youOwe, OewangColors.coral, palette),
-          ),
-          VerticalDivider(width: 17, thickness: 1, color: palette.border),
-          Expanded(
-            child: _cell(
-              'Net',
-              s?.net,
-              (s?.net.isNegative ?? false)
-                  ? OewangColors.coral
-                  : palette.foreground,
-              palette,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cell(
-    String label,
-    Money? amount,
-    Color color,
-    OewangPalette palette,
-  ) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Text(
-        label,
-        style: OewangFonts.sans(
-          color: palette.mutedForeground,
-          fontSize: OewangFonts.body,
-        ),
-      ),
-      const SizedBox(height: 2),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: amount == null
-            ? Text('-', style: OewangFonts.sans(color: palette.mutedForeground))
-            : MoneyText(amount: amount, color: color),
+  Widget _cells(DebtSummary? s, OewangPalette palette) => TotalsRow(
+    cells: [
+      (label: 'Owed to you', amount: s?.owedToYou, color: OewangColors.blue),
+      (label: 'You owe', amount: s?.youOwe, color: OewangColors.coral),
+      (
+        label: 'Net',
+        amount: s?.net,
+        color: (s?.net.isNegative ?? false)
+            ? OewangColors.coral
+            : palette.foreground,
       ),
     ],
   );
