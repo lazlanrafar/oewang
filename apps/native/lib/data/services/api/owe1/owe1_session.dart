@@ -34,7 +34,15 @@ class Owe1SessionStore {
     required this.apiUrl,
     required this.pinnedKeys,
     Dio? handshakeDio,
-  }) : _dio = handshakeDio ?? Dio();
+  }) : _dio =
+           handshakeDio ??
+           // The main client's timeouts: every request waits on this one.
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 15),
+               receiveTimeout: const Duration(seconds: 30),
+             ),
+           );
 
   final String apiUrl;
 
