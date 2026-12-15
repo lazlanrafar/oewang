@@ -227,6 +227,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         Divider(height: 1, color: palette.border),
                     itemBuilder: (_, i) {
                       final c = visible[i];
+                      final detail = [
+                        c.email,
+                        c.phone,
+                      ].whereType<String>().join(' · ');
                       return ListTile(
                         title: Text(
                           c.name,
@@ -235,13 +239,16 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        subtitle: Text(
-                          [c.email, c.phone].whereType<String>().join(' · '),
-                          style: OewangFonts.sans(
-                            color: palette.mutedForeground,
-                            fontSize: 12,
-                          ),
-                        ),
+                        // No empty second line when neither is set.
+                        subtitle: detail.isEmpty
+                            ? null
+                            : Text(
+                                detail,
+                                style: OewangFonts.sans(
+                                  color: palette.mutedForeground,
+                                  fontSize: 12,
+                                ),
+                              ),
                         onTap: canWrite ? () => _actions(c, all) : null,
                       );
                     },
