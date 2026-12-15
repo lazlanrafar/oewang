@@ -349,6 +349,8 @@ async def run_turn(
     above the model stream and leave the provider generating into nothing
     until the event loop got round to finalizing this one.
     """
+    # Outside the try so a failed turn still reports what its finished rounds spent (D128).
+    usage = model.usage_report(0, 0, config.ai_chat_model)
     try:
         started = time.perf_counter()
         # Attachments are validated on the way in and deliberately not
@@ -368,7 +370,6 @@ async def run_turn(
         messages.append({"role": "user", "content": body.message})
 
         client = model.model_client()
-        usage = model.usage_report(0, 0, config.ai_chat_model)
         called: list[str] = []
         screened = False
         rounds = 0
@@ -479,10 +480,13 @@ async def run_turn(
         raise
     except model.ModelUnavailable:
         yield writer.event(
-            "error", {"code": "MODEL_UNAVAILABLE", "message": "no model is configured"}
+            "error",
+            {"code": "MODEL_UNAVAILABLE", "message": "no model is configured", "usage": usage},
         )
     except Exception as exc:
         # The exception type, never its message: a provider error can quote
         # the request back (OPS-3).
         logger.error("the turn failed with %s", type(exc).__name__)
-        yield writer.event("error", {"code": "MODEL_FAILED", "message": MODEL_FAILED_MESSAGE})
+        yield writer.event(
+            "error", {"code": "MODEL_FAILED", "message": MODEL_FAILED_MESSAGE, "usage": usage}
+        )

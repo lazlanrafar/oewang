@@ -109,11 +109,17 @@ async def _extract(kind: str, body: ExtractionRequest, request: Request) -> JSON
             request_id=body.request_id,
             workspace_id=body.workspace_id,
         )
-    except ladder.NoAnswer:
-        return error_response("EXTRACTION_NO_ANSWER", NO_ANSWER_MESSAGE, request_id)
+    # A refusal still spent tokens; `meta.usage` is how the API meters them (D128).
+    except ladder.NoAnswer as no_answer:
+        return error_response(
+            "EXTRACTION_NO_ANSWER", NO_ANSWER_MESSAGE, request_id, {"usage": no_answer.usage}
+        )
     except ladder.Unreadable as unreadable:
         return error_response(
-            unreadable.code, UNREADABLE_MESSAGE[unreadable.code], request_id
+            unreadable.code,
+            UNREADABLE_MESSAGE[unreadable.code],
+            request_id,
+            {"usage": unreadable.usage},
         )
     except model.ModelUnavailable:
         return error_response("MODEL_UNAVAILABLE", MODEL_UNAVAILABLE_MESSAGE, request_id)

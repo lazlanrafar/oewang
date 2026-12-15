@@ -142,6 +142,8 @@ def test_an_unreadable_receipt_is_a_422_not_a_500(owe1_client: Owe1TestClient) -
     assert response.status_code == 422
     assert body["error"]["code"] == "RECEIPT_UNREADABLE"
     assert body["data"] is None
+    # The pass that read nothing still cost tokens, metered against the plan (D128).
+    assert body["meta"]["usage"]["input"] > 0
 
 
 def test_the_models_used_are_reported(owe1_client: Owe1TestClient) -> None:

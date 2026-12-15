@@ -119,6 +119,11 @@ class NoAnswer(Exception):
     the reader did not answer and to try again (`EXTRACTION_NO_ANSWER`).
     """
 
+    def __init__(self, usage: dict[str, object] | None = None) -> None:
+        super().__init__()
+        #: What the failed passes still cost, metered like a success (D128).
+        self.usage = usage or {}
+
 
 class Unreadable(Exception):
     """Nothing usable came out of any pass (AI-3).
@@ -129,9 +134,10 @@ class Unreadable(Exception):
     marked, never refused (AI-11).
     """
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, usage: dict[str, object] | None = None) -> None:
         super().__init__(code)
         self.code = code
+        self.usage = usage or {}
 
 
 @dataclass
@@ -356,11 +362,12 @@ async def run_ladder(
             budget.calls,
             int((time.monotonic() - started) * 1000),
         )
+        usage = model.usage_report(budget.input_tokens, budget.output_tokens, budget.model)
         if not answered:
-            raise NoAnswer()
+            raise NoAnswer(usage)
         if _is_unreadable(kind, result, today):
             raise Unreadable(
-                "RECEIPT_UNREADABLE" if kind == "receipt" else "STATEMENT_UNREADABLE"
+                "RECEIPT_UNREADABLE" if kind == "receipt" else "STATEMENT_UNREADABLE", usage
             )
         return Outcome(
             result=result,
@@ -368,7 +375,7 @@ async def run_ladder(
             low_confidence_fields=low_confidence_fields(result, today=today),
             passes=passes,
             models=models,
-            usage=model.usage_report(budget.input_tokens, budget.output_tokens, budget.model),
+            usage=usage,
             re_extracted=re_extracted,
         )
 

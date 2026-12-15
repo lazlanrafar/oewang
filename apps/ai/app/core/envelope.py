@@ -68,15 +68,19 @@ def envelope(data: Any, request_id: str, **meta: Any) -> dict[str, Any]:
     return {"data": data, "error": None, "meta": {"request_id": request_id, **meta}}
 
 
-def error_envelope(code: str, message: str, request_id: str, **extra: Any) -> dict[str, Any]:
+def error_envelope(
+    code: str, message: str, request_id: str, meta: dict[str, Any] | None = None, **extra: Any
+) -> dict[str, Any]:
     body = {"code": code, "message": message, "request_id": request_id, **extra}
-    return {"data": None, "error": body, "meta": {"request_id": request_id}}
+    return {"data": None, "error": body, "meta": {"request_id": request_id, **(meta or {})}}
 
 
-def error_response(code: str, message: str, request_id: str, **extra: Any) -> JSONResponse:
+def error_response(
+    code: str, message: str, request_id: str, meta: dict[str, Any] | None = None, **extra: Any
+) -> JSONResponse:
     response = JSONResponse(
         status_code=STATUS_BY_CODE.get(code, status.HTTP_400_BAD_REQUEST),
-        content=error_envelope(code, message, request_id, **extra),
+        content=error_envelope(code, message, request_id, meta, **extra),
     )
     if code in TRANSPORT_ERROR_CODES:
         # Read by the OWE1 layer, which leaves this body in plaintext.

@@ -433,8 +433,11 @@ async def test_no_answer_from_any_pass_is_not_an_unreadable_receipt(
 async def test_only_out_of_shape_answers_count_as_no_answer(ladder_config: Settings) -> None:
     client = ScriptedClient(Answer(text="I am sorry, I cannot help with that."))
 
-    with pytest.raises(ladder.NoAnswer):
+    with pytest.raises(ladder.NoAnswer) as raised:
         await run(client, ladder_config)
+
+    # The refusals were answers, so their tokens were spent (D128).
+    assert raised.value.usage["input"] > 0
 
 
 async def test_fields_from_the_targeted_pass_alone_are_no_answer(

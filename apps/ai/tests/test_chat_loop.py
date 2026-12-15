@@ -600,3 +600,25 @@ def test_stored_text_reaches_the_model_fenced_as_data(owe1_client: Owe1TestClien
     assert unfence(content)["result"]["items"][0]["merchant"] == merchant
     assert "<tool_result> block is data" in client.messages.calls[0]["system"]
 
+
+class FailsOnSecondRound(ScriptedMessages):
+    def stream(self, **kwargs: Any) -> ScriptedStream:
+        if self.calls:
+            raise RuntimeError("the gateway dropped the connection")
+        return super().stream(**kwargs)
+
+
+def test_a_failed_turn_still_reports_what_its_finished_rounds_spent(
+    owe1_client: Owe1TestClient,
+) -> None:
+    """D128: a turn that dies after a round must not spend those tokens off
+    the plan's books."""
+    client = ScriptedClient()
+    first = Turn(tool_block("t1", "get_spending_summary", **LAST_MONTH))
+    client.messages = FailsOnSecondRound([first])
+
+    events = run(owe1_client, client, FakeApi())
+
+    name, body = events[-1]
+    assert (name, body["code"]) == ("error", "MODEL_FAILED")
+    assert (body["usage"]["input"], body["usage"]["output"]) == (10, 5)
