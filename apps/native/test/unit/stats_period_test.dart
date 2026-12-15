@@ -31,4 +31,11 @@ void main() {
       expect(r.to, DateTime(2026, 7, 5));
     });
   });
+
+  test('the Budget "Today" marker follows the viewed month', () {
+    final now = DateTime(2026, 6, 15);
+    expect(monthElapsed(DateTime(2026, 6), now), 15 / 30);
+    expect(monthElapsed(DateTime(2026, 5), now), 1);
+    expect(monthElapsed(DateTime(2026, 7), now), isNull);
+  });
 }

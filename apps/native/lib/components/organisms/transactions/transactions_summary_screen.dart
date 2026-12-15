@@ -26,10 +26,10 @@ class TransactionsSummaryScreen extends ConsumerWidget {
 
     return async.when(
       data: (txs) => wallets.when(
-        data: (ws) => _SummaryBody(
-          transactions: txs,
-          wallets: ws,
-          budgets: budgets.valueOrNull ?? BudgetTotals.zero(),
+        data: (ws) => budgets.when(
+          data: (b) => _SummaryBody(transactions: txs, wallets: ws, budgets: b),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: _ErrorText(message: e.toString())),
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: _ErrorText(message: e.toString())),
@@ -45,7 +45,7 @@ final _walletsSummaryProvider = FutureProvider.autoDispose<List<Wallet>>((
 ) async {
   final repo = ref.watch(walletsRepositoryProvider);
   final res = await repo.list();
-  return res.fold((w) => w, (_) => <Wallet>[]);
+  return res.fold((w) => w, (e) => throw e);
 });
 
 /// Per-month budget status. Updates whenever the active Trans-tab month
@@ -56,7 +56,7 @@ final _budgetTotalsProvider = FutureProvider.autoDispose
       final res = await ref
           .watch(budgetsRepositoryProvider)
           .status(month: month.month, year: month.year);
-      return res.fold((m) => m.totals, (_) => BudgetTotals.zero());
+      return res.fold((m) => m.totals, (e) => throw e);
     });
 
 class _ErrorText extends StatelessWidget {
@@ -86,6 +86,8 @@ class _SummaryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // shortcut: summed here (D27) because /v1/transactions/summary has no
+    // per-wallet totals; switch to them once the API returns them.
     final byWallet = <String, Money>{};
     for (final t in transactions) {
       if (!t.isExpense) continue;

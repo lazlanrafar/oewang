@@ -54,6 +54,16 @@ enum StatsPeriod {
   }
 }
 
+/// How much of [month] has passed on [now], for the Budget "Today" marker:
+/// all of a past month, none (null) of a month still to come.
+double? monthElapsed(DateTime month, DateTime now) {
+  final viewed = DateTime(month.year, month.month);
+  final current = DateTime(now.year, now.month);
+  if (viewed.isAfter(current)) return null;
+  if (viewed.isBefore(current)) return 1;
+  return now.day / DateTime(now.year, now.month + 1, 0).day;
+}
+
 /// `GET /v1/overview` for an inclusive `(from, to)` range: the Stats and
 /// Budget tabs' totals and category shares, all from the API (D27).
 final _overviewProvider = FutureProvider.autoDispose
@@ -69,10 +79,16 @@ final _overviewProvider = FutureProvider.autoDispose
 const _maxNotePages = 20;
 const _notePageSize = 100;
 
-/// Every transaction in an inclusive `(from, to)` range, all pages, for the
-/// Note tab alone. Rebuilt on the transactions revision.
+/// Every transaction in an inclusive `(from, to)` range, up to the page cap,
+/// for the Note tab alone. `partial` is true when the cap cut the range
+/// short. Rebuilt on the transactions revision.
+// shortcut: notes are summed here (D27) because the API has no per-note
+// totals; replace with that endpoint once it exists.
 final _rangeTransactionsProvider = FutureProvider.autoDispose
-    .family<List<Transaction>, (DateTime, DateTime)>((ref, range) async {
+    .family<({List<Transaction> rows, bool partial}), (DateTime, DateTime)>((
+      ref,
+      range,
+    ) async {
       ref.watch(transactionsRevisionProvider);
       final repo = ref.watch(transactionsRepositoryProvider);
       final rows = <Transaction>[];
@@ -87,9 +103,9 @@ final _rangeTransactionsProvider = FutureProvider.autoDispose
         );
         final batch = res.fold((txs) => txs, (e) => throw e);
         rows.addAll(batch);
-        if (batch.length < _notePageSize) break;
+        if (batch.length < _notePageSize) return (rows: rows, partial: false);
       }
-      return rows;
+      return (rows: rows, partial: true);
     });
 
 /// The month's budgets, keyed so each month caches its own. Bumped with the
@@ -101,7 +117,7 @@ final _budgetStatusProvider = FutureProvider.autoDispose
       final res = await ref
           .watch(budgetsRepositoryProvider)
           .status(month: month.month, year: month.year);
-      return res.fold((m) => m, (_) => BudgetMonth.empty());
+      return res.fold((m) => m, (e) => throw e);
     });
 
 /// IMG_1834 — Stats tab.
@@ -258,6 +274,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 ),
                 1 => overview.when(
                   data: (o) => _BudgetBody(
+                    month: DateTime(_anchor.year, _anchor.month),
                     statusAsync: ref.watch(
                       _budgetStatusProvider(
                         DateTime(_anchor.year, _anchor.month),
@@ -272,9 +289,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   ref
                       .watch(_rangeTransactionsProvider(key))
                       .when(
-                        data: (txs) => _NoteBody(
+                        data: (range) => _NoteBody(
+                          partial: range.partial,
                           rows: aggregateNotes(
-                            transactions: txs,
+                            transactions: range.rows,
                             incomeMode: _incomeMode,
                             currency:
                                 ref
@@ -667,8 +685,11 @@ class _CategoryRow extends StatelessWidget {
 /// Note tab — transactions grouped by note (`name`) with a count + summed
 /// amount, sorted by count then amount.
 class _NoteBody extends StatelessWidget {
-  const _NoteBody({required this.rows});
+  const _NoteBody({required this.rows, this.partial = false});
   final List<NoteRow> rows;
+
+  /// The range held more rows than the tab reads, so the totals are short.
+  final bool partial;
 
   @override
   Widget build(BuildContext context) {
@@ -683,6 +704,18 @@ class _NoteBody extends StatelessWidget {
     }
     return Column(
       children: [
+        if (partial)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              'Partial: only the first '
+              '${_maxNotePages * _notePageSize} transactions are counted.',
+              style: OewangFonts.sans(
+                color: palette.mutedForeground,
+                fontSize: 13,
+              ),
+            ),
+          ),
         // Column header: Note · count (sorted desc) · Amount.
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -772,19 +805,27 @@ class _NoteRowTile extends StatelessWidget {
 /// Budget tab — monthly budget summary (remaining + progress) over the
 /// per-category spending list for the active mode.
 class _BudgetBody extends StatelessWidget {
-  const _BudgetBody({required this.statusAsync, required this.slices});
+  const _BudgetBody({
+    required this.month,
+    required this.statusAsync,
+    required this.slices,
+  });
 
+  final DateTime month;
   final AsyncValue<BudgetMonth> statusAsync;
   final List<StatsSlice> slices;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    if (statusAsync case AsyncError(:final error)) {
+      return _ErrorView(message: error.toString());
+    }
     final totals = statusAsync.valueOrNull?.totals ?? BudgetTotals.zero();
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        _BudgetHeader(totals: totals),
+        _BudgetHeader(month: month, totals: totals),
         Container(height: 8, color: palette.muted),
         for (var i = 0; i < slices.length; i++)
           _BudgetSpendRow(slice: slices[i]),
@@ -794,17 +835,15 @@ class _BudgetBody extends StatelessWidget {
 }
 
 class _BudgetHeader extends StatelessWidget {
-  const _BudgetHeader({required this.totals});
+  const _BudgetHeader({required this.month, required this.totals});
+  final DateTime month;
   final BudgetTotals totals;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final remaining = totals.remaining;
-    // Fraction of the current month elapsed — drives the "Today" marker.
-    final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final todayFrac = (now.day / daysInMonth).clamp(0.0, 1.0);
+    final todayFrac = monthElapsed(month, DateTime.now());
     // A bar length from the API's percent, not money.
     final spentFrac = (totals.percent / 100).clamp(0.0, 1.0);
 
@@ -908,7 +947,9 @@ class _MonthlyBar extends StatelessWidget {
   });
 
   final double spentFrac;
-  final double todayFrac;
+
+  /// Null hides the "Today" marker (a month still to come).
+  final double? todayFrac;
   final int percent;
 
   @override
@@ -946,27 +987,28 @@ class _MonthlyBar extends StatelessWidget {
                     ),
                   ),
                   // "Today" bubble pinned at the elapsed fraction.
-                  Positioned(
-                    left: (c.maxWidth * todayFrac - 22).clamp(
-                      0.0,
-                      c.maxWidth - 44,
-                    ),
-                    top: -2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
+                  if (todayFrac case final frac?)
+                    Positioned(
+                      left: (c.maxWidth * frac - 22).clamp(
+                        0.0,
+                        c.maxWidth - 44,
                       ),
-                      color: palette.mutedForeground,
-                      child: Text(
-                        'Today',
-                        style: OewangFonts.sans(
-                          color: palette.background,
-                          fontSize: 11,
+                      top: -2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        color: palette.mutedForeground,
+                        child: Text(
+                          'Today',
+                          style: OewangFonts.sans(
+                            color: palette.background,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
