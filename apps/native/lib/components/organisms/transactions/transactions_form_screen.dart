@@ -15,8 +15,8 @@ import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.d
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/transactions/transactions_form_view_model.dart';
-import 'package:oewang/components/organisms/transactions/transactions_segmented_pill_tabs.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -382,9 +382,23 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               return ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  SegmentedPillTabs(
+                  OewangSegmentedTabs<TransactionType>(
                     selected: vm.state.type,
                     onChanged: vm.setType,
+                    segments: const [
+                      SegmentItem(
+                        value: TransactionType.income,
+                        label: 'Income',
+                      ),
+                      SegmentItem(
+                        value: TransactionType.expense,
+                        label: 'Expense',
+                      ),
+                      SegmentItem(
+                        value: TransactionType.transfer,
+                        label: 'Transfer',
+                      ),
+                    ],
                   ),
                   Input(
                     context: InputContext.date,

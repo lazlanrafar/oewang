@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/stats/stats_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/format/amount_format.dart';
@@ -241,12 +242,25 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _TopPills(
-              labels: _topLabels,
-              currentIndex: _topIndex,
-              onSelect: (i) => setState(() => _topIndex = i),
-              periodShort: _period.short,
-              onTapPeriod: _pickPeriod,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OewangSegmentedTabs<int>(
+                      padding: EdgeInsets.zero,
+                      selected: _topIndex,
+                      onChanged: (i) => setState(() => _topIndex = i),
+                      segments: [
+                        for (var i = 0; i < _topLabels.length; i++)
+                          SegmentItem(value: i, label: _topLabels[i]),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _PeriodButton(periodShort: _period.short, onTap: _pickPeriod),
+                ],
+              ),
             ),
             _PeriodBar(
               label: _periodLabel(),
@@ -319,90 +333,36 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       _ErrorView(message: e.toString());
 }
 
-class _TopPills extends StatelessWidget {
-  const _TopPills({
-    required this.labels,
-    required this.currentIndex,
-    required this.onSelect,
-    required this.periodShort,
-    required this.onTapPeriod,
-  });
+/// The "M / W / Y" button beside the top pills.
+class _PeriodButton extends StatelessWidget {
+  const _PeriodButton({required this.periodShort, required this.onTap});
 
-  final List<String> labels;
-  final int currentIndex;
-  final ValueChanged<int> onSelect;
   final String periodShort;
-  final VoidCallback onTapPeriod;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              color: palette.card,
-              child: Row(
-                children: [
-                  for (var i = 0; i < labels.length; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => onSelect(i),
-                        child: Container(
-                          height: 32,
-                          alignment: Alignment.center,
-                          color: i == currentIndex
-                              ? palette.primary
-                              : Colors.transparent,
-                          child: Text(
-                            labels[i],
-                            style: OewangFonts.sans(
-                              color: i == currentIndex
-                                  ? palette.primaryForeground
-                                  : palette.mutedForeground,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(border: Border.all(color: palette.border)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              periodShort,
+              style: OewangFonts.sans(color: palette.foreground, fontSize: 13),
             ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: onTapPeriod,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                border: Border.all(color: palette.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    periodShort,
-                    style: OewangFonts.sans(
-                      color: palette.foreground,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    CupertinoIcons.chevron_down,
-                    size: 18,
-                    color: palette.foreground,
-                  ),
-                ],
-              ),
+            const SizedBox(width: 2),
+            Icon(
+              CupertinoIcons.chevron_down,
+              size: 18,
+              color: palette.foreground,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -12,65 +12,67 @@ class SegmentItem<T> {
   final IconData? icon;
 }
 
-/// Reusable segmented control matching the web `Tabs` `segmented` variant
-/// (`packages/ui/src/components/atoms/tabs.tsx`): a flat track where the active
-/// segment is filled with the primary color and inactive segments blend into
-/// the track. Square corners to match the app's flat aesthetic.
+/// The app's one segmented control, drawn like the old app's Stats / Budget /
+/// Note pills: a card-coloured track with a 2px inset, 32pt segments, the
+/// selected one filled in the primary colour, labels 13pt w500. Square
+/// corners to match the app's flat look.
 ///
-/// Generic over the value type so it can drive transaction types, category
-/// types, filters, or any other small set of mutually-exclusive options.
+/// Each segment is drawn 32pt tall but takes taps over [_hitHeight], so the
+/// track sits centred in a 44pt row; [padding] is the space around that row.
+///
+/// Generic over the value type so it can drive transaction types, debt types,
+/// feedback types, or any other small set of mutually-exclusive options.
 class OewangSegmentedTabs<T> extends StatelessWidget {
   const OewangSegmentedTabs({
     required this.segments,
     required this.selected,
     required this.onChanged,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    this.height = 44,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     super.key,
   });
 
   final List<SegmentItem<T>> segments;
   final T selected;
   final ValueChanged<T> onChanged;
-  final EdgeInsetsGeometry padding;
-  final double height;
 
-  // Web track tokens (`#f7f7f7` / `#131313`), kept literal to match the
-  // website. `_inactiveDark` is raised from the web's literal `#666666` —
-  // that pair is only ~3.24:1 against `#131313`, below the 4.5:1 body-text
-  // minimum; `#8A8A8A` (same value already used for `mutedForeground`
-  // elsewhere in the app) clears ~5.4:1.
-  static const Color _trackDark = Color(0xFF131313);
-  static const Color _trackLight = Color(0xFFF7F7F7);
-  static const Color _inactiveDark = Color(0xFF8A8A8A);
-  static const Color _inactiveLight = Color(0xFF707070);
+  /// Placement only: the space around the 44pt row.
+  final EdgeInsetsGeometry padding;
+
+  static const double _segmentHeight = 32;
+  static const double _inset = 2;
+  static const double _hitHeight = 44;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = context.palette;
-    final trackColor = isDark ? _trackDark : _trackLight;
-    final inactiveText = isDark ? _inactiveDark : _inactiveLight;
-
     return Padding(
       padding: padding,
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: trackColor),
-        child: Row(
+      child: SizedBox(
+        height: _hitHeight,
+        child: Stack(
           children: [
-            for (final segment in segments)
-              Expanded(
-                child: _Segment(
-                  label: segment.label,
-                  icon: segment.icon,
-                  selected: segment.value == selected,
-                  height: height,
-                  selectedColor: palette.primary,
-                  selectedTextColor: palette.primaryForeground,
-                  inactiveTextColor: inactiveText,
-                  onTap: () => onChanged(segment.value),
-                ),
+            // The track: 32pt segments plus the 2px inset above and below.
+            Center(
+              child: Container(
+                height: _segmentHeight + _inset * 2,
+                color: palette.card,
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _inset),
+              child: Row(
+                children: [
+                  for (final segment in segments)
+                    Expanded(
+                      child: _Segment(
+                        item: segment,
+                        selected: segment.value == selected,
+                        onTap: () => onChanged(segment.value),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -78,56 +80,51 @@ class OewangSegmentedTabs<T> extends StatelessWidget {
   }
 }
 
-class _Segment extends StatelessWidget {
+class _Segment<T> extends StatelessWidget {
   const _Segment({
-    required this.label,
-    required this.icon,
+    required this.item,
     required this.selected,
-    required this.height,
-    required this.selectedColor,
-    required this.selectedTextColor,
-    required this.inactiveTextColor,
     required this.onTap,
   });
 
-  final String label;
-  final IconData? icon;
+  final SegmentItem<T> item;
   final bool selected;
-  final double height;
-  final Color selectedColor;
-  final Color selectedTextColor;
-  final Color inactiveTextColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textColor = selected ? selectedTextColor : inactiveTextColor;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    final palette = context.palette;
+    final textColor = selected
+        ? palette.primaryForeground
+        : palette.mutedForeground;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        borderRadius: BorderRadius.zero,
-        child: Container(
-          height: height,
-          alignment: Alignment.center,
-          color: selected ? selectedColor : Colors.transparent,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 16, color: textColor),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: OewangFonts.sans(
-                  color: textColor,
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+        child: Center(
+          child: Container(
+            height: OewangSegmentedTabs._segmentHeight,
+            alignment: Alignment.center,
+            color: selected ? palette.primary : Colors.transparent,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item.icon != null) ...[
+                  Icon(item.icon, size: 16, color: textColor),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  item.label,
+                  style: OewangFonts.sans(
+                    color: textColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
