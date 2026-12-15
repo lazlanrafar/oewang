@@ -471,8 +471,11 @@ impl AppError {
 
     /// Transport errors answer in plaintext even when OWE1 is on, because the
     /// caller may have no working key (docs/api/encryption.md#errors).
+    ///
+    /// `RATE_LIMITED` is one too: the limiter runs outside OWE1 so a flood
+    /// costs no key agreement, and its refusal can only be plaintext (D141).
     pub fn is_transport(&self) -> bool {
-        self.code().starts_with("CRYPTO_")
+        self.code().starts_with("CRYPTO_") || matches!(self, AppError::RateLimited { .. })
     }
 
     pub fn validation(pairs: impl IntoIterator<Item = (&'static str, &'static str)>) -> Self {
@@ -688,8 +691,12 @@ mod tests {
     }
 
     #[test]
-    fn should_mark_only_crypto_variants_as_transport() {
+    fn should_mark_only_crypto_variants_and_rate_limits_as_transport() {
         assert!(AppError::CryptoDecryptFailed.is_transport());
+        assert!(AppError::RateLimited {
+            retry_after_secs: 1
+        }
+        .is_transport());
         assert!(!AppError::NotFound.is_transport());
     }
 }

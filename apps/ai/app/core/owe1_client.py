@@ -37,6 +37,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from app.core import owe1
+from app.core.envelope import TRANSPORT_ERROR_HEADER
 
 HANDSHAKE_PATH = "/v1/handshake"
 WELL_KNOWN_PATH = "/.well-known/oewang-keys"
@@ -285,10 +286,11 @@ class Owe1Client:
         error = envelope.get("error")
         if session is not None and sealed is None:
             # Fail closed. A plaintext body on a sealed hop is allowed only
-            # for a CRYPTO_* refusal, which the caller may hold no key for
-            # (docs/api/encryption.md#errors). Anything else may be forged.
-            code = str(error.get("code", "")) if isinstance(error, dict) else ""
-            if not (400 <= response.status_code < 500 and code.startswith("CRYPTO_")):
+            # for a 4xx error the API marked as a transport error: a CRYPTO_*
+            # refusal or a rate limit, which are answered before or outside
+            # OWE1 (docs/api/encryption.md#errors). Anything else may be forged.
+            transport = TRANSPORT_ERROR_HEADER in response.headers
+            if not (400 <= response.status_code < 500 and transport and isinstance(error, dict)):
                 raise MalformedError("the API answered in plaintext on a sealed hop")
 
         if error:

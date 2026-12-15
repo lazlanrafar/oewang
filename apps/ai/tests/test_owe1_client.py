@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.core import owe1
-from app.core.envelope import envelope, error_response
+from app.core.envelope import TRANSPORT_ERROR_HEADER, envelope, error_response
 from app.core.owe1_client import (
     ApiError,
     HandshakeError,
@@ -160,9 +160,7 @@ async def test_every_request_carries_a_sealed_query_even_with_no_query(
     assert request.url.query == b""
 
 
-async def test_one_handshake_serves_every_later_call(
-    server: FastAPI, config: Settings
-) -> None:
+async def test_one_handshake_serves_every_later_call(server: FastAPI, config: Settings) -> None:
     transport = RecordingTransport(server)
     client = client_for(server, config, transport)
 
@@ -267,8 +265,10 @@ async def test_a_signature_that_does_not_verify_stops_the_client(
     # The right key id pinned to the wrong key: what a rotated signer or a
     # substituted server looks like.
     kid = server.state.signer.key_id
-    other = Ed25519PrivateKey.generate().public_key().public_bytes(
-        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
+    other = (
+        Ed25519PrivateKey.generate()
+        .public_key()
+        .public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
     )
     client = client_for(server, config, transport, pinned={kid: other}, discover_keys=False)
 
@@ -344,19 +344,22 @@ async def test_a_plaintext_answer_carrying_data_is_refused(
 
 
 @pytest.mark.parametrize(
-    ("status", "code", "accepted"),
+    ("status", "code", "marked", "accepted"),
     [
-        (400, "CRYPTO_DECRYPT_FAILED", True),
-        (403, "TOOL_FORBIDDEN", False),
-        (200, "CRYPTO_DECRYPT_FAILED", False),
+        (400, "CRYPTO_DECRYPT_FAILED", True, True),
+        (429, "RATE_LIMITED", True, True),
+        (403, "TOOL_FORBIDDEN", False, False),
+        (400, "CRYPTO_DECRYPT_FAILED", False, False),
+        (200, "CRYPTO_DECRYPT_FAILED", True, False),
     ],
 )
-async def test_only_a_crypto_refusal_may_arrive_in_plaintext(
-    server: FastAPI, config: Settings, status: int, code: str, accepted: bool
+async def test_only_a_marked_transport_error_may_arrive_in_plaintext(
+    server: FastAPI, config: Settings, status: int, code: str, marked: bool, accepted: bool
 ) -> None:
     """docs/api/encryption.md#errors: a plaintext refusal on a sealed hop is
-    a CRYPTO_* 4xx or it is forged, and a forged TOOL_FORBIDDEN would be
-    relayed to the model as if the API had said it."""
+    a 4xx carrying the transport-error header or it is forged, and a forged
+    TOOL_FORBIDDEN would be relayed to the model as if the API had said it.
+    The header, not the code, is the rule the web app applies too (D141)."""
 
     class PlaintextError(RecordingTransport):
         async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
@@ -364,7 +367,8 @@ async def test_only_a_crypto_refusal_may_arrive_in_plaintext(
             if request.url.path != ECHO_PATH:
                 return response
             body = {"data": None, "error": {"code": code, "message": "no"}, "meta": {}}
-            return httpx.Response(status, content=json.dumps(body).encode())
+            headers = {TRANSPORT_ERROR_HEADER: "1"} if marked else {}
+            return httpx.Response(status, content=json.dumps(body).encode(), headers=headers)
 
     client = client_for(server, config, PlaintextError(server))
 
