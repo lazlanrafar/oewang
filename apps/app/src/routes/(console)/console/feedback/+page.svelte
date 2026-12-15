@@ -43,7 +43,8 @@
 	const TYPE_OPTIONS = [
 		{ id: 'bug', name: t('settings.feedback_type_bug') },
 		{ id: 'feature', name: t('settings.feedback_type_feature') },
-		{ id: 'other', name: t('settings.feedback_type_other') }
+		{ id: 'other', name: t('settings.feedback_type_other') },
+		{ id: 'report', name: t('settings.feedback_type_report') }
 	];
 
 	const openFeedback = (item: ConsoleFeedback) => writeParams({ feedback: item.id }, { push: true });

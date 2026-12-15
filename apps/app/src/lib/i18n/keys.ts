@@ -1356,6 +1356,7 @@ export type TranslationKey =
 	| 'settings.feedback_type_feature'
 	| 'settings.feedback_type_label'
 	| 'settings.feedback_type_other'
+	| 'settings.feedback_type_report'
 	| 'settings.group_categories'
 	| 'settings.group_general'
 	| 'settings.income_add'

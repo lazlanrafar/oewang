@@ -559,6 +559,7 @@
 		"feedback_type_bug": "Bug report",
 		"feedback_type_feature": "Feature request",
 		"feedback_type_other": "Other",
+		"feedback_type_report": "Reported AI answer",
 		"feedback_message_label": "Message",
 		"feedback_message_placeholder": "What happened, or what would you like to see?",
 		"feedback_remaining": "{count} characters left",
