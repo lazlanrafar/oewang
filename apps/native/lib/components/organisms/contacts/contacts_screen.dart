@@ -174,6 +174,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Input(
                 controller: _search,
+                variant: InputVariant.filled,
                 hintText: 'Search name, email or phone',
                 onChanged: (_) => setState(() {}),
               ),
