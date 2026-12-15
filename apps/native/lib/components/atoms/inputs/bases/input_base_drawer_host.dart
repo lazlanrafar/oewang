@@ -186,6 +186,13 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
 
   @override
   Widget build(BuildContext context) {
+    final scaffold = Scaffold.maybeOf(context);
+    assert(
+      scaffold == null || scaffold.widget.resizeToAvoidBottomInset == false,
+      'FormDrawerHost keeps the form above the keyboard itself: give its '
+      'Scaffold resizeToAvoidBottomInset: false (and the body '
+      'SafeArea(bottom: false)), or the keyboard squeezes the open panel.',
+    );
     final inset = MediaQuery.paddingOf(context).bottom;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return FormDrawerScope(

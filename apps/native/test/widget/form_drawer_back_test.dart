@@ -14,6 +14,7 @@ Future<void> _pumpForm(WidgetTester tester) async {
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => Scaffold(
+                resizeToAvoidBottomInset: false,
                 body: FormDrawerHost(
                   child: Builder(
                     builder: (context) => TextButton(

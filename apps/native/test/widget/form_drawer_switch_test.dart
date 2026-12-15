@@ -23,6 +23,7 @@ void main() {
                 padding: EdgeInsets.only(bottom: 34),
               ),
               child: Scaffold(
+                resizeToAvoidBottomInset: false,
                 body: FormDrawerHost(
                   child: Builder(
                     builder: (context) {
