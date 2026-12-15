@@ -110,6 +110,9 @@ pub enum AppError {
     TransferAmountRequired,
     #[error("amount must be greater than zero")]
     AmountNotPositive,
+    /// At or above 10^15, which `numeric(19,4)` cannot hold.
+    #[error("amount is too large")]
+    AmountTooLarge,
     /// A create's client `id` names a row the caller cannot have: another
     /// workspace's, or another kind's. Never says which (D114).
     #[error("id already taken")]
@@ -271,6 +274,7 @@ impl AppError {
             DestinationNotAllowed => "DESTINATION_NOT_ALLOWED",
             TransferAmountRequired => "TRANSFER_AMOUNT_REQUIRED",
             AmountNotPositive => "AMOUNT_NOT_POSITIVE",
+            AmountTooLarge => "AMOUNT_TOO_LARGE",
             IdTaken => "ID_TAKEN",
             Stale(_) => "STALE",
             ImportJobNotFound => "IMPORT_JOB_NOT_FOUND",
@@ -351,6 +355,7 @@ impl AppError {
             | DestinationNotAllowed
             | TransferAmountRequired
             | AmountNotPositive
+            | AmountTooLarge
             | ReceiptUnreadable
             | StatementUnreadable
             | SpreadsheetUnreadable
@@ -422,6 +427,7 @@ impl AppError {
             ContactHasDebts => "Delete its debts, or merge it into another contact.",
             DebtHasPayments => "Cancel its payments first.",
             AmountBelowPaid => "Enter at least the amount already paid.",
+            AmountTooLarge => "Enter less than 1,000,000,000,000,000.",
             PaymentExceedsRemaining => "Pay at most the remaining amount.",
             BulkPayCurrencyMismatch => "Pay debts in another currency separately.",
             PaymentTransactionLocked => "Change the payment from its debt instead.",
@@ -580,6 +586,7 @@ mod tests {
             AppError::DestinationNotAllowed,
             AppError::TransferAmountRequired,
             AppError::AmountNotPositive,
+            AppError::AmountTooLarge,
             AppError::IdTaken,
             AppError::Stale(None),
             AppError::ImportJobNotFound,
@@ -624,7 +631,7 @@ mod tests {
 
         // Every catalog entry but TRANSPORT_UNEXPECTED_RESPONSE, a
         // client-side condition with no server variant by design.
-        assert_eq!(samples.len(), 78);
+        assert_eq!(samples.len(), 79);
 
         let mut seen = std::collections::HashSet::new();
         for error in &samples {

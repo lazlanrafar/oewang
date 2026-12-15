@@ -53,7 +53,8 @@ All of it inside one database transaction, with the affected wallet rows locked 
 
 | Rule | Error code |
 |---|---|
-| `amount` greater than zero | `AMOUNT_NOT_POSITIVE` |
+| `amount` greater than zero after rounding to four places | `AMOUNT_NOT_POSITIVE` |
+| `amount` and `to_amount` below 10^15 | `AMOUNT_TOO_LARGE` |
 | `transfer` has a `to_wallet_id` | `TRANSFER_REQUIRES_DESTINATION` |
 | `to_wallet_id` differs from `wallet_id` | `TRANSFER_SAME_WALLET` |
 | `to_wallet_id` null for non-transfers | `DESTINATION_NOT_ALLOWED` |

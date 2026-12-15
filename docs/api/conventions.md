@@ -199,7 +199,8 @@ Codes are stable, SCREAMING_SNAKE_CASE, and never reused for a different meaning
 | `MCP_TOKEN_INVALID` | 401 | An MCP token that is unknown, revoked or expired (D106) |
 | `FX_RATE_UNAVAILABLE` | 503 | No rate could be resolved: the source did not answer and no cached rate has ever existed for this pair. The user may still enter one by hand (TXN-22) |
 | `RESET_TOKEN_INVALID` | 404 | Unknown, expired or already used password reset token |
-| `AMOUNT_NOT_POSITIVE` | 422 | `amount` is zero or negative (TXN-2) |
+| `AMOUNT_NOT_POSITIVE` | 422 | `amount` is zero or negative after rounding to four places (TXN-2) |
+| `AMOUNT_TOO_LARGE` | 422 | `amount` or `to_amount` is 10^15 or more, which `numeric(19,4)` cannot store |
 | `IMPORT_JOB_NOT_FOUND` | 404 | Unknown import job |
 
 ### Files
