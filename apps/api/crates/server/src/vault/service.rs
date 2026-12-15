@@ -116,7 +116,14 @@ pub async fn put_chunk(
     index: u32,
     bytes: &[u8],
 ) -> Result<()> {
-    let file = require_pending(pool, workspace_id, file_id).await?;
+    // The row stays share-locked until the chunk is stored: `complete` takes
+    // it for update, so it never hashes while a chunk is being replaced.
+    let mut tx = pool.begin().await.map_err(internal)?;
+    let file = vault::lock_file_for_share(&mut *tx, workspace_id, file_id)
+        .await
+        .map_err(internal)?
+        .ok_or(AppError::FileNotFound)?;
+    refuse_ready(&file)?;
 
     if index >= chunk_count(file.size) {
         return Err(AppError::validation([(
@@ -131,7 +138,8 @@ pub async fn put_chunk(
     store
         .put(&chunk_key(&file.key, index), bytes)
         .await
-        .map_err(storage_failed)
+        .map_err(storage_failed)?;
+    tx.commit().await.map_err(internal)
 }
 
 /// Verify every chunk, check the type, record the hash.
@@ -145,7 +153,15 @@ pub async fn complete(
     actor: Actor<'_>,
     file_id: &str,
 ) -> Result<VaultFileRow> {
-    let file = require_pending(pool, actor.workspace_id, file_id).await?;
+    // Held until the file is ready: a chunk sent meanwhile waits, then finds
+    // the upload complete. Without it a late chunk could replace bytes after
+    // they were hashed and type-checked.
+    let mut tx = pool.begin().await.map_err(internal)?;
+    let file = vault::lock_file_for_update(&mut *tx, actor.workspace_id, file_id)
+        .await
+        .map_err(internal)?
+        .ok_or(AppError::FileNotFound)?;
+    refuse_ready(&file)?;
     let total = chunk_count(file.size);
 
     let mut hasher = Sha256::new();
@@ -181,13 +197,14 @@ pub async fn complete(
     // The declared type against the evidence (SEC-12). A mismatch takes
     // the file with it: a rejected upload leaves nothing behind.
     if verify_type(&file.r#type, &head).is_err() {
+        // Released first: `discard` writes the same row in its own transaction.
+        drop(tx);
         discard(pool, store, actor, &file, total).await?;
         return Err(AppError::UnsupportedFileType);
     }
 
     let digest = hex(&hasher.finalize());
 
-    let mut tx = pool.begin().await.map_err(internal)?;
     let ready = vault::mark_ready(&mut *tx, actor.workspace_id, file_id, &digest)
         .await
         .map_err(internal)?
@@ -484,9 +501,7 @@ fn make_thumbnail(bytes: &[u8]) -> Option<Vec<u8>> {
     crate::images::square_jpeg(bytes, THUMBNAIL_PX)
 }
 
-async fn require_pending(pool: &PgPool, workspace_id: &str, file_id: &str) -> Result<VaultFileRow> {
-    let file = find(pool, workspace_id, file_id).await?;
-
+fn refuse_ready(file: &VaultFileRow) -> Result<()> {
     if file.status == "ready" {
         // A finished upload is not reopened: the hash has been recorded
         // and anything already attached to it would silently change.
@@ -496,7 +511,7 @@ async fn require_pending(pool: &PgPool, workspace_id: &str, file_id: &str) -> Re
         )]));
     }
 
-    Ok(file)
+    Ok(())
 }
 
 /// Keep the filename as a label, with nothing in it that reads as a path.

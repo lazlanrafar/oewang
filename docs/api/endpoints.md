@@ -464,7 +464,7 @@ Bytes travel through the API in encrypted chunks, not through a signed object-st
 | GET | `/v1/vault/files` | any | The workspace's ready, live files, paged. Query below (VLT-6) |
 | POST | `/v1/vault/files` | admin+ | Begin an upload: `{filename, content_type, size_bytes}`. Returns `{id, chunk_size, chunk_count, status:"pending"}` (VLT-1). *plan: `vault`* |
 | PUT | `/v1/vault/files/{id}/chunks/{index}` | admin+ | Send one 512 KiB chunk as `{"data":"<base64>"}` |
-| POST | `/v1/vault/files/{id}/complete` | admin+ | Verify every chunk, record the SHA-256, set status `ready` |
+| POST | `/v1/vault/files/{id}/complete` | admin+ | Verify every chunk, record the SHA-256, set status `ready`. The file row is locked for the whole check and each chunk write holds it shared, so a chunk sent during the check waits and is then refused as complete; verified bytes cannot be replaced |
 | GET | `/v1/vault/files/{id}` | any | Metadata, tags, `thumbnail`, `used_by`, and the newest 20 transactions carrying it (VLT-7, VLT-10) |
 | PATCH | `/v1/vault/files/{id}` | admin+ | Rename, retag, or both: `{name?, tags?}`. Audited as `file.updated` (VLT-8, VLT-9) |
 | GET | `/v1/vault/files/{id}/thumbnail` | any | A 320x320 JPEG preview, `{type:"image/jpeg", data:"<base64>"}`, made on first request. `THUMBNAIL_UNAVAILABLE` for a PDF or bytes that do not decode (VLT-12, D91) |

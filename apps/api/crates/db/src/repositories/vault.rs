@@ -68,6 +68,46 @@ pub async fn find_file(
     .await
 }
 
+/// The file row, held `FOR SHARE` while one chunk is written, so the
+/// verification in `lock_file_for_update` waits for chunks in flight and a
+/// chunk sent during it waits until the file is ready (and is then refused).
+pub async fn lock_file_for_share(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    id: &str,
+) -> Result<Option<VaultFileRow>, sqlx::Error> {
+    sqlx::query_as!(
+        VaultFileRow,
+        r#"SELECT id, name, key, size, type AS "type!", sha256, status, tags, thumbnail, created_at
+           FROM vault_files
+           WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+           FOR SHARE"#,
+        workspace_id,
+        id
+    )
+    .fetch_optional(executor)
+    .await
+}
+
+/// The file row, held `FOR UPDATE` while its chunks are verified.
+pub async fn lock_file_for_update(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    id: &str,
+) -> Result<Option<VaultFileRow>, sqlx::Error> {
+    sqlx::query_as!(
+        VaultFileRow,
+        r#"SELECT id, name, key, size, type AS "type!", sha256, status, tags, thumbnail, created_at
+           FROM vault_files
+           WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+           FOR UPDATE"#,
+        workspace_id,
+        id
+    )
+    .fetch_optional(executor)
+    .await
+}
+
 /// Record the hash and open the file for reading.
 pub async fn mark_ready(
     executor: impl PgExecutor<'_>,
