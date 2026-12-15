@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -131,12 +132,12 @@ class _TransactionSearchScreenState
       ),
       data: (txs) {
         if (_query.isEmpty) {
-          return _Hint(text: 'Search your transactions', palette: palette);
+          return const EmptyState(message: 'Search your transactions');
         }
         final results = txs.where((t) => matchesQuery(t, _query)).toList()
           ..sort((a, b) => b.date.compareTo(a.date));
         if (results.isEmpty) {
-          return _Hint(text: 'No matches', palette: palette);
+          return const EmptyState(message: 'No matches');
         }
         return ListView.separated(
           itemCount: results.length,
@@ -155,15 +156,4 @@ class _TransactionSearchScreenState
       },
     );
   }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint({required this.text, required this.palette});
-  final String text;
-  final OewangPalette palette;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Text(text, style: OewangFonts.sans(color: palette.mutedForeground)),
-  );
 }

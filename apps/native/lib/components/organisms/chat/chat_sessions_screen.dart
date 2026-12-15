@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/rename_dialog.dart';
@@ -58,9 +59,7 @@ class ChatSessionsScreen extends ConsumerWidget {
             const Center(child: CircularProgressIndicator.adaptive()),
         error: (e, _) => Center(child: Text('$e', style: muted)),
         data: (list) => list.isEmpty
-            ? Center(
-                child: Text('No chats yet. Start one with +.', style: muted),
-              )
+            ? const EmptyState(message: 'No chats yet. Start one with +.')
             : RefreshIndicator(
                 onRefresh: () => ref.refresh(chatSessionsProvider.future),
                 child: ListView.separated(

@@ -8,6 +8,7 @@ import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
@@ -205,8 +206,16 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                       ),
                       Divider(height: 1, color: palette.border),
                       Expanded(
-                        child: visible.isEmpty
-                            ? _Empty(onAdd: canWrite ? _add : null)
+                        child: debts.isEmpty
+                            ? EmptyState(
+                                title: 'No debts yet',
+                                message:
+                                    'Track money you owe and money owed to you.',
+                                actionLabel: 'Add debt',
+                                onAction: canWrite ? _add : null,
+                              )
+                            : visible.isEmpty
+                            ? const EmptyState(message: 'No debts of this kind')
                             : ListView(
                                 children: [
                                   for (final d in visible)
@@ -617,7 +626,6 @@ class DebtPaymentsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
     final canWrite = ref.watch(canWriteProvider);
     final async = ref.watch(_paymentsProvider(debt.id));
     return Scaffold(
@@ -629,12 +637,7 @@ class DebtPaymentsScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(_paymentsProvider(debt.id)),
           ),
           data: (payments) => payments.isEmpty
-              ? Center(
-                  child: Text(
-                    'No payments yet',
-                    style: OewangFonts.sans(color: palette.mutedForeground),
-                  ),
-                )
+              ? const EmptyState(message: 'No payments yet')
               : ListView(
                   children: [
                     for (final p in payments)
@@ -659,47 +662,6 @@ class DebtPaymentsScreen extends ConsumerWidget {
                   ],
                 ),
         ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.onAdd});
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'No debts yet',
-            style: OewangFonts.sans(
-              color: palette.foreground,
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Track money you owe and money owed to you.',
-            textAlign: TextAlign.center,
-            style: OewangFonts.sans(
-              color: palette.mutedForeground,
-              fontSize: 13,
-            ),
-          ),
-          if (onAdd != null) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: 160,
-              child: Button(label: 'Add debt', onPressed: onAdd),
-            ),
-          ],
-        ],
       ),
     );
   }

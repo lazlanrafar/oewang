@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/stats/stats_view_model.dart';
@@ -506,12 +507,7 @@ class _StatsBodyState extends State<_StatsBody> {
     final palette = context.palette;
     final slices = widget.slices;
     if (slices.isEmpty) {
-      return Center(
-        child: Text(
-          'No data for this month',
-          style: OewangFonts.sans(color: palette.mutedForeground),
-        ),
-      );
+      return const EmptyState(message: 'No data for this month');
     }
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -651,12 +647,7 @@ class _NoteBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     if (rows.isEmpty) {
-      return Center(
-        child: Text(
-          'No data for this month',
-          style: OewangFonts.sans(color: palette.mutedForeground),
-        ),
-      );
+      return const EmptyState(message: 'No data for this month');
     }
     return Column(
       children: [

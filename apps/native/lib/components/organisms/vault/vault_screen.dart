@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:oewang/components/atoms/button.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/vault/vault_file_sheet.dart';
 import 'package:oewang/components/organisms/vault/vault_view_model.dart';
@@ -121,28 +123,18 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     } else if (vm.files.isEmpty && vm.error != null) {
       body = Center(child: Text(vm.error!.message, style: muted));
     } else if (vm.files.isEmpty && q.isFiltered) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('No files match these filters.', style: muted),
-            TextButton(
-              onPressed: () {
-                _search.clear();
-                vm.setQuery(VaultQuery(sort: q.sort));
-              },
-              child: const Text('Clear filters'),
-            ),
-          ],
-        ),
+      body = EmptyState(
+        message: 'No files match these filters.',
+        actionLabel: 'Clear filters',
+        actionVariant: ButtonVariant.ghost,
+        onAction: () {
+          _search.clear();
+          vm.setQuery(VaultQuery(sort: q.sort));
+        },
       );
     } else if (vm.files.isEmpty) {
-      body = Center(
-        child: Text(
-          'No files yet. Receipts and statements you upload land here.',
-          style: muted,
-          textAlign: TextAlign.center,
-        ),
+      body = const EmptyState(
+        message: 'No files yet. Receipts and statements you upload land here.',
       );
     } else {
       body = NotificationListener<ScrollNotification>(

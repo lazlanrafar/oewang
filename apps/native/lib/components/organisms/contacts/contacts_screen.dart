@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -196,11 +197,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         c,
                   ];
                   if (visible.isEmpty) {
-                    return Center(
-                      child: Text(
-                        all.isEmpty ? 'No contacts yet' : 'No contacts match',
-                        style: OewangFonts.sans(color: palette.mutedForeground),
-                      ),
+                    return EmptyState(
+                      message: all.isEmpty
+                          ? 'No contacts yet'
+                          : 'No contacts match',
                     );
                   }
                   return ListView.separated(

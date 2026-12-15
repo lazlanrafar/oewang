@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
@@ -240,12 +241,7 @@ class _AccountsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     if (sections.isEmpty) {
-      return Center(
-        child: Text(
-          'No accounts yet',
-          style: OewangFonts.sans(color: palette.mutedForeground),
-        ),
-      );
+      return const EmptyState(message: 'No accounts yet');
     }
 
     return ListView.builder(
