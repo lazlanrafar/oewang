@@ -164,7 +164,10 @@ class _GroupHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Text(
         name,
-        style: OewangFonts.sans(color: palette.mutedForeground, fontSize: 12),
+        style: OewangFonts.sans(
+          color: palette.mutedForeground,
+          fontSize: OewangFonts.small,
+        ),
       ),
     );
   }

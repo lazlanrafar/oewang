@@ -119,7 +119,7 @@ class _Segment<T> extends StatelessWidget {
                   item.label,
                   style: OewangFonts.sans(
                     color: textColor,
-                    fontSize: 13,
+                    fontSize: OewangFonts.footnote,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

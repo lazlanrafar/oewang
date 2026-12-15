@@ -196,7 +196,7 @@ class _SummaryHeader extends StatelessWidget {
                   'Used',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 12,
+                    fontSize: OewangFonts.small,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -233,7 +233,7 @@ class _SummaryCell extends StatelessWidget {
         label,
         style: OewangFonts.sans(
           color: context.palette.mutedForeground,
-          fontSize: 12,
+          fontSize: OewangFonts.small,
         ),
       ),
       const SizedBox(height: 2),
@@ -293,25 +293,25 @@ class _BudgetRow extends StatelessWidget {
                 MoneyText(
                   amount: budget.spent,
                   color: palette.mutedForeground,
-                  fontSize: 12,
+                  fontSize: OewangFonts.small,
                 ),
                 Text(
                   ' spent · ',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 12,
+                    fontSize: OewangFonts.small,
                   ),
                 ),
                 MoneyText(
                   amount: budget.remaining,
                   color: palette.mutedForeground,
-                  fontSize: 12,
+                  fontSize: OewangFonts.small,
                 ),
                 Text(
                   ' left',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 12,
+                    fontSize: OewangFonts.small,
                   ),
                 ),
               ],

@@ -5,7 +5,7 @@ import 'package:oewang/core/theme/oewang_typography.dart';
 
 /// Standard screen header: centered title + a `‹ backLabel` leading button.
 ///
-/// Title color follows the theme — passing `OewangFonts.sans(fontSize: 17)`
+/// Title color follows the theme — passing `OewangFonts.sans(fontSize: OewangFonts.title)`
 /// directly rendered white in light mode because that helper defaults to the
 /// dark foreground. `surfaceTintColor: transparent` also kills M3's grey
 /// scrolled-under tint.
@@ -54,7 +54,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
         title,
         style: OewangFonts.sans(
           color: palette.foreground,
-          fontSize: 17,
+          fontSize: OewangFonts.title,
           fontWeight: FontWeight.w500,
         ),
       ),

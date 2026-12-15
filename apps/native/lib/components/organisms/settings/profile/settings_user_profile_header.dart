@@ -162,7 +162,7 @@ class _BodyState extends ConsumerState<_Body> {
                     widget.profile.displayName,
                     style: OewangFonts.sans(
                       color: palette.foreground,
-                      fontSize: 20,
+                      fontSize: OewangFonts.heading,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -181,7 +181,7 @@ class _BodyState extends ConsumerState<_Body> {
             widget.profile.email,
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 14,
+              fontSize: OewangFonts.body,
             ),
           ),
           if (_saving) ...[

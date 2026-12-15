@@ -238,7 +238,7 @@ class _CurrencyPicker extends StatelessWidget {
                   c.code,
                   style: OewangFonts.sans(
                     color: palette.foreground,
-                    fontSize: 13,
+                    fontSize: OewangFonts.footnote,
                     fontWeight: selectedCode == c.code
                         ? FontWeight.w600
                         : FontWeight.w400,

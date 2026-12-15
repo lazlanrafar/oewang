@@ -79,7 +79,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   textAlign: TextAlign.center,
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 14,
+                    fontSize: OewangFonts.body,
                   ),
                 ),
                 const SizedBox(height: OewangSpacing.xxl),
@@ -127,7 +127,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     textAlign: TextAlign.center,
                     style: OewangFonts.sans(
                       color: OewangColors.coral,
-                      fontSize: 13,
+                      fontSize: OewangFonts.footnote,
                     ),
                   ),
                 ],
@@ -161,7 +161,10 @@ class _SignInRow extends StatelessWidget {
       children: [
         Text(
           'Already have an account? ',
-          style: OewangFonts.sans(color: palette.mutedForeground, fontSize: 13),
+          style: OewangFonts.sans(
+            color: palette.mutedForeground,
+            fontSize: OewangFonts.footnote,
+          ),
         ),
         GestureDetector(
           onTap: () => context.go(AppRoutes.login),
@@ -169,7 +172,7 @@ class _SignInRow extends StatelessWidget {
             'Sign in',
             style: OewangFonts.sans(
               color: palette.foreground,
-              fontSize: 13,
+              fontSize: OewangFonts.footnote,
               fontWeight: FontWeight.w600,
             ).copyWith(decoration: TextDecoration.underline),
           ),

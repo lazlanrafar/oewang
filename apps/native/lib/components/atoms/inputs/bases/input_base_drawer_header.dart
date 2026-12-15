@@ -38,7 +38,7 @@ class FormDrawerHeader extends StatelessWidget {
                 title,
                 style: OewangFonts.sans(
                   color: DrawerMetrics.onHeader,
-                  fontSize: 17,
+                  fontSize: OewangFonts.title,
                 ),
               ),
               const Spacer(),
@@ -105,7 +105,10 @@ class FormDrawerHeaderText extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Text(
           label,
-          style: OewangFonts.sans(color: DrawerMetrics.onHeader, fontSize: 16),
+          style: OewangFonts.sans(
+            color: DrawerMetrics.onHeader,
+            fontSize: OewangFonts.subtitle,
+          ),
         ),
       ),
     );

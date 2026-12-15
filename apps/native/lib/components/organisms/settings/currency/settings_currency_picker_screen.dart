@@ -65,7 +65,7 @@ class _CurrencyPickerScreenState extends State<CurrencyPickerScreen> {
                         entry.key,
                         style: OewangFonts.sans(
                           color: palette.mutedForeground,
-                          fontSize: 12,
+                          fontSize: OewangFonts.small,
                         ),
                       ),
                     ),

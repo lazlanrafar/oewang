@@ -273,7 +273,7 @@ class _ComingSoonBadge extends StatelessWidget {
         'Coming soon',
         style: OewangFonts.sans(
           color: palette.mutedForeground,
-          fontSize: 11,
+          fontSize: OewangFonts.caption,
           fontWeight: FontWeight.w500,
         ),
       ),

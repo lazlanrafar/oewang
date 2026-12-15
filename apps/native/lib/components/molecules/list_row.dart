@@ -95,7 +95,7 @@ class ListRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: OewangFonts.sans(
                               color: tone ?? palette.foreground,
-                              fontSize: 14,
+                              fontSize: OewangFonts.body,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -107,7 +107,7 @@ class ListRow extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: OewangFonts.sans(
                                 color: palette.mutedForeground,
-                                fontSize: 12,
+                                fontSize: OewangFonts.small,
                               ),
                             ),
                           ],
@@ -120,7 +120,7 @@ class ListRow extends StatelessWidget {
                         value!,
                         style: OewangFonts.sans(
                           color: palette.mutedForeground,
-                          fontSize: 13,
+                          fontSize: OewangFonts.footnote,
                         ),
                       ),
                     ],

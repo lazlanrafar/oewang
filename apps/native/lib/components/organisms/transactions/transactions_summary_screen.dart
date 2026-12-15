@@ -206,21 +206,21 @@ class _BudgetCard extends StatelessWidget {
                     'Total Budget',
                     style: OewangFonts.sans(
                       color: palette.mutedForeground,
-                      fontSize: 12,
+                      fontSize: OewangFonts.small,
                     ),
                   ),
                   Text(
                     totals.totalBudget.format(),
                     style: OewangFonts.currency(
                       color: palette.foreground,
-                      fontSize: 13,
+                      fontSize: OewangFonts.footnote,
                     ),
                   ),
                   Text(
                     'Spent ${totals.totalSpent.format()}',
                     style: OewangFonts.sans(
                       color: palette.mutedForeground,
-                      fontSize: 11,
+                      fontSize: OewangFonts.caption,
                     ),
                   ),
                 ],
@@ -252,7 +252,10 @@ class _TodayChip extends StatelessWidget {
       color: palette.muted,
       child: Text(
         'Today',
-        style: OewangFonts.sans(color: palette.foreground, fontSize: 11),
+        style: OewangFonts.sans(
+          color: palette.foreground,
+          fontSize: OewangFonts.caption,
+        ),
       ),
     );
   }
@@ -282,7 +285,7 @@ class _ExportCard extends StatelessWidget {
                 'Export data to Excel',
                 style: OewangFonts.sans(
                   color: palette.foreground,
-                  fontSize: 14,
+                  fontSize: OewangFonts.body,
                 ),
               ),
             ],
@@ -314,7 +317,7 @@ class _Card extends StatelessWidget {
               title,
               style: OewangFonts.sans(
                 color: palette.foreground,
-                fontSize: 16,
+                fontSize: OewangFonts.subtitle,
                 fontWeight: FontWeight.w500,
               ),
             ),

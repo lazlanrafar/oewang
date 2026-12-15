@@ -361,7 +361,7 @@ class _PeriodButton extends StatelessWidget {
                   periodShort,
                   style: OewangFonts.sans(
                     color: palette.foreground,
-                    fontSize: 13,
+                    fontSize: OewangFonts.footnote,
                   ),
                 ),
                 const SizedBox(width: 2),
@@ -540,7 +540,7 @@ class _Pie extends StatelessWidget {
               title: i == selectedIndex ? '${slices[i].percent.round()}%' : '',
               titleStyle: OewangFonts.sans(
                 color: OewangColors.onFill,
-                fontSize: 16,
+                fontSize: OewangFonts.subtitle,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -580,7 +580,7 @@ class _CategoryRow extends StatelessWidget {
                 '${slice.percent.round()}%',
                 style: OewangFonts.sans(
                   color: OewangColors.onFill,
-                  fontSize: 12,
+                  fontSize: OewangFonts.small,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -627,7 +627,7 @@ class _NoteBody extends StatelessWidget {
               '${_maxNotePages * _notePageSize} transactions are counted.',
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 13,
+                fontSize: OewangFonts.footnote,
               ),
             ),
           ),
@@ -778,14 +778,14 @@ class _BudgetHeader extends StatelessWidget {
                       'Remaining (Monthly)',
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 13,
+                        fontSize: OewangFonts.footnote,
                       ),
                     ),
                     const SizedBox(height: 4),
                     MoneyText(
                       amount: remaining,
                       color: palette.foreground,
-                      fontSize: 26,
+                      fontSize: OewangFonts.displayLarge,
                     ),
                   ],
                 ),
@@ -878,7 +878,7 @@ class _MonthlyBar extends StatelessWidget {
             'Monthly',
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 13,
+              fontSize: OewangFonts.footnote,
             ),
           ),
         ),
@@ -919,7 +919,7 @@ class _MonthlyBar extends StatelessWidget {
                           'Today',
                           style: OewangFonts.sans(
                             color: palette.background,
-                            fontSize: 11,
+                            fontSize: OewangFonts.caption,
                           ),
                         ),
                       ),

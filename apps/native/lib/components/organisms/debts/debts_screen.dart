@@ -265,7 +265,7 @@ class _LoadError extends StatelessWidget {
               textAlign: TextAlign.center,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 12,
+                fontSize: OewangFonts.small,
               ),
             ),
             const SizedBox(height: 12),
@@ -308,7 +308,7 @@ class _SummaryHeader extends StatelessWidget {
               note,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 11,
+                fontSize: OewangFonts.caption,
               ),
             ),
           ],
@@ -360,7 +360,10 @@ class _SummaryHeader extends StatelessWidget {
     children: [
       Text(
         label,
-        style: OewangFonts.sans(color: palette.mutedForeground, fontSize: 12),
+        style: OewangFonts.sans(
+          color: palette.mutedForeground,
+          fontSize: OewangFonts.small,
+        ),
       ),
       const SizedBox(height: 2),
       FittedBox(
@@ -424,7 +427,7 @@ class _DebtRow extends StatelessWidget {
                         color: overdue
                             ? OewangColors.coral
                             : palette.mutedForeground,
-                        fontSize: 12,
+                        fontSize: OewangFonts.small,
                       ),
                     ),
                   ],
@@ -447,7 +450,7 @@ class _DebtRow extends StatelessWidget {
                       : 'you owe',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 11,
+                    fontSize: OewangFonts.caption,
                   ),
                 ),
               ],
@@ -497,7 +500,7 @@ class PayDebtScreen extends ConsumerWidget {
                         '${debt.contactName} · ${debt.remainingAmount.format()} remaining',
                         style: OewangFonts.sans(
                           color: palette.mutedForeground,
-                          fontSize: 12,
+                          fontSize: OewangFonts.small,
                         ),
                       ),
                     ),
@@ -548,7 +551,7 @@ class PayDebtScreen extends ConsumerWidget {
                           'From the account: ${Money(amount: walletAmount, currency: vm.wallet!.currency).format()}',
                           style: OewangFonts.sans(
                             color: palette.mutedForeground,
-                            fontSize: 12,
+                            fontSize: OewangFonts.small,
                           ),
                         ),
                       ),

@@ -100,7 +100,7 @@ class _Card extends ConsumerWidget {
                       'Workspace',
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 11,
+                        fontSize: OewangFonts.caption,
                         fontWeight: FontWeight.w500,
                         letterSpacing: 0.4,
                       ),
@@ -110,7 +110,7 @@ class _Card extends ConsumerWidget {
                       ws?.name ?? 'No active workspace',
                       style: OewangFonts.sans(
                         color: palette.foreground,
-                        fontSize: 15,
+                        fontSize: OewangFonts.callout,
                         fontWeight: FontWeight.w500,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -119,7 +119,7 @@ class _Card extends ConsumerWidget {
                       subtitle,
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 12,
+                        fontSize: OewangFonts.small,
                       ),
                     ),
                   ],

@@ -24,7 +24,7 @@ Widget buildDateContext(BuildContext context, Input widget) {
         : DateFormatter.format(widget.date!, pattern: widget.datePattern),
     placeholder: widget.placeholder,
     // Money Manager sets its date a point under its other values.
-    fontSize: 14,
+    fontSize: OewangFonts.body,
     onTap: () => openDateDrawer(
       context,
       id: widget.drawerId ?? label,
@@ -142,7 +142,7 @@ class _CalendarContentState extends State<CalendarContent> {
                       textAlign: TextAlign.center,
                       style: OewangFonts.sans(
                         color: DrawerMetrics.ink(context),
-                        fontSize: 15,
+                        fontSize: OewangFonts.callout,
                       ),
                     ),
                   ),
@@ -222,7 +222,7 @@ class _WeekdayHeader extends StatelessWidget {
                 labels[i],
                 textAlign: TextAlign.center,
                 style: OewangFonts.sans(
-                  fontSize: 10.5,
+                  fontSize: OewangFonts.caption,
                   color: switch (i) {
                     0 => DrawerMetrics.sunday,
                     6 => DrawerMetrics.saturday,
@@ -352,7 +352,10 @@ class _DayCell extends StatelessWidget {
                     : DrawerMetrics.shade(context)),
           border: Border(right: line, bottom: line),
         ),
-        child: Text('$day', style: OewangFonts.sans(color: ink, fontSize: 16)),
+        child: Text(
+          '$day',
+          style: OewangFonts.sans(color: ink, fontSize: OewangFonts.subtitle),
+        ),
       ),
     );
   }

@@ -29,7 +29,7 @@ class _ChatToolLineState extends State<ChatToolLine> {
     final palette = context.palette;
     final style = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
 
     final running = calls.where((c) => c.status == ToolStatus.running);

@@ -108,7 +108,7 @@ class _VaultFileSheetState extends State<_VaultFileSheet> {
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
     final size = _file.size;
     return SafeArea(
@@ -130,7 +130,7 @@ class _VaultFileSheetState extends State<_VaultFileSheet> {
                     _file.name ?? '',
                     style: OewangFonts.sans(
                       color: palette.foreground,
-                      fontSize: 17,
+                      fontSize: OewangFonts.title,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

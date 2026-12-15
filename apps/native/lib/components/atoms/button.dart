@@ -71,7 +71,7 @@ class Button extends StatelessWidget {
                   label,
                   style: OewangFonts.sans(
                     color: fg,
-                    fontSize: 15,
+                    fontSize: OewangFonts.callout,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

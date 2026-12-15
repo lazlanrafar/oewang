@@ -62,7 +62,7 @@ Widget inputFieldLayout(
               label,
               style: OewangFonts.sans(
                 color: palette.foreground,
-                fontSize: 13,
+                fontSize: OewangFonts.footnote,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -93,7 +93,7 @@ Widget inputSelectRow(
   required String? value,
   required VoidCallback onTap,
   String placeholder = '',
-  double fontSize = 15,
+  double fontSize = OewangFonts.callout,
 }) {
   final palette = context.palette;
   final hasValue = value != null && value.isNotEmpty;

@@ -91,7 +91,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
                       title,
                       style: OewangFonts.sans(
                         color: palette.foreground,
-                        fontSize: 17,
+                        fontSize: OewangFonts.title,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -100,7 +100,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
                       body!,
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 14,
+                        fontSize: OewangFonts.body,
                       ),
                     ),
                     const SizedBox(height: OewangSpacing.xl),

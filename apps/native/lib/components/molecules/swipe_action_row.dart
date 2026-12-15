@@ -64,7 +64,7 @@ class SwipeActionRow extends StatelessWidget {
                       'Delete',
                       style: OewangFonts.sans(
                         color: OewangColors.onFill,
-                        fontSize: 15,
+                        fontSize: OewangFonts.callout,
                       ),
                     ),
                   ),

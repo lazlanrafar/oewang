@@ -52,7 +52,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final turn = vm.turn;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
 
     // Newest at the bottom: the list is reversed so it stays pinned there
@@ -183,7 +183,7 @@ class _Answer extends StatelessWidget {
             '$phase…',
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 13,
+              fontSize: OewangFonts.footnote,
             ),
           ),
         if (text.isNotEmpty)

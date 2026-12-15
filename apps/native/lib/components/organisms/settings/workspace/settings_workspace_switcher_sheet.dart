@@ -51,7 +51,7 @@ class WorkspaceSwitcherSheet extends StatelessWidget {
                 'Switch workspace',
                 style: OewangFonts.sans(
                   color: palette.foreground,
-                  fontSize: 16,
+                  fontSize: OewangFonts.subtitle,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -62,7 +62,7 @@ class WorkspaceSwitcherSheet extends StatelessWidget {
                 profile.email,
                 style: OewangFonts.sans(
                   color: palette.mutedForeground,
-                  fontSize: 12,
+                  fontSize: OewangFonts.small,
                 ),
               ),
             ),
@@ -141,7 +141,7 @@ class _Row extends StatelessWidget {
                     ].join(' · '),
                     style: OewangFonts.sans(
                       color: palette.mutedForeground,
-                      fontSize: 12,
+                      fontSize: OewangFonts.small,
                     ),
                   ),
                 ],

@@ -43,11 +43,11 @@ class _LegalDisclaimerTextState extends ConsumerState<LegalDisclaimerText> {
     final palette = context.palette;
     final linkStyle = OewangFonts.sans(
       color: palette.foreground,
-      fontSize: 12,
+      fontSize: OewangFonts.small,
     ).copyWith(decoration: TextDecoration.underline);
     final baseStyle = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 12,
+      fontSize: OewangFonts.small,
     );
     return Text.rich(
       TextSpan(

@@ -39,7 +39,7 @@ class EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: OewangFonts.sans(
                   color: palette.foreground,
-                  fontSize: 16,
+                  fontSize: OewangFonts.subtitle,
                   fontWeight: FontWeight.w500,
                 ),
               ),

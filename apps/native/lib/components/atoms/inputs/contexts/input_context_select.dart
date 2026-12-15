@@ -319,7 +319,10 @@ class _GridCell extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (hasLeading) ...[
-                Text(leading!, style: const TextStyle(fontSize: 16)),
+                Text(
+                  leading!,
+                  style: const TextStyle(fontSize: OewangFonts.subtitle),
+                ),
                 const SizedBox(width: 3),
               ],
               Flexible(
@@ -330,7 +333,7 @@ class _GridCell extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: OewangFonts.sans(
                     color: DrawerMetrics.ink(context),
-                    fontSize: 14,
+                    fontSize: OewangFonts.body,
                   ),
                 ),
               ),
@@ -520,7 +523,7 @@ class _EntityListContentState<T> extends State<EntityListContent<T>> {
                                 widget.subtitleOf!(item) ?? '',
                                 style: OewangFonts.sans(
                                   color: palette.mutedForeground,
-                                  fontSize: 12,
+                                  fontSize: OewangFonts.small,
                                 ),
                               ),
                         onTap: () => widget.onSelected(item),

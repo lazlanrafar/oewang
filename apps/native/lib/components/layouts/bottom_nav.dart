@@ -100,7 +100,13 @@ class _NavButton extends StatelessWidget {
             children: [
               Icon(item.icon, color: color, size: 22),
               const SizedBox(height: 2),
-              Text(label, style: OewangFonts.sans(color: color, fontSize: 11)),
+              Text(
+                label,
+                style: OewangFonts.sans(
+                  color: color,
+                  fontSize: OewangFonts.caption,
+                ),
+              ),
             ],
           ),
         ),

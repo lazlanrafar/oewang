@@ -97,7 +97,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   textAlign: TextAlign.center,
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 14,
+                    fontSize: OewangFonts.body,
                   ),
                 ),
                 const SizedBox(height: OewangSpacing.xxl),
@@ -127,7 +127,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textAlign: TextAlign.center,
                     style: OewangFonts.sans(
                       color: OewangColors.coral,
-                      fontSize: 13,
+                      fontSize: OewangFonts.footnote,
                     ),
                   ),
                 ],
@@ -152,7 +152,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       textAlign: TextAlign.center,
                       style: OewangFonts.sans(
                         color: OewangColors.coral,
-                        fontSize: 13,
+                        fontSize: OewangFonts.footnote,
                       ),
                     ),
                   ],
@@ -165,7 +165,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       "Don't have an account? ",
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 13,
+                        fontSize: OewangFonts.footnote,
                       ),
                     ),
                     GestureDetector(
@@ -174,7 +174,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         'Sign up',
                         style: OewangFonts.sans(
                           color: palette.foreground,
-                          fontSize: 13,
+                          fontSize: OewangFonts.footnote,
                           fontWeight: FontWeight.w600,
                         ).copyWith(decoration: TextDecoration.underline),
                       ),

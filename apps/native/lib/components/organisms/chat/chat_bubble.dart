@@ -17,7 +17,7 @@ class ChatBubble extends StatelessWidget {
       text,
       style: OewangFonts.sans(
         color: palette.foreground,
-        fontSize: 15,
+        fontSize: OewangFonts.callout,
         height: 1.4,
       ),
     );

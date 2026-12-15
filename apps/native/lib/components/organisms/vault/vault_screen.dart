@@ -113,7 +113,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
     final q = vm.query;
 
@@ -298,13 +298,16 @@ class _Tile extends StatelessWidget {
             file.name ?? '',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: OewangFonts.sans(color: palette.foreground, fontSize: 12),
+            style: OewangFonts.sans(
+              color: palette.foreground,
+              fontSize: OewangFonts.small,
+            ),
           ),
           Text(
             formatFileSize(file.size ?? 0),
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 11,
+              fontSize: OewangFonts.caption,
             ),
           ),
         ],

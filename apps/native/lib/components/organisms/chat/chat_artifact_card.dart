@@ -61,7 +61,7 @@ class ChatArtifactCard extends StatelessWidget {
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 12,
+      fontSize: OewangFonts.small,
     );
     final summary = p['summary'];
     return Container(
@@ -79,7 +79,7 @@ class ChatArtifactCard extends StatelessWidget {
             title,
             style: OewangFonts.sans(
               color: palette.foreground,
-              fontSize: 15,
+              fontSize: OewangFonts.callout,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -98,7 +98,7 @@ class ChatArtifactCard extends StatelessWidget {
                         value,
                         style: OewangFonts.currency(
                           color: palette.foreground,
-                          fontSize: 15,
+                          fontSize: OewangFonts.callout,
                         ),
                       ),
                     ],
@@ -120,7 +120,7 @@ class ChatArtifactCard extends StatelessWidget {
                           row.label,
                           style: OewangFonts.sans(
                             color: palette.foreground,
-                            fontSize: 13,
+                            fontSize: OewangFonts.footnote,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),

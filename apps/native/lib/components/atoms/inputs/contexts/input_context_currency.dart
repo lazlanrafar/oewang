@@ -56,7 +56,7 @@ Widget buildCurrencyContext(
     final amount = widget.amount ?? Decimal.zero;
     final style = OewangFonts.currency(
       color: widget.valueColor ?? palette.foreground,
-      fontSize: 15,
+      fontSize: OewangFonts.callout,
     );
     if (entry != null) {
       return Text('${AmountFormat.symbolFor(currency)}$entry', style: style);
@@ -64,7 +64,10 @@ Widget buildCurrencyContext(
     if (amount == Decimal.zero) {
       return Text(
         widget.placeholder,
-        style: OewangFonts.sans(color: palette.mutedForeground, fontSize: 15),
+        style: OewangFonts.sans(
+          color: palette.mutedForeground,
+          fontSize: OewangFonts.callout,
+        ),
       );
     }
     return Text(
@@ -451,7 +454,7 @@ class _CurrencyTabs extends StatelessWidget {
                       maxLines: 1,
                       style: OewangFonts.sans(
                         color: DrawerMetrics.onHeader,
-                        fontSize: 16,
+                        fontSize: OewangFonts.subtitle,
                       ),
                     ),
                   ),
@@ -467,9 +470,9 @@ class _CurrencyTabs extends StatelessWidget {
 /// Sizes that draw each key as tall as Money Manager's: Hedvig's operators
 /// run smaller than SF's, and its OK sits a little under its digits.
 double _keyFontSize(_Cell cell) => switch (cell.kind) {
-  _CellKind.ok => 18,
-  _CellKind.op when cell.label != ',' => 22,
-  _ => 19,
+  _CellKind.ok => OewangFonts.titleLarge,
+  _CellKind.op when cell.label != ',' => OewangFonts.headingLarge,
+  _ => OewangFonts.keypad,
 };
 
 /// One row of keys, Money Manager's 54.5pt, split by hairlines.

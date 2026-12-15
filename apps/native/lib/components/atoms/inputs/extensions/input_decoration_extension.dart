@@ -14,7 +14,10 @@ extension InputDecorationVariant on InputDecoration {
     OewangPalette palette, {
     Widget? suffixIcon,
   }) {
-    final hint = OewangFonts.sans(color: palette.mutedForeground, fontSize: 15);
+    final hint = OewangFonts.sans(
+      color: palette.mutedForeground,
+      fontSize: OewangFonts.callout,
+    );
 
     switch (variant) {
       case InputVariant.underline:

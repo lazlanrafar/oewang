@@ -40,7 +40,7 @@ class ChatSessionsScreen extends ConsumerWidget {
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
 
     return Scaffold(

@@ -38,7 +38,7 @@ class SubTabBar extends StatelessWidget {
                         color: i == currentIndex
                             ? palette.foreground
                             : palette.mutedForeground,
-                        fontSize: 13,
+                        fontSize: OewangFonts.footnote,
                         fontWeight: i == currentIndex
                             ? FontWeight.w500
                             : FontWeight.w400,

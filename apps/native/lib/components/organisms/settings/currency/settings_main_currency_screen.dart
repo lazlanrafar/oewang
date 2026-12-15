@@ -137,7 +137,7 @@ class _MainCurrencyScreenState extends ConsumerState<MainCurrencyScreen> {
                           '${currency?.symbol ?? ''} 1.00',
                           style: OewangFonts.currency(
                             color: palette.foreground,
-                            fontSize: 24,
+                            fontSize: OewangFonts.display,
                           ),
                         ),
                       ],
@@ -153,7 +153,7 @@ class _MainCurrencyScreenState extends ConsumerState<MainCurrencyScreen> {
                         textAlign: TextAlign.center,
                         style: OewangFonts.sans(
                           color: palette.mutedForeground,
-                          fontSize: 13,
+                          fontSize: OewangFonts.footnote,
                         ),
                       ),
                     ),
