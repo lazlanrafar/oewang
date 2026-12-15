@@ -57,7 +57,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
                   overflow: TextOverflow.ellipsis,
                   style: OewangFonts.sans(
                     color: palette.foreground,
-                    fontSize: OewangFonts.title,
+                    fontSize: OewangFonts.callout,
                   ),
                 ),
               ),
