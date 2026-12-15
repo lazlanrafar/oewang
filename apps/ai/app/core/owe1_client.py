@@ -283,6 +283,14 @@ class Owe1Client:
             raise MalformedError("the API answered outside the envelope")
 
         error = envelope.get("error")
+        if session is not None and sealed is None:
+            # Fail closed. A plaintext body on a sealed hop is allowed only
+            # for a CRYPTO_* refusal, which the caller may hold no key for
+            # (docs/api/encryption.md#errors). Anything else may be forged.
+            code = str(error.get("code", "")) if isinstance(error, dict) else ""
+            if not (400 <= response.status_code < 500 and code.startswith("CRYPTO_")):
+                raise MalformedError("the API answered in plaintext on a sealed hop")
+
         if error:
             raise ApiError(
                 code=str(error.get("code", "")),
@@ -290,12 +298,6 @@ class Owe1Client:
                 hint=error.get("hint"),
                 fields=error.get("fields"),
             )
-
-        if session is not None and sealed is None:
-            # Fail closed. A plaintext body on a sealed hop is allowed only
-            # for an error the caller may hold no key for, and that case was
-            # answered above (docs/api/encryption.md#errors).
-            raise MalformedError("the API answered in plaintext on a sealed hop")
 
         if "data" not in envelope:
             raise MalformedError("no data in the envelope")

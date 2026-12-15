@@ -343,6 +343,36 @@ async def test_a_plaintext_answer_carrying_data_is_refused(
         await client.post(ECHO_PATH, call_body())
 
 
+@pytest.mark.parametrize(
+    ("status", "code", "accepted"),
+    [
+        (400, "CRYPTO_DECRYPT_FAILED", True),
+        (403, "TOOL_FORBIDDEN", False),
+        (200, "CRYPTO_DECRYPT_FAILED", False),
+    ],
+)
+async def test_only_a_crypto_refusal_may_arrive_in_plaintext(
+    server: FastAPI, config: Settings, status: int, code: str, accepted: bool
+) -> None:
+    """docs/api/encryption.md#errors: a plaintext refusal on a sealed hop is
+    a CRYPTO_* 4xx or it is forged, and a forged TOOL_FORBIDDEN would be
+    relayed to the model as if the API had said it."""
+
+    class PlaintextError(RecordingTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            response = await super().handle_async_request(request)
+            if request.url.path != ECHO_PATH:
+                return response
+            body = {"data": None, "error": {"code": code, "message": "no"}, "meta": {}}
+            return httpx.Response(status, content=json.dumps(body).encode())
+
+    client = client_for(server, config, PlaintextError(server))
+
+    expected = ApiError if accepted else MalformedError
+    with pytest.raises(expected):
+        await client.post(ECHO_PATH, call_body())
+
+
 async def test_an_answer_sealed_for_another_request_does_not_open(
     server: FastAPI, config: Settings
 ) -> None:
