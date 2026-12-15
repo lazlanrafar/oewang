@@ -198,7 +198,18 @@ async fn run(state: &AppState, job: &ReceiptJobRow) -> Result<()> {
 
     // Queued before a suspension, read after it: wait, with the usual
     // backoff, rather than save into a workspace that is shut (CSL-5).
-    crate::auth::service::check_access(&state.db, &job.user_id, Some(&job.workspace_id)).await?;
+    // Removed or demoted since queueing is final: retrying cannot help, and
+    // the job must not write in their name.
+    match crate::auth::service::require_writer(&state.db, &job.workspace_id, &job.user_id).await {
+        Err(error @ (AppError::NotAMember | AppError::InsufficientRole)) => {
+            jobs::mark_failed(&state.db, &job.id, error.code())
+                .await
+                .map_err(internal)?;
+            tracing::info!(job = %job.id, code = error.code(), "queued receipt given up");
+            return Ok(());
+        }
+        other => other?,
+    }
     let read = read_and_save(state, actor, &job.vault_file_id).await?;
     let next = decide(&read, job.attempts, job.created_at, Utc::now());
 
@@ -498,6 +509,48 @@ mod db_tests {
 
         let other = jobs::unseen_notices(&pool, "ws_other", USER).await.unwrap();
         assert!(other.is_empty(), "scoped by workspace");
+    }
+
+    /// Removed or demoted after queueing: the job ends at once instead of
+    /// retrying for a day and writing a transaction in their name.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_fail_a_job_whose_sender_can_no_longer_write(pool: PgPool) {
+        fixture(&pool).await;
+        let due = Utc::now() - ChronoDuration::minutes(1);
+        jobs::enqueue(&pool, job("demoted", "f1", due))
+            .await
+            .unwrap();
+        sqlx::query("UPDATE user_workspaces SET role = 'member' WHERE id = 'm_rq'")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let state = crate::test_support::state(pool.clone(), crate::test_support::NOWHERE);
+        super::tick(&state).await.unwrap();
+
+        let (status, error): (String, Option<String>) =
+            sqlx::query_as("SELECT status, last_error FROM receipt_jobs WHERE id = 'demoted'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(status, "failed");
+        assert_eq!(error.as_deref(), Some("INSUFFICIENT_ROLE"));
+
+        sqlx::query("UPDATE user_workspaces SET deleted_at = now() WHERE id = 'm_rq'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        jobs::enqueue(&pool, job("removed", "f2", due))
+            .await
+            .unwrap();
+        super::tick(&state).await.unwrap();
+
+        let error: Option<String> =
+            sqlx::query_scalar("SELECT last_error FROM receipt_jobs WHERE id = 'removed'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(error.as_deref(), Some("NOT_A_MEMBER"));
     }
 
     // ------------------------------------------- a queued receipt saved once

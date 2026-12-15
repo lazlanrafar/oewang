@@ -155,6 +155,30 @@ void main() {
       },
     );
 
+    test('a transfer carries to_amount; an expense never does', () {
+      NewTransactionDraft draft(TransactionType type, Decimal? toAmount) =>
+          NewTransactionDraft(
+            type: type,
+            amount: Decimal.parse('100'),
+            date: DateTime(2026, 1, 5),
+            walletId: 'w-cash',
+            toWalletId: type == TransactionType.transfer ? 'w-bca' : null,
+            toAmount: toAmount,
+          );
+      expect(
+        TransactionDto.body(
+          draft(TransactionType.transfer, Decimal.parse('6.25')),
+        )['to_amount'],
+        '6.25',
+      );
+      expect(
+        TransactionDto.body(
+          draft(TransactionType.expense, null),
+        ).containsKey('to_amount'),
+        isFalse,
+      );
+    });
+
     test('a form seeded from a receipt says so, so the API tidies it', () {
       final body = TransactionDto.body(
         NewTransactionDraft(

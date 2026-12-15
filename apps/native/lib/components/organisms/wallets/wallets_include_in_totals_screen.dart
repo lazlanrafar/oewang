@@ -223,7 +223,7 @@ class _SummaryRow extends StatelessWidget {
               note!,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 12,
+                fontSize: OewangFonts.small,
               ),
             ),
           ],
@@ -245,7 +245,7 @@ class _Cell extends StatelessWidget {
         label,
         style: OewangFonts.sans(
           color: context.palette.mutedForeground,
-          fontSize: 12,
+          fontSize: OewangFonts.small,
         ),
       ),
       const SizedBox(height: 2),
@@ -271,14 +271,14 @@ class _GroupHeader extends StatelessWidget {
               name,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 12,
+                fontSize: OewangFonts.small,
               ),
             ),
           ),
           MoneyText(
             amount: subtotal,
             color: palette.mutedForeground,
-            fontSize: 13,
+            fontSize: OewangFonts.footnote,
           ),
         ],
       ),

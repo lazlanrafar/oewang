@@ -68,7 +68,7 @@ class _SyncIssuesSheetState extends ConsumerState<SyncIssuesSheet> {
                   'Changes to review',
                   style: OewangFonts.sans(
                     color: palette.foreground,
-                    fontSize: 16,
+                    fontSize: OewangFonts.subtitle,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -154,7 +154,7 @@ class _Issue extends StatelessWidget {
             reason,
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 12,
+              fontSize: OewangFonts.small,
             ),
           ),
           const SizedBox(height: 12),

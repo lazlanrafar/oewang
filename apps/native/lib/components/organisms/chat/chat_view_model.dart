@@ -118,7 +118,7 @@ class ChatViewModel extends ChangeNotifier {
     messages = [
       ...messages,
       ChatMessage(
-        id: 'local-${messages.length}',
+        id: turn.messageId ?? 'local-${messages.length}',
         role: ChatRole.assistant,
         content: turn.text,
         toolCalls: turn.toolCalls,

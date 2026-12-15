@@ -18,6 +18,7 @@ class ChatTurn {
     this.textSinceTool = '',
     this.toolCalls = const [],
     this.errorCode,
+    this.messageId,
   });
 
   final TurnStatus status;
@@ -29,6 +30,9 @@ class ChatTurn {
   final String textSinceTool;
   final List<ToolCall> toolCalls;
   final String? errorCode;
+
+  /// The stored answer's id, which the API writes into `done`.
+  final String? messageId;
 
   bool get isActive =>
       status == TurnStatus.sending || status == TurnStatus.streaming;
@@ -52,12 +56,14 @@ class ChatTurn {
     String? textSinceTool,
     List<ToolCall>? toolCalls,
     String? errorCode,
+    String? messageId,
   }) => ChatTurn(
     status: status ?? this.status,
     text: text ?? this.text,
     textSinceTool: textSinceTool ?? this.textSinceTool,
     toolCalls: toolCalls ?? this.toolCalls,
     errorCode: errorCode ?? this.errorCode,
+    messageId: messageId ?? this.messageId,
   );
 
   static const sending = ChatTurn(status: TurnStatus.sending);
@@ -125,7 +131,11 @@ class ChatTurn {
           ],
         );
       case 'done':
-        return _copy(status: TurnStatus.done);
+        final id = str(payload['message_id']);
+        return _copy(
+          status: TurnStatus.done,
+          messageId: id.isEmpty ? null : id,
+        );
       case 'error':
         final code = str(payload['code']);
         return fail(code.isEmpty ? 'STREAM_FAILED' : code);

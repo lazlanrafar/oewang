@@ -28,6 +28,7 @@
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,7 +100,8 @@ void main() {
   // row's long-press recognizer stays mid-gesture and never fires again
   // (OEW-088). A real device delivers the cancel; so does the binding now.
   IntegrationTestWidgetsFlutterBinding.ensureInitialized()
-      .shouldPropagateDevicePointerEvents = true;
+          .shouldPropagateDevicePointerEvents =
+      true;
 
   Future<void> waitFor(
     WidgetTester tester,
@@ -155,7 +157,7 @@ void main() {
   }
 
   Future<void> back(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.chevron_left).last);
+    await tester.tap(find.byIcon(CupertinoIcons.chevron_left).last);
     await tester.pump(const Duration(milliseconds: 600));
   }
 

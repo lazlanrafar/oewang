@@ -75,7 +75,7 @@ export function userActions(
 }
 
 export const FEEDBACK_STATUSES = ['open', 'done'] as const;
-export const FEEDBACK_TYPES = ['bug', 'feature', 'other'] as const;
+export const FEEDBACK_TYPES = ['bug', 'feature', 'other', 'report'] as const;
 
 /**
  * The PATCH body a feedback form sends (US-083): only what the form

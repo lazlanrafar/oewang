@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/money_text.dart';
@@ -11,7 +12,7 @@ import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/transaction.dart';
 import 'package:oewang/domain/models/wallet.dart';
 
-/// IMG_1829 — account-group expense card + Budget progress + Export CTA.
+/// IMG_1829 — account-group expense card + Budget progress.
 class TransactionsSummaryScreen extends ConsumerWidget {
   const TransactionsSummaryScreen({required this.month, super.key});
 
@@ -25,10 +26,10 @@ class TransactionsSummaryScreen extends ConsumerWidget {
 
     return async.when(
       data: (txs) => wallets.when(
-        data: (ws) => _SummaryBody(
-          transactions: txs,
-          wallets: ws,
-          budgets: budgets.valueOrNull ?? BudgetTotals.zero(),
+        data: (ws) => budgets.when(
+          data: (b) => _SummaryBody(transactions: txs, wallets: ws, budgets: b),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: _ErrorText(message: e.toString())),
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: _ErrorText(message: e.toString())),
@@ -44,7 +45,7 @@ final _walletsSummaryProvider = FutureProvider.autoDispose<List<Wallet>>((
 ) async {
   final repo = ref.watch(walletsRepositoryProvider);
   final res = await repo.list();
-  return res.fold((w) => w, (_) => <Wallet>[]);
+  return res.fold((w) => w, (e) => throw e);
 });
 
 /// Per-month budget status. Updates whenever the active Trans-tab month
@@ -55,7 +56,7 @@ final _budgetTotalsProvider = FutureProvider.autoDispose
       final res = await ref
           .watch(budgetsRepositoryProvider)
           .status(month: month.month, year: month.year);
-      return res.fold((m) => m.totals, (_) => BudgetTotals.zero());
+      return res.fold((m) => m.totals, (e) => throw e);
     });
 
 class _ErrorText extends StatelessWidget {
@@ -85,6 +86,8 @@ class _SummaryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // shortcut: summed here (D27) because /v1/transactions/summary has no
+    // per-wallet totals; switch to them once the API returns them.
     final byWallet = <String, Money>{};
     for (final t in transactions) {
       if (!t.isExpense) continue;
@@ -100,8 +103,6 @@ class _SummaryBody extends StatelessWidget {
         _AccountsCard(byWallet: byWallet, wallets: wallets),
         const SizedBox(height: 24),
         _BudgetCard(totals: budgets),
-        const SizedBox(height: 24),
-        _ExportCard(),
       ],
     );
   }
@@ -150,7 +151,7 @@ class _AccountsCard extends StatelessWidget {
     }
 
     return _Card(
-      icon: Icons.savings_outlined,
+      icon: CupertinoIcons.creditcard,
       title: 'Accounts',
       child: Column(children: rows),
     );
@@ -166,7 +167,7 @@ class _BudgetCard extends StatelessWidget {
     final palette = context.palette;
     final percent = totals.percent;
     return _Card(
-      icon: Icons.account_balance_wallet_outlined,
+      icon: CupertinoIcons.chart_pie,
       title: 'Budget',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,21 +204,21 @@ class _BudgetCard extends StatelessWidget {
                     'Total Budget',
                     style: OewangFonts.sans(
                       color: palette.mutedForeground,
-                      fontSize: 12,
+                      fontSize: OewangFonts.small,
                     ),
                   ),
                   Text(
                     totals.totalBudget.format(),
                     style: OewangFonts.currency(
                       color: palette.foreground,
-                      fontSize: 13,
+                      fontSize: OewangFonts.footnote,
                     ),
                   ),
                   Text(
                     'Spent ${totals.totalSpent.format()}',
                     style: OewangFonts.sans(
                       color: palette.mutedForeground,
-                      fontSize: 11,
+                      fontSize: OewangFonts.caption,
                     ),
                   ),
                 ],
@@ -249,41 +250,9 @@ class _TodayChip extends StatelessWidget {
       color: palette.muted,
       child: Text(
         'Today',
-        style: OewangFonts.sans(color: palette.foreground, fontSize: 11),
-      ),
-    );
-  }
-}
-
-class _ExportCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Material(
-      color: palette.card,
-      child: InkWell(
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Export to Excel coming in a later milestone'),
-          ),
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(border: Border.all(color: palette.border)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.grid_on, color: Color(0xFF1FA463)),
-              const SizedBox(width: 8),
-              Text(
-                'Export data to Excel',
-                style: OewangFonts.sans(
-                  color: palette.foreground,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
+        style: OewangFonts.sans(
+          color: palette.foreground,
+          fontSize: OewangFonts.caption,
         ),
       ),
     );
@@ -311,7 +280,7 @@ class _Card extends StatelessWidget {
               title,
               style: OewangFonts.sans(
                 color: palette.foreground,
-                fontSize: 16,
+                fontSize: OewangFonts.subtitle,
                 fontWeight: FontWeight.w500,
               ),
             ),

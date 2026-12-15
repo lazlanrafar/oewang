@@ -268,7 +268,8 @@ export function actOnUser(id: string, action: UserAction, token?: string) {
 
 export type ConsoleFeedback = {
 	id: string;
-	type: 'bug' | 'feature' | 'other';
+	/** `report` is an AI answer a member reported from chat. */
+	type: 'bug' | 'feature' | 'other' | 'report';
 	message: string;
 	status: 'open' | 'done';
 	operator_note: string | null;

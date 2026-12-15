@@ -21,6 +21,24 @@ void main() {
       expect(buckets.last.start, DateTime(2025, 12, 28));
     });
 
+    // Meaningful under a DST zone, e.g. TZ=Europe/Berlin (clocks change on
+    // 25 Oct 2026); in any zone every bucket must start on a midnight.
+    test('weeks across a DST change stay on midnight, each day once', () {
+      final buckets = bucketsForMonth(
+        DateTime(2026, 10),
+        const <Transaction>[],
+        currency: 'IDR',
+      ).reversed.toList();
+      expect(buckets.map((b) => b.start).toList(), [
+        DateTime(2026, 9, 27),
+        DateTime(2026, 10, 4),
+        DateTime(2026, 10, 11),
+        DateTime(2026, 10, 18),
+        DateTime(2026, 10, 25),
+      ]);
+      expect(buckets.last.end, DateTime(2026, 10, 31));
+    });
+
     test('aggregates income + expense into the right bucket', () {
       final txs = <Transaction>[
         Transaction(

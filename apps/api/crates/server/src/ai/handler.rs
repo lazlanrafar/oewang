@@ -289,7 +289,7 @@ pub async fn create_session(
 
 pub async fn rename_session(
     State(state): State<AppState>,
-    auth: Auth,
+    auth: AuthWrite,
     Path(session_id): Path<String>,
     request_id: RequestId,
     Json(body): Json<RenameBody>,
@@ -304,7 +304,7 @@ pub async fn rename_session(
 
 pub async fn delete_session(
     State(state): State<AppState>,
-    auth: Auth,
+    auth: AuthWrite,
     Path(session_id): Path<String>,
     request_id: RequestId,
 ) -> Result<StatusCode, ApiError> {

@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
+	import * as Alert from '$lib/components/atoms/alert';
 	import { FieldError } from '$lib/components/molecules/field-error';
 	import { FormError } from '$lib/components/molecules/form-error';
 	import { Button } from '$lib/components/atoms/button';
@@ -50,6 +51,12 @@
 
 <h1 class="text-xl font-semibold tracking-tight">{t('auth.login_title')}</h1>
 <p class="text-muted-foreground mt-1 mb-6 text-sm">{t('auth.login_subtitle')}</p>
+
+{#if page.url.searchParams.has('deleted')}
+	<Alert.Root class="mb-4">
+		<Alert.Description>{t('auth.account_deleted')}</Alert.Description>
+	</Alert.Root>
+{/if}
 
 <FormError message={passkeyError ?? (form?.code ? messageForCode(form.code) : undefined)} />
 

@@ -76,7 +76,8 @@ void main() {
           .read(transactionFormVmProvider((editing: null, receipt: null)))
           .setWallet('w-usd');
       await tester.pumpAndSettle();
-      expect(find.textContaining('USD'), findsOneWidget);
+      // The open keypad's currency bar names it by symbol.
+      expect(find.textContaining(r'US$'), findsOneWidget);
       expect(find.textContaining('EUR'), findsNothing);
     },
   );

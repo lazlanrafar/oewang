@@ -23,7 +23,7 @@ import { t } from '$lib/i18n';
 export type PasskeyOutcome<T> =
 	| { status: 'ok'; data: T }
 	| { status: 'cancelled' }
-	| { status: 'failed'; code: string | null };
+	| { status: 'failed'; code: string | null; fields?: Record<string, string> };
 
 export function passkeysSupported(): boolean {
 	return browserSupportsWebAuthn();
@@ -49,13 +49,17 @@ export function passkeySignInError(code: string | null): string {
 	return code && code !== 'INVALID_CREDENTIALS' ? messageForCode(code) : t('auth.passkey_failed');
 }
 
-/** Make a passkey on this device for the signed-in person. */
-export function addPasskey(name: string) {
+/**
+ * Make a passkey on this device for the signed-in person. The finish call
+ * carries the current password (D142); a wrong one uses up the ceremony,
+ * so a retry starts again from the top.
+ */
+export function addPasskey(name: string, currentPassword: string) {
 	return ceremony<unknown>(
 		'/account/security/passkeys/start',
 		'/account/security/passkeys/finish',
 		(optionsJSON) => startRegistration({ optionsJSON: optionsJSON as never }),
-		{ name }
+		{ name, current_password: currentPassword }
 	);
 }
 
@@ -66,7 +70,7 @@ async function ceremony<T>(
 	extra: Record<string, unknown>
 ): Promise<PasskeyOutcome<T>> {
 	const started = await post(startUrl, {});
-	if (!started.ok) return { status: 'failed', code: started.code };
+	if (!started.ok) return { status: 'failed', code: started.code, fields: started.fields };
 	const { ceremony_id, options } = started.data as { ceremony_id: string; options: unknown };
 
 	let credential: unknown;
@@ -85,13 +89,15 @@ async function ceremony<T>(
 	const finished = await post(finishUrl, { ceremony_id, credential, ...extra });
 	return finished.ok
 		? { status: 'ok', data: finished.data as T }
-		: { status: 'failed', code: finished.code };
+		: { status: 'failed', code: finished.code, fields: finished.fields };
 }
 
 async function post(
 	url: string,
 	body: unknown
-): Promise<{ ok: true; data: unknown } | { ok: false; code: string | null }> {
+): Promise<
+	{ ok: true; data: unknown } | { ok: false; code: string | null; fields?: Record<string, string> }
+> {
 	try {
 		const response = await fetch(url, {
 			method: 'POST',
@@ -99,7 +105,9 @@ async function post(
 			body: JSON.stringify(body)
 		});
 		const data = await response.json().catch(() => null);
-		return response.ok ? { ok: true, data } : { ok: false, code: data?.code ?? null };
+		return response.ok
+			? { ok: true, data }
+			: { ok: false, code: data?.code ?? null, fields: data?.fields };
 	} catch {
 		return { ok: false, code: null };
 	}

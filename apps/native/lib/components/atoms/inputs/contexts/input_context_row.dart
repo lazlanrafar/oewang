@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -61,7 +62,7 @@ Widget inputFieldLayout(
               label,
               style: OewangFonts.sans(
                 color: palette.foreground,
-                fontSize: 13,
+                fontSize: OewangFonts.footnote,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -92,6 +93,7 @@ Widget inputSelectRow(
   required String? value,
   required VoidCallback onTap,
   String placeholder = '',
+  double fontSize = OewangFonts.callout,
 }) {
   final palette = context.palette;
   final hasValue = value != null && value.isNotEmpty;
@@ -108,6 +110,7 @@ Widget inputSelectRow(
         color: hasValue
             ? (widget.valueColor ?? palette.foreground)
             : palette.mutedForeground,
+        fontSize: fontSize,
       ),
     ),
   );
@@ -115,7 +118,7 @@ Widget inputSelectRow(
 
 EdgeInsets _variantPadding(InputVariant variant) => switch (variant) {
   InputVariant.none => const EdgeInsets.symmetric(vertical: 2),
-  InputVariant.underline => const EdgeInsets.symmetric(vertical: 8),
+  InputVariant.underline => underlineValuePadding,
   InputVariant.outlined || InputVariant.filled => const EdgeInsets.symmetric(
     horizontal: 12,
     vertical: 10,
@@ -131,7 +134,11 @@ BoxDecoration _variantDecoration(
   return switch (variant) {
     InputVariant.none => const BoxDecoration(),
     InputVariant.underline => BoxDecoration(
-      border: Border(bottom: BorderSide(color: color)),
+      border: Border(
+        bottom: BorderSide(
+          color: focused ? DrawerMetrics.active : palette.border,
+        ),
+      ),
     ),
     InputVariant.outlined => BoxDecoration(border: Border.all(color: color)),
     InputVariant.filled => BoxDecoration(color: palette.muted),

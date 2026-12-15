@@ -124,6 +124,21 @@ pub async fn soft_delete(
     .await
 }
 
+/// Soft delete every passkey a person holds, as deleting the account does.
+pub async fn soft_delete_all_for_user(
+    executor: impl PgExecutor<'_>,
+    user_id: &str,
+) -> Result<u64, sqlx::Error> {
+    sqlx::query!(
+        r#"UPDATE passkeys SET deleted_at = now()
+           WHERE user_id = $1 AND deleted_at IS NULL"#,
+        user_id
+    )
+    .execute(executor)
+    .await
+    .map(|result| result.rows_affected())
+}
+
 // -------------------------------------------------------------- ceremonies
 
 pub async fn insert_ceremony(

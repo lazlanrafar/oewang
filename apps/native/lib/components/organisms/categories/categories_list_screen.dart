@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -98,7 +99,7 @@ class _CategoryListScreenState extends ConsumerState<CategoryListScreen> {
           if (canWrite)
             IconButton(
               onPressed: _add,
-              icon: Icon(Icons.add, color: palette.foreground),
+              icon: Icon(CupertinoIcons.add, color: palette.foreground),
             ),
         ],
       ),
@@ -116,7 +117,12 @@ class _CategoryListScreenState extends ConsumerState<CategoryListScreen> {
                 dragIndex: canWrite ? i : null,
                 title: list[i].name,
                 leading: list[i].emoji != null
-                    ? Text(list[i].emoji!, style: const TextStyle(fontSize: 18))
+                    ? Text(
+                        list[i].emoji!,
+                        style: const TextStyle(
+                          fontSize: OewangFonts.titleLarge,
+                        ),
+                      )
                     : null,
                 isOpen: _openId == list[i].id,
                 onToggleOpen: () => setState(

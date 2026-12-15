@@ -85,21 +85,23 @@ class TransactionsRepositoryRemote implements TransactionsRepository {
   Future<Result<Transaction, AppError>> get(String id) =>
       _write(() => _api.get('/transactions/$id'));
 
+  // Writes go through TransactionsRepositoryOffline and SyncService, which
+  // send the client id and If-Match (D114, D115).
   @override
   Future<Result<Transaction, AppError>> create(NewTransactionDraft draft) =>
-      _write(
-        () => _api.post('/transactions', data: TransactionDto.body(draft)),
-      );
+      throw UnsupportedError('Use TransactionsRepositoryOffline.create');
 
   @override
   Future<Result<Transaction, AppError>> update(
     String id,
     NewTransactionDraft draft,
-  ) => _write(
-    () => _api.patch('/transactions/$id', data: TransactionDto.body(draft)),
-  );
+  ) => throw UnsupportedError('Use TransactionsRepositoryOffline.update');
 
-  /// One row out of the envelope; a read uses it too.
+  @override
+  Future<Result<void, AppError>> delete(String id) =>
+      throw UnsupportedError('Use TransactionsRepositoryOffline.delete');
+
+  /// One row out of the envelope.
   Future<Result<Transaction, AppError>> _write(
     Future<Response<dynamic>> Function() send,
   ) async {
@@ -108,16 +110,6 @@ class TransactionsRepositoryRemote implements TransactionsRepository {
       return Success(
         TransactionDto.fromJson(data! as Map<String, dynamic>).toDomain(),
       );
-    } on DioException catch (e) {
-      return Failure(mapDioError(e));
-    }
-  }
-
-  @override
-  Future<Result<void, AppError>> delete(String id) async {
-    try {
-      await _api.delete('/transactions/$id');
-      return const Success<void, AppError>(null);
     } on DioException catch (e) {
       return Failure(mapDioError(e));
     }

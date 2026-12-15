@@ -87,7 +87,7 @@ class _MemberRow extends StatelessWidget {
                     member.email,
                     style: OewangFonts.sans(
                       color: palette.mutedForeground,
-                      fontSize: 12,
+                      fontSize: OewangFonts.small,
                     ),
                   ),
               ],

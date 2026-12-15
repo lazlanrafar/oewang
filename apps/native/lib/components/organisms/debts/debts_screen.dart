@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +8,10 @@ import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/debts/debts_pay_view_model.dart';
 import 'package:oewang/components/organisms/transactions/transactions_sub_tab_bar.dart';
 import 'package:oewang/components/organisms/wallets/wallets_screen.dart'
@@ -88,19 +92,16 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   }
 
   Future<void> _openActions(Debt d) async {
-    final palette = context.palette;
     final canWrite = ref.read(canWriteProvider);
-    ListTile tile(
+    ListRow tile(
       IconData icon,
       String label,
-      VoidCallback onTap, [
-      Color? c,
-    ]) => ListTile(
-      leading: Icon(icon, color: c ?? palette.foreground),
-      title: Text(
-        label,
-        style: OewangFonts.sans(color: c ?? palette.foreground),
-      ),
+      VoidCallback onTap, {
+      bool destructive = false,
+    }) => ListRow(
+      icon: icon,
+      title: label,
+      destructive: destructive,
       onTap: onTap,
     );
     await showModalBottomSheet<void>(
@@ -117,22 +118,22 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             children: [
               if (canWrite && !d.isPaid)
                 tile(
-                  Icons.payments_outlined,
+                  CupertinoIcons.money_dollar_circle,
                   'Record payment',
                   () => then(() => _recordPayment(d)),
                 ),
               tile(
-                Icons.receipt_long_outlined,
+                CupertinoIcons.doc_plaintext,
                 'Payments',
                 () => then(() => _payments(d)),
               ),
               if (canWrite) ...[
-                tile(Icons.edit_outlined, 'Edit', () => then(() => _edit(d))),
+                tile(CupertinoIcons.pencil, 'Edit', () => then(() => _edit(d))),
                 tile(
-                  Icons.delete_outline,
+                  CupertinoIcons.trash,
                   'Delete',
                   () => then(() => _delete(d)),
-                  OewangColors.coral,
+                  destructive: true,
                 ),
               ],
             ],
@@ -165,7 +166,22 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _Header(onAdd: canWrite ? _add : null),
+            TabHeader(
+              title: 'Debts',
+              trailing: [
+                TabHeaderAction(
+                  icon: CupertinoIcons.person_2,
+                  tooltip: 'Contacts',
+                  onPressed: () => context.push(AppRoutes.contacts),
+                ),
+                if (canWrite)
+                  TabHeaderAction(
+                    icon: CupertinoIcons.add,
+                    tooltip: 'Add debt',
+                    onPressed: _add,
+                  ),
+              ],
+            ),
             SubTabBar(
               labels: _labels,
               currentIndex: _index,
@@ -190,8 +206,16 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                       ),
                       Divider(height: 1, color: palette.border),
                       Expanded(
-                        child: visible.isEmpty
-                            ? _Empty(onAdd: canWrite ? _add : null)
+                        child: debts.isEmpty
+                            ? EmptyState(
+                                title: 'No debts yet',
+                                message:
+                                    'Track money you owe and money owed to you.',
+                                actionLabel: 'Add debt',
+                                onAction: canWrite ? _add : null,
+                              )
+                            : visible.isEmpty
+                            ? const EmptyState(message: 'No debts of this kind')
                             : ListView(
                                 children: [
                                   for (final d in visible)
@@ -210,44 +234,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.onAdd});
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          const SizedBox(width: 16),
-          Text(
-            'Debts',
-            style: OewangFonts.sans(
-              color: palette.foreground,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Contacts',
-            onPressed: () => context.push(AppRoutes.contacts),
-            icon: Icon(Icons.people_outline, color: palette.foreground),
-          ),
-          if (onAdd != null)
-            IconButton(
-              tooltip: 'Add debt',
-              onPressed: onAdd,
-              icon: Icon(Icons.add, color: palette.foreground),
-            ),
-        ],
       ),
     );
   }
@@ -279,7 +265,7 @@ class _LoadError extends StatelessWidget {
               textAlign: TextAlign.center,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 12,
+                fontSize: OewangFonts.small,
               ),
             ),
             const SizedBox(height: 12),
@@ -322,7 +308,7 @@ class _SummaryHeader extends StatelessWidget {
               note,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 11,
+                fontSize: OewangFonts.caption,
               ),
             ),
           ],
@@ -374,7 +360,10 @@ class _SummaryHeader extends StatelessWidget {
     children: [
       Text(
         label,
-        style: OewangFonts.sans(color: palette.mutedForeground, fontSize: 12),
+        style: OewangFonts.sans(
+          color: palette.mutedForeground,
+          fontSize: OewangFonts.small,
+        ),
       ),
       const SizedBox(height: 2),
       FittedBox(
@@ -438,7 +427,7 @@ class _DebtRow extends StatelessWidget {
                         color: overdue
                             ? OewangColors.coral
                             : palette.mutedForeground,
-                        fontSize: 12,
+                        fontSize: OewangFonts.small,
                       ),
                     ),
                   ],
@@ -461,7 +450,7 @@ class _DebtRow extends StatelessWidget {
                       : 'you owe',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 11,
+                    fontSize: OewangFonts.caption,
                   ),
                 ),
               ],
@@ -511,7 +500,7 @@ class PayDebtScreen extends ConsumerWidget {
                         '${debt.contactName} · ${debt.remainingAmount.format()} remaining',
                         style: OewangFonts.sans(
                           color: palette.mutedForeground,
-                          fontSize: 12,
+                          fontSize: OewangFonts.small,
                         ),
                       ),
                     ),
@@ -562,7 +551,7 @@ class PayDebtScreen extends ConsumerWidget {
                           'From the account: ${Money(amount: walletAmount, currency: vm.wallet!.currency).format()}',
                           style: OewangFonts.sans(
                             color: palette.mutedForeground,
-                            fontSize: 12,
+                            fontSize: OewangFonts.small,
                           ),
                         ),
                       ),
@@ -640,7 +629,6 @@ class DebtPaymentsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
     final canWrite = ref.watch(canWriteProvider);
     final async = ref.watch(_paymentsProvider(debt.id));
     return Scaffold(
@@ -652,33 +640,22 @@ class DebtPaymentsScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(_paymentsProvider(debt.id)),
           ),
           data: (payments) => payments.isEmpty
-              ? Center(
-                  child: Text(
-                    'No payments yet',
-                    style: OewangFonts.sans(color: palette.mutedForeground),
-                  ),
-                )
+              ? const EmptyState(message: 'No payments yet')
               : ListView(
                   children: [
                     for (final p in payments)
-                      ListTile(
-                        title: MoneyText(amount: p.amount),
-                        subtitle: Text(
-                          [
-                            DateFormat('dd/MM/yyyy').format(p.date.toLocal()),
-                            p.walletName ??
-                                (p.walletId == null ? 'No account' : null),
-                          ].whereType<String>().join(' · '),
-                          style: OewangFonts.sans(
-                            color: palette.mutedForeground,
-                            fontSize: 12,
-                          ),
-                        ),
+                      ListRow(
+                        title: p.amount.format(),
+                        subtitle: [
+                          DateFormat('dd/MM/yyyy').format(p.date.toLocal()),
+                          p.walletName ??
+                              (p.walletId == null ? 'No account' : null),
+                        ].whereType<String>().join(' · '),
                         trailing: canWrite
                             ? IconButton(
                                 tooltip: 'Cancel payment',
                                 icon: const Icon(
-                                  Icons.undo,
+                                  CupertinoIcons.arrow_uturn_left,
                                   color: OewangColors.coral,
                                 ),
                                 onPressed: () => _cancel(context, ref, p),
@@ -688,47 +665,6 @@ class DebtPaymentsScreen extends ConsumerWidget {
                   ],
                 ),
         ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.onAdd});
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'No debts yet',
-            style: OewangFonts.sans(
-              color: palette.foreground,
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Track money you owe and money owed to you.',
-            textAlign: TextAlign.center,
-            style: OewangFonts.sans(
-              color: palette.mutedForeground,
-              fontSize: 13,
-            ),
-          ),
-          if (onAdd != null) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: 160,
-              child: Button(label: 'Add debt', onPressed: onAdd),
-            ),
-          ],
-        ],
       ),
     );
   }

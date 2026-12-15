@@ -278,10 +278,12 @@ class SyncService {
         final body = ex.response?.data;
         final details = body is Map ? body['error'] : null;
         final current = details is Map ? details['details'] : null;
-        return _Conflict(
-          error,
-          jsonEncode(current is Map ? current['current'] : null),
-        );
+        final row = current is Map ? current['current'] : null;
+        // Our own edit, committed by a request whose answer was lost.
+        if (e.op == QueueOp.update && row is Map && _holds(row, e.payload)) {
+          return _Done(Json.from(row));
+        }
+        return _Conflict(error, jsonEncode(row));
       }
       _log.warn('queued write refused', {
         'kind': e.kind,
@@ -291,6 +293,22 @@ class SyncService {
       return _Failed(error);
     }
   }
+
+  /// Every field of [payload] already has its value in [row]. Amounts and
+  /// instants are compared by value: the API answers its own scale and
+  /// offset.
+  static bool _holds(Map<dynamic, dynamic> row, Json? payload) =>
+      payload != null &&
+      payload.entries.every((p) {
+        final (a, b) = (p.value, row[p.key]);
+        if (!row.containsKey(p.key)) return false;
+        if (a == b) return true;
+        if (a is! String || b is! String) return false;
+        final (x, y) = (Decimal.tryParse(a), Decimal.tryParse(b));
+        if (x != null && y != null) return x == y;
+        final (s, t) = (DateTime.tryParse(a), DateTime.tryParse(b));
+        return s != null && t != null && s.isAtSameMomentAs(t);
+      });
 
   /// Worth another try later: the API was not reached, or not able.
   static bool _transient(AppError error, int? status) =>

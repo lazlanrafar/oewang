@@ -31,7 +31,14 @@ class SubTabCarousel extends StatelessWidget {
         );
         return SlideTransition(
           position: tween.animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            // The outgoing child runs this animation in reverse: without the
+            // flipped curve it lingers and then darts away while the incoming
+            // one has already arrived, so the two overlap mid-screen.
+            CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeOutCubic.flipped,
+            ),
           ),
           child: child,
         );

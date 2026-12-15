@@ -1,7 +1,5 @@
-import 'package:oewang/config/env.dart';
+/// The legal pages live on the marketing site (oewang.com), not the web app:
+/// app.oewang.com has no /privacy or /terms route and sends them to login.
+const privacyPolicyUrl = 'https://oewang.com/en/policy';
 
-/// Privacy Policy / Terms of Service URLs, built from [EnvConfig.appUrl]
-/// (docs/features/mobile.md#configuration) so they follow the web app.
-String privacyPolicyUrl(EnvConfig env) => '${env.appUrl}/privacy';
-
-String termsOfServiceUrl(EnvConfig env) => '${env.appUrl}/terms';
+const termsOfServiceUrl = 'https://oewang.com/en/terms';

@@ -1188,7 +1188,7 @@ pub(crate) async fn prepare(
     workspace_id: &str,
     input: &TransactionInput<'_>,
 ) -> Result<Prepared> {
-    let shape = TransactionShape::validate(ProposedShape {
+    let mut shape = TransactionShape::validate(ProposedShape {
         kind: input.kind,
         wallet_id: input.wallet_id,
         to_wallet_id: input.to_wallet_id,
@@ -1207,10 +1207,15 @@ pub(crate) async fn prepare(
         .ok_or(AppError::WalletNotFound)?;
 
     if let Some(destination) = &shape.to_wallet_id {
-        wallets::find_wallet(pool, workspace_id, destination)
+        let destination = wallets::find_wallet(pool, workspace_id, destination)
             .await
             .map_err(internal)?
             .ok_or(AppError::WalletNotFound)?;
+        same_currency_transfer(
+            &mut shape,
+            &source.currency_code,
+            &destination.currency_code,
+        );
     }
 
     if let Some(category_id) = input.category_id {
@@ -1249,6 +1254,16 @@ pub(crate) async fn prepare(
     })
 }
 
+/// A transfer between wallets of one currency moves one amount
+/// (docs/data-model.md). The sent `to_amount` is overwritten rather than
+/// refused: clients send it equal to `amount`, or stale after an edit, and
+/// trusting it would create or destroy the difference.
+fn same_currency_transfer(shape: &mut TransactionShape, source: &str, destination: &str) {
+    if source == destination {
+        shape.to_amount = Some(shape.amount);
+    }
+}
+
 /// The same work for one imported row, without a live rate lookup.
 ///
 /// A statement can cover months, so each row converts at the rate for its
@@ -1261,7 +1276,7 @@ async fn prepare_import_row(
     workspace_currency: &str,
     input: &TransactionInput<'_>,
 ) -> Result<Prepared> {
-    let shape = TransactionShape::validate(ProposedShape {
+    let mut shape = TransactionShape::validate(ProposedShape {
         kind: input.kind,
         wallet_id: input.wallet_id,
         to_wallet_id: input.to_wallet_id,
@@ -1275,10 +1290,15 @@ async fn prepare_import_row(
         .ok_or(AppError::WalletNotFound)?;
 
     if let Some(destination) = &shape.to_wallet_id {
-        wallets::find_wallet(&mut **tx, workspace_id, destination)
+        let destination = wallets::find_wallet(&mut **tx, workspace_id, destination)
             .await
             .map_err(internal)?
             .ok_or(AppError::WalletNotFound)?;
+        same_currency_transfer(
+            &mut shape,
+            &source.currency_code,
+            &destination.currency_code,
+        );
     }
 
     if let Some(category_id) = input.category_id {

@@ -39,3 +39,10 @@ def test_an_unauthorized_answer_stays_plaintext(http: TestClient) -> None:
     response = http.get("/v1/session")
     assert response.headers["x-owe-transport-error"] == "1"
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_a_key_with_a_non_ascii_byte_is_refused_not_a_500(http: TestClient) -> None:
+    """`compare_digest` raises on a non-ASCII str; a stray byte is a wrong key."""
+    response = http.get("/v1/session", headers={"x-api-key": "kunci-\xe9".encode("latin-1")})
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"

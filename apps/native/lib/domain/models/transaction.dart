@@ -70,6 +70,7 @@ class Transaction extends Equatable {
     required this.walletId,
     Decimal? baseAmount,
     this.toWalletId,
+    this.toAmount,
     this.categoryId,
     this.name,
     this.description,
@@ -97,6 +98,9 @@ class Transaction extends Equatable {
 
   final String walletId;
   final String? toWalletId;
+
+  /// A transfer's figure in the destination wallet's currency.
+  final Decimal? toAmount;
   final String? categoryId;
 
   final String? name;
@@ -127,6 +131,7 @@ class Transaction extends Equatable {
     date,
     walletId,
     toWalletId,
+    toAmount,
     categoryId,
     name,
     description,

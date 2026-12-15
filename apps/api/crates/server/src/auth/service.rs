@@ -54,23 +54,39 @@ pub async fn current_role(pool: &PgPool, workspace_id: &str, user_id: &str) -> R
         .map_err(|error| AppError::Internal(anyhow::anyhow!("unknown role in database: {error}")))
 }
 
+/// Re-check, for a write made later in someone's name (a queued receipt, a
+/// statement import), what a request would have checked: still a member,
+/// still allowed to write, and `check_access`.
+pub async fn require_writer(pool: &PgPool, workspace_id: &str, user_id: &str) -> Result<()> {
+    if current_role(pool, workspace_id, user_id).await?.can_write() {
+        Ok(())
+    } else {
+        Err(AppError::InsufficientRole)
+    }
+}
+
 /// Refuse a user an operator disabled, or a workspace an operator suspended
-/// (CSL-5, CSL-7, D127). Every way in reaches one of its callers: the
-/// session extractors, `current_role` and `issue_session`.
+/// (CSL-5, CSL-7, D127), and a user who deleted their account (AUTH-15).
+/// Every way in reaches one of its callers: the session extractors,
+/// `current_role` and `issue_session`.
 ///
 /// Its own errors, never `NotAMember`: a suspension is undone, and a caller
 /// that reads `NotAMember` as "gone" (a Telegram link) would end for good.
+/// A deleted account is `Unauthenticated`, so a token still in a client's
+/// hands signs it out rather than showing "disabled".
 pub async fn check_access(
     executor: impl sqlx::PgExecutor<'_>,
     user_id: &str,
     workspace_id: Option<&str>,
 ) -> Result<()> {
-    let (disabled, suspended) = accounts::access_state(executor, user_id, workspace_id)
+    let state = accounts::access_state(executor, user_id, workspace_id)
         .await
         .map_err(internal)?;
-    if disabled {
+    if state.deleted {
+        Err(AppError::Unauthenticated)
+    } else if state.disabled {
         Err(AppError::UserDisabled)
-    } else if suspended {
+    } else if state.suspended {
         Err(AppError::WorkspaceSuspended)
     } else {
         Ok(())
@@ -382,6 +398,11 @@ pub async fn complete_password_reset(
     oewang_db::repositories::mcp::revoke_all_for_user(&mut *tx, &user_id)
         .await
         .map_err(|error| oewang_domain::AppError::Internal(anyhow::anyhow!(error)))?;
+    // And passkeys: one added from a stolen session would otherwise sign the
+    // thief straight back in after the reset.
+    oewang_db::repositories::passkeys::soft_delete_all_for_user(&mut *tx, &user_id)
+        .await
+        .map_err(internal)?;
 
     tx.commit().await.map_err(internal)?;
 

@@ -129,7 +129,7 @@ pub async fn parse_receipt(
     document: Document,
 ) -> Result<ReceiptResponse> {
     meter.check().await?;
-    let answer: ReceiptResponse = call(
+    let answer: ReceiptResponse = match call(
         ai,
         RECEIPT_PATH,
         request_id,
@@ -137,7 +137,14 @@ pub async fn parse_receipt(
         workspace_currency,
         document,
     )
-    .await?;
+    .await
+    {
+        Ok(answer) => answer,
+        Err(error) => {
+            record_failure(&meter, Feature::Receipt, &error).await;
+            return Err(upstream(error));
+        }
+    };
     meter.record(Feature::Receipt, answer.usage.as_ref()).await;
     Ok(answer)
 }
@@ -151,7 +158,7 @@ pub async fn extract_statement(
     document: Document,
 ) -> Result<StatementResponse> {
     meter.check().await?;
-    let answer: StatementResponse = call(
+    let answer: StatementResponse = match call(
         ai,
         EXTRACT_PATH,
         request_id,
@@ -159,7 +166,14 @@ pub async fn extract_statement(
         workspace_currency,
         document,
     )
-    .await?;
+    .await
+    {
+        Ok(answer) => answer,
+        Err(error) => {
+            record_failure(&meter, Feature::Import, &error).await;
+            return Err(upstream(error));
+        }
+    };
     meter.record(Feature::Import, answer.usage.as_ref()).await;
     Ok(answer)
 }
@@ -336,7 +350,7 @@ async fn call<T: serde::de::DeserializeOwned>(
     workspace_id: &str,
     workspace_currency: &str,
     document: Document,
-) -> Result<T> {
+) -> std::result::Result<T, Owe1ClientError> {
     let body = ExtractionRequest {
         request_id,
         workspace_id,
@@ -347,7 +361,19 @@ async fn call<T: serde::de::DeserializeOwned>(
         today: chrono::Utc::now().date_naive().to_string(),
     };
 
-    ai.post(path, &body).await.map_err(upstream)
+    ai.post(path, &body).await
+}
+
+/// A failed extraction may still have run the model, and the AI service
+/// says what it spent in `meta.usage`; the plan limit counts it (D128).
+async fn record_failure(meter: &Meter<'_>, feature: Feature, error: &Owe1ClientError) {
+    if let Owe1ClientError::Api {
+        usage: Some(usage), ..
+    } = error
+    {
+        let usage = serde_json::from_value::<Usage>(usage.clone()).ok();
+        meter.record(feature, usage.as_ref()).await;
+    }
 }
 
 /// Translate the AI service's refusal into ours.
@@ -392,6 +418,7 @@ mod tests {
         let error = Owe1ClientError::Api {
             code: "RECEIPT_UNREADABLE".into(),
             message: "unreadable".into(),
+            usage: None,
         };
 
         assert_eq!(upstream(error).code(), "RECEIPT_UNREADABLE");
@@ -402,6 +429,7 @@ mod tests {
         let error = Owe1ClientError::Api {
             code: "EXTRACTION_NO_ANSWER".into(),
             message: "no answer".into(),
+            usage: None,
         };
 
         assert_eq!(upstream(error).code(), "EXTRACTION_NO_ANSWER");
@@ -414,11 +442,35 @@ mod tests {
         assert_eq!(upstream(error).code(), "AI_UNAVAILABLE");
     }
 
+    /// D128: a refused receipt that still ran the model counts its tokens.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_record_the_tokens_of_a_failed_extraction(pool: PgPool) {
+        sqlx::query("INSERT INTO workspaces (id, name, slug) VALUES ('ws_x', 'X', 'x')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let error = Owe1ClientError::Api {
+            code: "RECEIPT_UNREADABLE".into(),
+            message: "unreadable".into(),
+            usage: Some(serde_json::json!({ "input": 900, "output": 12 })),
+        };
+
+        record_failure(&Meter::new(&pool, "ws_x", None), Feature::Receipt, &error).await;
+
+        let tokens: i64 =
+            sqlx::query_scalar("SELECT (input_tokens + output_tokens)::bigint FROM ai_usage")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(tokens, 912);
+    }
+
     #[test]
     fn should_not_leak_an_upstream_message() {
         let error = Owe1ClientError::Api {
             code: "SOMETHING_ELSE".into(),
             message: "the receipt said Warung Tekko".into(),
+            usage: None,
         };
         let mapped = upstream(error);
 

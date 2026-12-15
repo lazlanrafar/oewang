@@ -91,6 +91,7 @@ fn should_keep_every_configured_secret_out_of_the_logs() {
         let upstream = oewang_clients::Owe1ClientError::Api {
             code: "SOMETHING_ELSE".into(),
             message: format!("rejected with {SERVICE_KEY}"),
+            usage: None,
         };
         tracing::warn!(code = upstream.code(), "the extraction call failed");
     });
@@ -105,6 +106,25 @@ fn should_keep_every_configured_secret_out_of_the_logs() {
         logs.contains("[redacted]"),
         "the workload logged nothing:\n{logs}"
     );
+}
+
+/// The limiter answers outside OWE1, so its 429 must carry the header that
+/// lets a sealed-hop client accept a plaintext refusal (D141). Without it the
+/// web app read every rate limit as a forged answer and showed a 500.
+#[test]
+fn should_mark_a_rate_limit_as_a_plaintext_transport_error() {
+    let response = axum::response::IntoResponse::into_response(ApiError::new(
+        AppError::RateLimited {
+            retry_after_secs: 30,
+        },
+        "req_1",
+    ));
+
+    assert_eq!(response.status(), 429);
+    assert!(response
+        .headers()
+        .contains_key(crate::response::TRANSPORT_ERROR_HEADER));
+    assert_eq!(response.headers()["retry-after"], "30");
 }
 
 #[test]

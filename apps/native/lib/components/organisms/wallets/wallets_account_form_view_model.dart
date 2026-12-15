@@ -14,7 +14,6 @@ class AccountFormState {
     this.name = '',
     this.balance,
     this.currencyCode,
-    this.description = '',
   });
 
   final String? groupId;
@@ -25,7 +24,6 @@ class AccountFormState {
 
   /// Null is the workspace currency (WAL-5).
   final String? currencyCode;
-  final String description;
 
   bool get isValid => name.trim().isNotEmpty && groupId != null;
 
@@ -34,14 +32,12 @@ class AccountFormState {
     String? name,
     Decimal? balance,
     String? currencyCode,
-    String? description,
   }) {
     return AccountFormState(
       groupId: groupId ?? this.groupId,
       name: name ?? this.name,
       balance: balance ?? this.balance,
       currencyCode: currencyCode ?? this.currencyCode,
-      description: description ?? this.description,
     );
   }
 }
@@ -103,11 +99,6 @@ class AccountFormViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDescription(String value) {
-    _state = _state.copyWith(description: value);
-    notifyListeners();
-  }
-
   Future<Result<Wallet, AppError>?> submit() async {
     if (!_state.isValid) return null;
     final draft = NewWalletDraft(
@@ -154,11 +145,14 @@ class AccountFormViewModel extends ChangeNotifier {
     final res = await _groups.list();
     res.fold((gs) => _groupOptions = gs, (_) => _groupOptions = const []);
     _loadingGroups = false;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
+
+  bool _disposed = false;
 
   @override
   void dispose() {
+    _disposed = true;
     save
       ..removeListener(notifyListeners)
       ..dispose();

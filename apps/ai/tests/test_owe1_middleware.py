@@ -183,3 +183,15 @@ def test_plaintext_mode_is_development_only(plaintext_mode: TestClient, tmp_path
     )
     with pytest.raises(ValueError, match="only be disabled in development"):
         production.validate_for_environment()
+
+
+def test_an_unset_app_env_is_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As on the API: a forgotten APP_ENV must not allow plaintext, the
+    default service key, or trusting whatever key the API publishes."""
+    monkeypatch.delenv("APP_ENV", raising=False)
+
+    unset = Settings(_env_file=None)
+
+    assert unset.app_env == "production"
+    with pytest.raises(ValueError):
+        unset.validate_for_environment()

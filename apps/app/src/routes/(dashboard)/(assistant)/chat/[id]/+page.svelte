@@ -777,6 +777,7 @@
 						onOpen={close}
 						onRename={chatHistory.onRename}
 						onDelete={chatHistory.onDelete}
+					canEdit={data.me.role !== 'member'}
 					/>
 				{/snippet}
 			</ChatInput>

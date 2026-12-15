@@ -1,7 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/constants/legal_links.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -23,9 +22,9 @@ class LegalDisclaimerText extends ConsumerStatefulWidget {
 
 class _LegalDisclaimerTextState extends ConsumerState<LegalDisclaimerText> {
   late final TapGestureRecognizer _terms = TapGestureRecognizer()
-    ..onTap = () => _open(termsOfServiceUrl(ref.read(envProvider)));
+    ..onTap = () => _open(termsOfServiceUrl);
   late final TapGestureRecognizer _privacy = TapGestureRecognizer()
-    ..onTap = () => _open(privacyPolicyUrl(ref.read(envProvider)));
+    ..onTap = () => _open(privacyPolicyUrl);
 
   @override
   void dispose() {
@@ -43,11 +42,11 @@ class _LegalDisclaimerTextState extends ConsumerState<LegalDisclaimerText> {
     final palette = context.palette;
     final linkStyle = OewangFonts.sans(
       color: palette.foreground,
-      fontSize: 12,
+      fontSize: OewangFonts.small,
     ).copyWith(decoration: TextDecoration.underline);
     final baseStyle = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 12,
+      fontSize: OewangFonts.small,
     );
     return Text.rich(
       TextSpan(

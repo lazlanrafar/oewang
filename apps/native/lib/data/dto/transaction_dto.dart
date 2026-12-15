@@ -18,6 +18,7 @@ class TransactionDto {
     required this.walletId,
     required this.walletName,
     this.toWalletId,
+    this.toAmount,
     this.toWalletName,
     this.categoryId,
     this.categoryName,
@@ -38,6 +39,10 @@ class TransactionDto {
       walletId: json['wallet_id'] as String,
       walletName: json['wallet_name'] as String? ?? '',
       toWalletId: json['to_wallet_id'] as String?,
+      toAmount: switch (json['to_amount']) {
+        final String raw => Decimal.parse(raw),
+        _ => null,
+      },
       toWalletName: json['to_wallet_name'] as String?,
       categoryId: json['category_id'] as String?,
       categoryName: json['category_name'] as String?,
@@ -63,6 +68,7 @@ class TransactionDto {
   final String walletId;
   final String walletName;
   final String? toWalletId;
+  final Decimal? toAmount;
   final String? toWalletName;
   final String? categoryId;
   final String? categoryName;
@@ -81,6 +87,7 @@ class TransactionDto {
       date: DateTime(local.year, local.month, local.day),
       walletId: walletId,
       toWalletId: toWalletId,
+      toAmount: toAmount,
       categoryId: categoryId,
       name: name,
       description: description,
@@ -110,6 +117,7 @@ class TransactionDto {
       'to_wallet_id': draft.toWalletId,
       'category_id': draft.categoryId,
       'amount': draft.amount.toString(),
+      'to_amount': ?draft.toAmount?.toString(),
       'date': DateTime(d.year, d.month, d.day, 12).toUtc().toIso8601String(),
       'name': draft.note,
       'description': draft.description,

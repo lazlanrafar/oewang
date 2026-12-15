@@ -142,7 +142,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Delete'));
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       // The confirm dialog's destructive action.
       await tester.tap(find.text('Delete').last);

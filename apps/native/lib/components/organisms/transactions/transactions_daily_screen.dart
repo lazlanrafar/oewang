@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/organisms/transactions/transactions_daily_group_header.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
@@ -73,12 +75,7 @@ class _DailyList extends ConsumerWidget {
     // A viewer gets no edit and no swipe-to-delete (MOB-5).
     final canWrite = ref.watch(canWriteProvider);
     if (items.isEmpty) {
-      return Center(
-        child: Text(
-          'No transactions this month',
-          style: OewangFonts.sans(color: context.palette.mutedForeground),
-        ),
-      );
+      return const EmptyState(message: 'No transactions this month');
     }
     final palette = context.palette;
     final groups = groupByDay(items, currency: currency);
@@ -144,8 +141,8 @@ class _DailyList extends ConsumerWidget {
                             padding: const EdgeInsets.only(right: 20),
                             color: OewangColors.coral,
                             child: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.white,
+                              CupertinoIcons.trash,
+                              color: OewangColors.onFill,
                             ),
                           ),
                           child: rowWidget,

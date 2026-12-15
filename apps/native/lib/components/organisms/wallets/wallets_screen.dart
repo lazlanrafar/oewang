@@ -1,8 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
+import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/wallets/wallets_accounts_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -40,6 +44,11 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     if (err != null && mounted) _snack(err);
   }
 
+  void _toggleEdit() => setState(() {
+    _editing = !_editing;
+    _openId = null;
+  });
+
   void _snack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
@@ -57,14 +66,28 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _Header(
-              canWrite: canWrite,
-              editing: _editing,
-              onAdd: () => context.push(AppRoutes.accountForm),
-              onToggleEdit: () => setState(() {
-                _editing = !_editing;
-                _openId = null;
-              }),
+            TabHeader(
+              title: 'Accounts',
+              // A member sees neither the pencil nor the plus (MOB-5).
+              leading: [
+                if (_editing && canWrite)
+                  TabHeaderAction(
+                    icon: CupertinoIcons.xmark,
+                    onPressed: _toggleEdit,
+                  ),
+              ],
+              trailing: [
+                if (canWrite && !_editing)
+                  TabHeaderAction(
+                    icon: CupertinoIcons.pencil,
+                    onPressed: _toggleEdit,
+                  ),
+                if (canWrite)
+                  TabHeaderAction(
+                    icon: CupertinoIcons.add,
+                    onPressed: () => context.push(AppRoutes.accountForm),
+                  ),
+              ],
             ),
             Divider(height: 1, color: palette.border),
             _SummaryRow(
@@ -100,66 +123,6 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.canWrite,
-    required this.editing,
-    required this.onAdd,
-    required this.onToggleEdit,
-  });
-
-  /// A member sees neither the pencil nor the plus (MOB-5).
-  final bool canWrite;
-  final bool editing;
-  final VoidCallback onAdd;
-  final VoidCallback onToggleEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = context.palette.foreground;
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          // Left slot: close (X) while editing, otherwise empty to balance.
-          SizedBox(
-            width: 48,
-            child: editing
-                ? IconButton(
-                    onPressed: onToggleEdit,
-                    icon: Icon(Icons.close, color: fg),
-                  )
-                : null,
-          ),
-          const Spacer(),
-          Text(
-            'Accounts',
-            style: OewangFonts.sans(
-              color: fg,
-              fontSize: 17,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const Spacer(),
-          if (canWrite) ...[
-            if (!editing)
-              IconButton(
-                onPressed: onToggleEdit,
-                icon: Icon(Icons.edit_outlined, color: fg),
-              ),
-            IconButton(
-              onPressed: onAdd,
-              icon: Icon(Icons.add, color: fg),
-            ),
-          ] else
-            // Balances the title against the left slot.
-            const SizedBox(width: 48),
-        ],
       ),
     );
   }
@@ -223,7 +186,7 @@ class _SummaryRow extends StatelessWidget {
               note!,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 12,
+                fontSize: OewangFonts.small,
               ),
             ),
           ],
@@ -247,7 +210,7 @@ class _Cell extends StatelessWidget {
           label,
           style: OewangFonts.sans(
             color: context.palette.mutedForeground,
-            fontSize: 12,
+            fontSize: OewangFonts.small,
           ),
         ),
         const SizedBox(height: 2),
@@ -278,12 +241,7 @@ class _AccountsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     if (sections.isEmpty) {
-      return Center(
-        child: Text(
-          'No accounts yet',
-          style: OewangFonts.sans(color: palette.mutedForeground),
-        ),
-      );
+      return const EmptyState(message: 'No accounts yet');
     }
 
     return ListView.builder(
@@ -304,32 +262,20 @@ class _AccountsList extends StatelessWidget {
                   onDelete: () => onDelete(w),
                 )
               else ...[
-                ListTile(
+                ListRow(
+                  dense: true,
                   onTap: canWrite
                       ? () => context.push(
                           AppRoutes.accountEditFor(w.id),
                           extra: w,
                         )
                       : null,
-                  title: Text(
-                    w.name,
-                    style: OewangFonts.sans(color: palette.foreground),
-                  ),
+                  title: w.name,
                   // Queued writes not yet on the API (MOB-6).
-                  subtitle: w.balanceIsEstimate
-                      ? Text(
-                          'Estimate, syncing',
-                          style: OewangFonts.sans(
-                            color: palette.mutedForeground,
-                            fontSize: 12,
-                          ),
-                        )
-                      : null,
+                  subtitle: w.balanceIsEstimate ? 'Estimate, syncing' : null,
                   trailing: MoneyText(
                     amount: Money(amount: w.balance, currency: w.currency),
-                    color: palette.foreground,
                   ),
-                  dense: true,
                 ),
                 Divider(height: 1, color: palette.border),
               ],
@@ -358,14 +304,14 @@ class _GroupHeader extends StatelessWidget {
               name,
               style: OewangFonts.sans(
                 color: palette.mutedForeground,
-                fontSize: 12,
+                fontSize: OewangFonts.small,
               ),
             ),
           ),
           MoneyText(
             amount: subtotal,
             color: palette.mutedForeground,
-            fontSize: 13,
+            fontSize: OewangFonts.footnote,
           ),
         ],
       ),

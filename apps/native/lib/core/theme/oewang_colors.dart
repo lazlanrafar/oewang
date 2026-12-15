@@ -39,6 +39,40 @@ class OewangColors {
   // for the FAB, destructive accents, and the active bottom-nav tint.
   static const Color coral = Color(0xFFFF5A5F);
   static const Color destructive = Color(0xFFFF3838); // hsl(359 100% 61%)
+
+  // The rest are the same in both modes; [OewangColorsLight] does not repeat
+  // them.
+
+  /// Text and icons drawn on a saturated fill: coral, a chart colour, a scrim.
+  static const Color onFill = Color(0xFFFFFFFF);
+
+  /// Behind a full-screen photo, and at 40% over a thumbnail's controls.
+  static const Color scrim = Color(0xFF000000);
+
+  /// The hatch bar's warning tone (Material amber 500).
+  static const Color warning = Color(0xFFFFC107);
+
+  /// Stats category colours, in slice order; repeats past the last.
+  static const List<Color> chart = [
+    coral,
+    Color(0xFFFFA630),
+    Color(0xFFFFD23F),
+    Color(0xFF60A5FA),
+    Color(0xFFA78BFA),
+    Color(0xFF7DD3A1),
+  ];
+
+  // Money Manager's input panels (D138). Its light-mode greys live on
+  // [OewangPalette] as `panel*`; these hold in both modes.
+  static const Color panelSunday = Color(0xFFFF796E);
+  static const Color panelSaturday = Color(0xFF59A6FF);
+  static const Color panelHeader = Color(0xFF000000);
+  static const Color panelOnHeader = Color(0xFFFFFFFF);
+  static const Color panelCurrencyBar = Color(0xFF3F4671);
+  static const Color panelCurrencyBarSelected = Color(0xFF22294E);
+  static const Color panelDaySelected = Color(0xFF3F4671);
+  static const Color panelOk = Color(0xFFFF6255);
+  static const Color panelActive = Color(0xFFFF603B);
 }
 
 /// Light-mode tokens, ported from the `:root` block of
@@ -75,6 +109,14 @@ class OewangColorsLight {
   // Coral + destructive stay constant — they're brand colors.
   static const Color coral = OewangColors.coral;
   static const Color destructive = Color(0xFFE94545); // hsl(0 84.2% 60.2%)
+
+  // Money Manager's input panel greys (D138). Dark mode uses the palette's
+  // muted, border, foreground and muted-foreground instead.
+  static const Color panelShade = Color(0xFFF7F6FA);
+  static const Color panelLine = Color(0xFFE6E6E6);
+  static const Color panelInk = Color(0xFF000000);
+  static const Color panelWeekdayInk = Color(0xFF7B7B7B);
+  static const Color panelOutsideDayInk = Color(0xFF8D8D8D);
 }
 
 /// Light-mode equivalent of [TransactionColorScheme] — uses the Tailwind

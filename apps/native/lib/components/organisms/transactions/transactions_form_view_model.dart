@@ -23,8 +23,8 @@ class TransactionFormState {
     required this.amount,
     this.walletId,
     this.toWalletId,
+    this.toAmount,
     this.categoryId,
-    this.fees,
     this.note = '',
     this.description = '',
     this.attachmentIds = const [],
@@ -41,8 +41,11 @@ class TransactionFormState {
   final Decimal amount;
   final String? walletId;
   final String? toWalletId;
+
+  /// A transfer's figure in the destination wallet's currency. Only asked
+  /// for when the two wallets hold different currencies.
+  final Decimal? toAmount;
   final String? categoryId;
-  final Decimal? fees;
   final String note;
   final String description;
 
@@ -68,8 +71,8 @@ class TransactionFormState {
     Decimal? amount,
     String? walletId,
     String? toWalletId,
+    Decimal? toAmount,
     String? categoryId,
-    Decimal? fees,
     String? note,
     String? description,
     List<String>? attachmentIds,
@@ -80,8 +83,8 @@ class TransactionFormState {
       amount: amount ?? this.amount,
       walletId: walletId ?? this.walletId,
       toWalletId: toWalletId ?? this.toWalletId,
+      toAmount: toAmount ?? this.toAmount,
       categoryId: categoryId ?? this.categoryId,
-      fees: fees ?? this.fees,
       note: note ?? this.note,
       description: description ?? this.description,
       attachmentIds: attachmentIds ?? this.attachmentIds,
@@ -111,6 +114,7 @@ class TransactionFormViewModel extends ChangeNotifier {
        _fromReceipt = receipt != null {
     if (editing != null) _state = _stateFrom(editing);
     if (receipt != null) _state = _stateFromReceipt(receipt);
+    _initial = _state;
     save = Command<NewTransactionDraft, Transaction>(_runSave)
       ..addListener(notifyListeners);
     _loadPickers();
@@ -124,6 +128,14 @@ class TransactionFormViewModel extends ChangeNotifier {
   final bool _fromReceipt;
 
   bool get isEditing => _editingId != null;
+
+  // Every setter builds a new state, so identity is enough to tell whether
+  // anything was touched since the form opened.
+  late final TransactionFormState _initial;
+
+  /// True once any field changed. An edit form shows Save only then, as
+  /// Money Manager does; before that it offers Delete.
+  bool get isDirty => !identical(_state, _initial);
 
   TransactionFormState _state = TransactionFormState.initial();
   List<Wallet> _walletOptions = const [];
@@ -161,7 +173,30 @@ class TransactionFormViewModel extends ChangeNotifier {
       .toList();
   List<Transaction> get transactionsHistory => _transactionsHistory;
   bool get loadingPickers => _loadingPickers;
-  bool get canSave => _state.isValid && !save.running;
+  bool get canSave => _ready && !save.running;
+
+  /// The destination wallet's currency, once both wallets are known.
+  String? get toCurrency => _currencyOf(_state.toWalletId);
+
+  /// A transfer between wallets in two currencies needs the received figure
+  /// typed in; one currency repeats the amount (TXN-18).
+  bool get needsToAmount {
+    if (_state.type != TransactionType.transfer) return false;
+    final from = _currencyOf(_state.walletId);
+    final to = _currencyOf(_state.toWalletId);
+    return from != null && to != null && from != to;
+  }
+
+  bool get _ready =>
+      _state.isValid &&
+      (!needsToAmount || (_state.toAmount ?? Decimal.zero) > Decimal.zero);
+
+  String? _currencyOf(String? walletId) {
+    for (final w in _walletOptions) {
+      if (w.id == walletId) return w.currency;
+    }
+    return null;
+  }
 
   void setType(TransactionType type) {
     // Reset to a clean state for the new type — copyWith can't null out
@@ -170,12 +205,12 @@ class TransactionFormViewModel extends ChangeNotifier {
       type: type,
       date: _state.date,
       amount: _state.amount,
-      walletId: type == TransactionType.transfer
-          ? _state.walletId
-          : _state.walletId,
+      walletId: _state.walletId,
       toWalletId: type == TransactionType.transfer ? _state.toWalletId : null,
+      toAmount: type == TransactionType.transfer ? _state.toAmount : null,
       note: _state.note,
       description: _state.description,
+      attachmentIds: _state.attachmentIds,
     );
     notifyListeners();
   }
@@ -205,12 +240,14 @@ class TransactionFormViewModel extends ChangeNotifier {
     _state = TransactionFormState(
       type: _state.type,
       date: _state.date,
-      amount: _state.amount,
+      // The two figures trade places with the wallets they belong to.
+      amount: _state.toAmount ?? _state.amount,
       walletId: _state.toWalletId,
       toWalletId: _state.walletId,
-      fees: _state.fees,
+      toAmount: _state.toAmount == null ? null : _state.amount,
       note: _state.note,
       description: _state.description,
+      attachmentIds: _state.attachmentIds,
     );
     notifyListeners();
   }
@@ -220,8 +257,8 @@ class TransactionFormViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setFees(Decimal fees) {
-    _state = _state.copyWith(fees: fees);
+  void setToAmount(Decimal toAmount) {
+    _state = _state.copyWith(toAmount: toAmount);
     notifyListeners();
   }
 
@@ -236,18 +273,19 @@ class TransactionFormViewModel extends ChangeNotifier {
   }
 
   Future<Result<Transaction, AppError>?> submit() async {
-    if (!_state.isValid) return null;
-    final note = _composeNote();
+    if (!_ready) return null;
+    final transfer = _state.type == TransactionType.transfer;
     final draft = NewTransactionDraft(
       type: _state.type,
       amount: _state.amount,
       date: _state.date,
       walletId: _state.walletId!,
       toWalletId: _state.toWalletId,
-      categoryId: _state.type == TransactionType.transfer
+      toAmount: !transfer
           ? null
-          : _state.categoryId,
-      note: note,
+          : (needsToAmount ? _state.toAmount : _state.amount),
+      categoryId: transfer ? null : _state.categoryId,
+      note: _state.note.isEmpty ? null : _state.note,
       description: _state.description.isEmpty ? null : _state.description,
       attachmentIds: _state.attachmentIds.isEmpty ? null : _state.attachmentIds,
       source: _fromReceipt && !isEditing ? 'receipt' : null,
@@ -291,6 +329,7 @@ class TransactionFormViewModel extends ChangeNotifier {
       amount: t.amount.amount,
       walletId: t.walletId,
       toWalletId: t.toWalletId,
+      toAmount: t.toAmount,
       categoryId: t.categoryId,
       note: t.name ?? '',
       description: t.description ?? '',
@@ -312,8 +351,14 @@ class TransactionFormViewModel extends ChangeNotifier {
     );
   }
 
+  /// Bumped by [resetForContinue]. Widgets holding their own per-draft state
+  /// (the receipt tiles) key on it so a new draft starts them empty.
+  int get draft => _draft;
+  int _draft = 0;
+
   void resetForContinue() {
     save.reset();
+    _draft++;
     _state = TransactionFormState(
       type: _state.type,
       date: _state.date,
@@ -327,22 +372,11 @@ class TransactionFormViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fees aren't a column on the wire model. We tack the value into the note
-  /// for transfer transactions so the user still sees it on the daily list.
-  String? _composeNote() {
-    final fees = _state.fees;
-    if (_state.type != TransactionType.transfer ||
-        fees == null ||
-        fees <= Decimal.zero) {
-      return _state.note.isEmpty ? null : _state.note;
-    }
-    final feesText = 'Fee: $fees';
-    return _state.note.isEmpty ? feesText : '${_state.note} ($feesText)';
-  }
-
   bool _disposed = false;
 
-  Future<void> _loadPickers() async {
+  /// Lists wallets and categories again, after the picker's pencil or "Add"
+  /// sent the user off to change them.
+  Future<void> reloadPickers() async {
     final walletsRes = await _wallets.list();
     walletsRes.fold(
       (w) => _walletOptions = w,
@@ -355,6 +389,10 @@ class TransactionFormViewModel extends ChangeNotifier {
     );
     _loadingPickers = false;
     if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _loadPickers() async {
+    await reloadPickers();
 
     // Background fetch recent history for autocomplete
     final historyRes = await _transactions.list(

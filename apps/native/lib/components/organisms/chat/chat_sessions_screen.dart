@@ -1,20 +1,22 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/rename_dialog.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/result.dart';
 import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
-import 'package:oewang/core/theme/oewang_radius.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/domain/models/chat.dart';
 
 /// Every conversation, newest activity first. Rename and delete are on a
-/// long press; delete asks first (UI-4).
+/// long press for writers only; delete asks first (UI-4, MOB-5).
 final chatSessionsProvider =
     FutureProvider.autoDispose<List<ChatSessionSummary>>((ref) async {
       final res = await ref.watch(chatRepositoryProvider).listSessions();
@@ -35,10 +37,12 @@ class ChatSessionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sessions = ref.watch(chatSessionsProvider);
+    // Rename and delete need write access; a member gets a 403 (MOB-5).
+    final canWrite = ref.watch(canWriteProvider);
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
 
     return Scaffold(
@@ -48,7 +52,7 @@ class ChatSessionsScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'New chat',
             onPressed: () => _open(context, ref, AppRoutes.chatNew),
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
           ),
         ],
       ),
@@ -57,9 +61,7 @@ class ChatSessionsScreen extends ConsumerWidget {
             const Center(child: CircularProgressIndicator.adaptive()),
         error: (e, _) => Center(child: Text('$e', style: muted)),
         data: (list) => list.isEmpty
-            ? Center(
-                child: Text('No chats yet. Start one with +.', style: muted),
-              )
+            ? const EmptyState(message: 'No chats yet. Start one with +.')
             : RefreshIndicator(
                 onRefresh: () => ref.refresh(chatSessionsProvider.future),
                 child: ListView.separated(
@@ -68,29 +70,14 @@ class ChatSessionsScreen extends ConsumerWidget {
                       Divider(height: 1, color: palette.border),
                   itemBuilder: (_, i) {
                     final s = list[i];
-                    return ListTile(
-                      title: Text(
-                        s.title.isEmpty ? 'New chat' : s.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: s.lastMessage == null
-                          ? null
-                          : Text(
-                              s.lastMessage!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: muted,
-                            ),
-                      trailing: Text(
-                        DateFormat('d MMM').format(s.updatedAt.toLocal()),
-                        style: muted,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: OewangSpacing.lg,
-                      ),
+                    return ListRow(
+                      title: s.title.isEmpty ? 'New chat' : s.title,
+                      subtitle: s.lastMessage,
+                      value: DateFormat('d MMM').format(s.updatedAt.toLocal()),
                       onTap: () => _open(context, ref, AppRoutes.chatFor(s.id)),
-                      onLongPress: () => _actions(context, ref, s),
+                      onLongPress: canWrite
+                          ? () => _actions(context, ref, s)
+                          : null,
                     );
                   },
                 ),
@@ -110,14 +97,15 @@ class ChatSessionsScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Rename'),
+            ListRow(
+              icon: CupertinoIcons.pencil,
+              title: 'Rename',
               onTap: () => Navigator.of(ctx).pop('rename'),
             ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Delete'),
+            ListRow(
+              icon: CupertinoIcons.trash,
+              title: 'Delete',
+              destructive: true,
               onTap: () => Navigator.of(ctx).pop('delete'),
             ),
           ],

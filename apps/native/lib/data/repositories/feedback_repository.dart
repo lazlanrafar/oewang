@@ -1,7 +1,8 @@
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
 
-enum FeedbackType { bug, featureRequest, other }
+/// [report] flags an assistant answer (Google Play's generative AI policy).
+enum FeedbackType { bug, featureRequest, other, report }
 
 abstract class FeedbackRepository {
   /// `POST /v1/feedback` (FB-1). Identity comes from the JWT; the API takes

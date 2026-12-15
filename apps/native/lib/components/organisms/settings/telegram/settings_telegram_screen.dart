@@ -54,7 +54,7 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
     final palette = context.palette;
     final textStyle = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 14,
+      fontSize: OewangFonts.body,
     );
 
     return Scaffold(
@@ -103,7 +103,7 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
                       vm.error!.message,
                       style: OewangFonts.sans(
                         color: OewangColors.coral,
-                        fontSize: 13,
+                        fontSize: OewangFonts.footnote,
                       ),
                     ),
                   ],

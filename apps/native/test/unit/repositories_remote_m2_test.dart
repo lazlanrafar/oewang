@@ -12,6 +12,7 @@ import 'package:oewang/data/repositories_remote/budgets_repository_remote.dart';
 import 'package:oewang/data/repositories_remote/categories_repository_remote.dart';
 import 'package:oewang/data/repositories_remote/feedback_repository_remote.dart';
 import 'package:oewang/data/repositories_remote/overview_repository_remote.dart';
+import 'package:oewang/data/repositories_remote/rates_repository_remote.dart';
 import 'package:oewang/data/repositories_remote/users_repository_remote.dart';
 import 'package:oewang/data/repositories_remote/wallet_groups_repository_remote.dart';
 import 'package:oewang/data/repositories_remote/wallets_repository_remote.dart';
@@ -77,6 +78,19 @@ Map<String, dynamic> _walletView({String balance = '125000.5000'}) => {
 };
 
 void main() {
+  test('FX-2 rates read /v1/fx/currencies as exact decimals', () async {
+    final stub = _Stub(
+      (_) => [
+        {'currency_code': 'IDR', 'home_code': 'IDR', 'rate': '1.00000000'},
+        {'currency_code': 'USD', 'home_code': 'IDR', 'rate': '16834.50412400'},
+      ],
+    );
+    final rates = _ok(await RatesRepositoryRemote(_client(stub)).rates());
+    expect(stub.sent.single.path, '/fx/currencies');
+    expect(rates['USD'], Decimal.parse('16834.504124'));
+    expect(rates['IDR'], Decimal.one);
+  });
+
   group('MOB-4 wallets on /v1/wallets', () {
     test('maps a WalletView, balance exact', () async {
       final stub = _Stub((_) => [_walletView()]);

@@ -73,8 +73,11 @@ class _CalendarGrid extends StatelessWidget {
   List<DateTime> _gridDays() {
     final first = DateTime(month.year, month.month);
     final leading = first.weekday % 7;
-    final start = first.subtract(Duration(days: leading));
-    return [for (var i = 0; i < 42; i++) start.add(Duration(days: i))];
+    // Calendar days, not Durations: across a DST change a day is not 24h.
+    return [
+      for (var i = 0; i < 42; i++)
+        DateTime(month.year, month.month, 1 - leading + i),
+    ];
   }
 
   @override
@@ -101,7 +104,7 @@ class _CalendarGrid extends StatelessWidget {
                             : (i == 6
                                   ? OewangColors.blue
                                   : palette.mutedForeground),
-                        fontSize: 12,
+                        fontSize: OewangFonts.small,
                       ),
                     ),
                   ),
@@ -188,7 +191,7 @@ class _DayCell extends StatelessWidget {
               _dayLabel(),
               style: OewangFonts.sans(
                 color: isToday ? palette.background : labelColor,
-                fontSize: 12,
+                fontSize: OewangFonts.small,
                 fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
@@ -197,12 +200,18 @@ class _DayCell extends StatelessWidget {
           if (totals != null && !totals!.income.isZero)
             Text(
               _formatShort(totals!.income),
-              style: OewangFonts.currency(color: tx.income, fontSize: 10),
+              style: OewangFonts.currency(
+                color: tx.income,
+                fontSize: OewangFonts.micro,
+              ),
             ),
           if (totals != null && !totals!.expense.isZero)
             Text(
               _formatShort(totals!.expense),
-              style: OewangFonts.currency(color: tx.expense, fontSize: 10),
+              style: OewangFonts.currency(
+                color: tx.expense,
+                fontSize: OewangFonts.micro,
+              ),
             ),
         ],
       ),

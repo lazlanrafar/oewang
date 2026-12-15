@@ -1,11 +1,13 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:oewang/components/molecules/month_picker_bar.dart';
+import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/transactions/transactions_calendar_screen.dart';
 import 'package:oewang/components/organisms/transactions/transactions_daily_screen.dart';
-import 'package:oewang/components/organisms/transactions/transactions_header.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
-import 'package:oewang/components/organisms/transactions/transactions_month_picker_bar.dart';
 import 'package:oewang/components/organisms/transactions/transactions_monthly_screen.dart';
 import 'package:oewang/components/organisms/transactions/transactions_sub_tab_bar.dart';
 import 'package:oewang/components/organisms/transactions/transactions_sub_tab_carousel.dart';
@@ -149,8 +151,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            TransactionsHeader(
-              onSearchTap: () => context.push(AppRoutes.transactionSearch),
+            TabHeader(
+              title: 'Trans.',
+              leading: [
+                TabHeaderAction(
+                  icon: CupertinoIcons.search,
+                  tooltip: 'Search',
+                  onPressed: () => context.push(AppRoutes.transactionSearch),
+                ),
+              ],
             ),
             SubTabBar(
               labels: _labels,
@@ -162,8 +171,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ),
             Divider(height: 1, color: palette.border),
             MonthPickerBar(
-              month: month,
-              yearOnly: yearOnlyMonthBar,
+              label: DateFormat(
+                yearOnlyMonthBar ? 'yyyy' : 'MMM yyyy',
+              ).format(month),
               onPrev: () => _monthPageController.previousPage(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,

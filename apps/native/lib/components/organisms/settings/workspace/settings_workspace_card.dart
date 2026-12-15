@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/press_scale.dart';
@@ -85,7 +86,7 @@ class _Card extends ConsumerWidget {
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  Icons.business_outlined,
+                  CupertinoIcons.briefcase,
                   color: palette.foreground,
                   size: 18,
                 ),
@@ -99,7 +100,7 @@ class _Card extends ConsumerWidget {
                       'Workspace',
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 11,
+                        fontSize: OewangFonts.caption,
                         fontWeight: FontWeight.w500,
                         letterSpacing: 0.4,
                       ),
@@ -109,7 +110,7 @@ class _Card extends ConsumerWidget {
                       ws?.name ?? 'No active workspace',
                       style: OewangFonts.sans(
                         color: palette.foreground,
-                        fontSize: 15,
+                        fontSize: OewangFonts.callout,
                         fontWeight: FontWeight.w500,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -118,13 +119,17 @@ class _Card extends ConsumerWidget {
                       subtitle,
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 12,
+                        fontSize: OewangFonts.small,
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.unfold_more, color: palette.mutedForeground, size: 18),
+              Icon(
+                CupertinoIcons.chevron_up_chevron_down,
+                color: palette.mutedForeground,
+                size: 18,
+              ),
             ],
           ),
         ),

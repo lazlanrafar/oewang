@@ -29,7 +29,8 @@
 		basePath = '/chat',
 		onOpen,
 		onRename,
-		onDelete
+		onDelete,
+		canEdit = true
 	}: {
 		sessions: SessionItem[];
 		activeId?: string | null;
@@ -38,6 +39,8 @@
 		onOpen?: () => void;
 		onRename: (id: string, title: string) => void;
 		onDelete: (id: string) => void;
+		/** Rename and delete need write access; a member only reads. */
+		canEdit?: boolean;
 	} = $props();
 
 	/*
@@ -92,6 +95,7 @@
 				</a>
 				<span class="ml-2 flex shrink-0 items-center gap-1">
 					<span class="text-xs whitespace-nowrap text-[#666] dark:text-[#999]">{session.when}</span>
+					{#if canEdit}
 					<button
 						type="button"
 						class="hover:bg-black/5 dark:hover:bg-white/5 pointer-events-none w-0 overflow-hidden p-1 opacity-0 transition-all duration-200 group-focus-within:pointer-events-auto group-focus-within:w-6 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:w-6 group-hover:opacity-100"
@@ -108,6 +112,7 @@
 					>
 						<Trash2 class="text-muted-foreground hover:text-destructive size-3.5" />
 					</button>
+					{/if}
 				</span>
 			</li>
 		{/each}

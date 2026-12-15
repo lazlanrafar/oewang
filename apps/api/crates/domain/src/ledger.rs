@@ -19,6 +19,9 @@ pub const MONEY_SCALE: u32 = 4;
 /// A rate carries eight, because a weak currency against a strong one needs
 /// them: 1 IDR is 0.00006 USD.
 pub const RATE_SCALE: u32 = 8;
+/// The first amount `numeric(19,4)` cannot store: fifteen digits before the
+/// point.
+pub const MAX_AMOUNT: Decimal = Decimal::from_parts(0xA4C6_8000, 0x0003_8D7E, 0, false, 0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -142,8 +145,14 @@ impl TransactionShape {
     /// Each failure has its own code: the form highlights a different field
     /// for a missing destination than for a missing destination amount.
     pub fn validate(proposed: ProposedShape<'_>) -> Result<Self, AppError> {
-        if proposed.amount <= Decimal::ZERO {
+        // Checked after rounding: "0.00004" rounds to zero, which the
+        // database's CHECK would refuse with a 500.
+        let amount = round_money(proposed.amount);
+        if amount <= Decimal::ZERO {
             return Err(AppError::AmountNotPositive);
+        }
+        if amount >= MAX_AMOUNT {
+            return Err(AppError::AmountTooLarge);
         }
 
         let (to_wallet_id, to_amount) = match proposed.kind {
@@ -157,12 +166,16 @@ impl TransactionShape {
                     return Err(AppError::TransferSameWallet);
                 }
 
-                let to_amount = proposed.to_amount.ok_or(AppError::TransferAmountRequired)?;
+                let to_amount =
+                    round_money(proposed.to_amount.ok_or(AppError::TransferAmountRequired)?);
                 if to_amount <= Decimal::ZERO {
                     return Err(AppError::TransferAmountRequired);
                 }
+                if to_amount >= MAX_AMOUNT {
+                    return Err(AppError::AmountTooLarge);
+                }
 
-                (Some(destination.to_string()), Some(round_money(to_amount)))
+                (Some(destination.to_string()), Some(to_amount))
             }
             TransactionType::Income | TransactionType::Expense => {
                 // Set on a non-transfer is a different mistake from missing on
@@ -181,7 +194,7 @@ impl TransactionShape {
             kind: proposed.kind,
             wallet_id: proposed.wallet_id.to_string(),
             to_wallet_id,
-            amount: round_money(proposed.amount),
+            amount,
             to_amount,
         })
     }
@@ -571,6 +584,47 @@ mod tests {
             .unwrap_err();
             assert!(matches!(error, AppError::AmountNotPositive), "{bad}");
         }
+    }
+
+    #[test]
+    fn should_refuse_an_amount_that_rounds_to_zero() {
+        let error = TransactionShape::validate(ProposedShape {
+            kind: TransactionType::Expense,
+            wallet_id: "w_a",
+            to_wallet_id: None,
+            amount: decimal("0.00004"),
+            to_amount: None,
+        })
+        .unwrap_err();
+        assert!(matches!(error, AppError::AmountNotPositive), "{error:?}");
+    }
+
+    #[test]
+    fn should_refuse_an_amount_numeric_19_4_cannot_hold() {
+        let too_large = |amount: &str, to_amount: &str| {
+            TransactionShape::validate(ProposedShape {
+                kind: TransactionType::Transfer,
+                wallet_id: "w_a",
+                to_wallet_id: Some("w_b"),
+                amount: decimal(amount),
+                to_amount: Some(decimal(to_amount)),
+            })
+        };
+
+        assert!(matches!(
+            too_large("10000000000000000", "1"),
+            Err(AppError::AmountTooLarge)
+        ));
+        assert!(matches!(
+            too_large("1", "1000000000000000"),
+            Err(AppError::AmountTooLarge)
+        ));
+        assert!(matches!(
+            too_large("1", "0.00004"),
+            Err(AppError::TransferAmountRequired)
+        ));
+        too_large("999999999999999.9999", "999999999999999.9999").unwrap();
+        assert_eq!(MAX_AMOUNT, decimal("1000000000000000"));
     }
 
     #[test]

@@ -170,6 +170,7 @@ The SvelteKit server reads these from the process environment.
 |---|---|---|
 | `APP_ENV` | yes | `production`. Without it, a missing pinned key degrades instead of refusing |
 | `PORT` | no | adapter-node, defaults to 3000 |
+| `BODY_SIZE_LIMIT` | no | adapter-node's request body cap. The image sets `8M`, because a CSV import posts every row as one form field and adapter-node's own default (512K) refuses a large statement |
 | `HOST_HEADER`, `PROTOCOL_HEADER` | yes | `host` and `x-forwarded-proto`. adapter-node builds each request's URL from them, so `app.oewang.com` and `console.oewang.com` each see their own origin: the host gate (D124) and the form check compare against it. `ORIGIN` is **not** set, because it pins every request to one host and the console would then answer 404 and refuse its own forms. Never `x-forwarded-host`: Traefik trusts Cloudflare's forwarded headers, so a client could send one through Cloudflare and pose as the console host; `Host` is what Cloudflare and Traefik route by |
 | `CONSOLE_HOST` | for the console | `console.oewang.com`. Unset, no host serves the console |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | with `CONSOLE_HOST` | `latoe.cloudflareaccess.com` and the audience tag of the Access application "Oewang Console". Missing either outside development refuses every console request |

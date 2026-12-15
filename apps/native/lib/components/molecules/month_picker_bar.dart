@@ -1,36 +1,34 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 
-/// `< Jan 2026 >` bar used across all Trans sub-tabs.
+/// `< Jan 2026 >` bar: a period label between previous and next chevrons.
+/// Shared by the Trans. sub-tabs (a month or a year) and Stats (a month, a
+/// week range or a year); the caller formats [label].
 class MonthPickerBar extends StatelessWidget {
   const MonthPickerBar({
-    required this.month,
+    required this.label,
     required this.onPrev,
     required this.onNext,
-    this.yearOnly = false,
     super.key,
   });
 
-  final DateTime month;
+  final String label;
   final VoidCallback onPrev;
   final VoidCallback onNext;
-  final bool yearOnly;
 
   @override
   Widget build(BuildContext context) {
     final fg = context.palette.foreground;
-    final label = yearOnly
-        ? DateFormat('yyyy').format(month)
-        : DateFormat('MMM yyyy').format(month);
+    // 44pt: the chevrons' minimum tap target.
     return SizedBox(
-      height: 36,
+      height: 44,
       child: Row(
         children: [
           IconButton(
             onPressed: onPrev,
-            icon: Icon(Icons.chevron_left, color: fg),
+            icon: Icon(CupertinoIcons.chevron_left, color: fg),
           ),
           Expanded(
             child: Center(
@@ -38,7 +36,7 @@ class MonthPickerBar extends StatelessWidget {
                 label,
                 style: OewangFonts.sans(
                   color: fg,
-                  fontSize: 15,
+                  fontSize: OewangFonts.callout,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -46,7 +44,7 @@ class MonthPickerBar extends StatelessWidget {
           ),
           IconButton(
             onPressed: onNext,
-            icon: Icon(Icons.chevron_right, color: fg),
+            icon: Icon(CupertinoIcons.chevron_right, color: fg),
           ),
         ],
       ),

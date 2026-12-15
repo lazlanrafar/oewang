@@ -186,6 +186,36 @@ async fn should_move_the_balance_for_each_type(pool: PgPool) {
     assert_eq!(balance(&pool, &cash).await, decimal("50000"));
 }
 
+/// A same-currency transfer moves one amount: a different `to_amount`
+/// would credit money from nowhere, and a stale one (the AI tool keeps the
+/// old value when only `amount` changes) would make money disappear.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_move_one_amount_on_a_same_currency_transfer(pool: PgPool) {
+    fixture(&pool, "IDR").await;
+    let cash = wallet(&pool, "w_cash", "IDR").await;
+    let bank = wallet(&pool, "w_bank", "IDR").await;
+    let transfer = |amount: &str, to_amount: &str| TransactionInput {
+        kind: TransactionType::Transfer,
+        to_wallet_id: Some(&cash),
+        to_amount: Some(decimal(to_amount)),
+        amount: decimal(amount),
+        ..expense(&bank, "0")
+    };
+
+    let row = service::create(&pool, actor(), transfer("100000", "150000"))
+        .await
+        .unwrap();
+    assert_eq!(row.to_amount, Some(decimal("100000")));
+    assert_eq!(balance(&pool, &bank).await, decimal("-100000"));
+    assert_eq!(balance(&pool, &cash).await, decimal("100000"));
+
+    service::update(&pool, actor(), &row.id, transfer("150000", "100000"), None)
+        .await
+        .unwrap();
+    assert_eq!(balance(&pool, &bank).await, decimal("-150000"));
+    assert_eq!(balance(&pool, &cash).await, decimal("150000"));
+}
+
 /// OPS-1
 #[sqlx::test(migrations = "../../migrations")]
 async fn should_write_the_audit_row_in_the_same_transaction(pool: PgPool) {

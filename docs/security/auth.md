@@ -103,9 +103,11 @@ Unlike the old app, logout really ends the session (D38).
 |---|---|
 | Logout | Revoke the refresh row, clear both cookies |
 | Logout everywhere | Revoke every live row for the user, and end every Telegram link they hold (D85) |
-| Password change or reset | Revoke every live row for the user, and end every Telegram link they hold (D85) |
+| Password change | Revoke every live row for the user, and end every Telegram link they hold (D85). Passkeys stay: the person changing it is signed in and proved the old password |
+| Password reset | The same, and remove every passkey: the reset may be because someone else holds the account, and a passkey they added would sign them back in |
 | Removed from a workspace | Revoke every live row for the user, and end their Telegram link in that workspace |
 | Reuse detected | Revoke the family |
+| Account deleted | Revoke every live row, end every Telegram link, MCP token, passkey and device token, and refuse the user on every session check ([below](#deleting-an-account)) |
 
 The access token still lives up to 15 minutes after revocation, because nothing is checked on a read. That window is the deliberate trade for not hitting the database on every request; writes re-read the membership row, so an access token that outlives a removal cannot write.
 
@@ -115,11 +117,24 @@ Signing up opens a session with no workspace (D109): no `wid`, no `role`, and a 
 
 The app sends every sign-in through `/sync`, which moves a session without a workspace into the first one the user belongs to, or to `/workspace-create`. `hooks.server.ts` reads `wid` from the access token to send a workspace-less session there from any other page. It reads, it does not verify: the API checks the signature on every call and refuses workspace data whatever the app decided.
 
+## Deleting an account
+
+A person deletes their own account from any session, with or without a workspace (AUTH-15, D140): `GET /v1/auth/me/deletion` lists the shared workspaces they own, and `POST /v1/auth/me/delete` does it. The confirmation is the word `DELETE`, exactly, not the password: the owner chose it (D140), and the session already proves who is asking. Both clients offer it: Settings, then Delete account in the app, and `/account/delete` on the web, which works without a workspace and is the link given to Google Play for deleting an account outside the app.
+
+It happens at once, in one transaction, with nothing left for later:
+
+- The user row is soft-deleted (`users.deleted_at`) and anonymised: the email becomes `deleted-{id}@deleted.invalid`, a placeholder that is unique and cannot receive mail, so the real address can register again; the name becomes `Deleted user`; the photo and colours are cleared; the password hash becomes a value no password verifies against.
+- Every refresh token is revoked, every Telegram link, passkey and device token is soft-deleted, and every MCP token (OAuth grants included) is revoked.
+- Memberships are soft-deleted. A workspace the person owns alone is soft-deleted with them; one shared with others is deleted or handed to a member, as the request says for each, and a request missing a decision is refused whole (`WORKSPACE_DECISION_REQUIRED`).
+- One audit row per affected workspace, in the same transaction: `workspace.deleted`, `workspace.ownership_transferred` or `member.left`.
+
+`check_access` treats a deleted user as `UNAUTHENTICATED`, so an access token still inside its 15 minutes stops working on the next request, read or write, and the client signs out rather than showing "disabled". The photo object is removed after the commit; a failure there leaves an unreferenced object and a log line, never a row pointing at nothing. The route shares the credential rate budget (AUTH-6).
+
 ## Passkeys
 
 A second way in, beside the password (AUTH-14, D110). WebAuthn through `webauthn-rs`, with the app's origin from `APP_URL` as the relying party: the browser only ever talks to the app (D5), so the API's own address plays no part.
 
-- **Adding.** From Account, Security. The API starts a registration that requires a resident (discoverable) key and user verification, and excludes the user's existing credentials, so a device that already holds one refuses to make a second. The answer is checked, the credential ID is refused if it was ever registered to any account, and the passkey is stored with an audit row `passkey.added`.
+- **Adding.** From Account, Security. The API starts a registration that requires a resident (discoverable) key and user verification, and excludes the user's existing credentials, so a device that already holds one refuses to make a second. The finish call must carry the account's current password (`current_password`, a 422 field error when wrong), because a passkey outlives the session that added it: without the check, a stolen access token could become a permanent login. Every account has a password, since passkeys are only added once signed in, so there is no passkey-only case to exempt; were one added, it would need a recent sign-in instead, which the access token cannot show today (it carries `iat`, renewed on every refresh, not the time of sign-in). The answer is checked, the credential ID is refused if it was ever registered to any account, and the passkey is stored with an audit row `passkey.added`.
 - **Signing in.** A button on the login page. The API starts a discoverable authentication, so no email is asked for. The answer names its credential and user handle; the passkey row is found by credential ID, the handle must be the one derived for that row's owner, and the signature, user verification and counter are checked. Then a session opens exactly as a password login's does. Every failure answers `INVALID_CREDENTIALS`, and the two routes share the credential rate limit (AUTH-6).
 - **Ceremony state.** The server half of each ceremony is a `passkey_ceremonies` row, claimed once (`used_at`) within five minutes, and claimed before the answer is checked, so a failed answer spends it too. A registration can be claimed only by the user who started it.
 - **User handle.** The first 16 bytes of SHA-256 of the user ID. Nothing on the authenticator names the account, and the same handle for every registration means a second passkey on the same device replaces the first.
@@ -259,11 +274,11 @@ The console (D124, D125, D126) adds a second kind of permission that has nothing
 | Writes, MCP calls, Telegram messages and buttons, the AI service's tool calls | `current_role` | Both |
 | Every new session: sign-up, password, passkey, refresh, switch | `issue_session` | A disabled person. Signing in picks the first workspace that is not suspended, or a suspended one when that is all there is |
 | Choosing a workspace | `switch_workspace` | A suspended workspace |
-| Queued receipts | `receipts::queue::run` | Both; the job waits with its usual backoff |
+| Queued receipts | `receipts::queue::run`, through `require_writer` | Both; the job waits with its usual backoff. A sender since removed (`NOT_A_MEMBER`) or demoted below admin (`INSUFFICIENT_ROLE`) fails the job at once: a retry cannot fix that, and the job must not write in their name |
 
 The answers are `USER_DISABLED` and `WORKSPACE_SUSPENDED`, never `NOT_A_MEMBER`, because both are undone: a Telegram link that read `NOT_A_MEMBER` would unlink for good. Disabling also revokes every refresh token, Telegram link and MCP token in the same transaction, as "sign out everywhere" does, and push stops reaching the person's devices. Suspending revokes nothing. A session already in the workspace keeps refreshing, because its token opens nothing there and refusing the refresh would sign the person out with no word of why; `/v1/auth/me` answers `workspace.suspended: true` with no role, and the app shows the suspended page with a way to another workspace or out. Switching into a suspended workspace is refused.
 
-A statement import checks again after its extraction and before it writes, so one suspended mid-way fails with `WORKSPACE_SUSPENDED` and writes nothing. Not re-checked: the AI model call of a chat turn already streaming completes; its tool calls are refused.
+A statement import checks again after its extraction and before it writes, role included (`require_writer`), so one suspended, removed or demoted mid-way fails with that code and writes nothing. Not re-checked: the AI model call of a chat turn already streaming completes; its tool calls are refused.
 
 Details and the permission matrix: [features/console.md](../features/console.md).
 
@@ -284,7 +299,7 @@ Internal routes are bound to the internal network in deployment and additionally
 
 | Scope | Limit |
 |---|---|
-| Credential routes | 10 requests per 15 minutes per browser address (AUTH-6) |
+| Credential routes | 10 requests per 15 minutes per browser address (AUTH-6). Account deletion counts here too (AUTH-15) |
 | `login`, `register`, `forgot-password` | Also 10 per 15 minutes per email address, each route on its own (D112) |
 | Credential routes, all callers | 1,000 per 15 minutes per source, the backstop (D112) |
 | Authenticated routes | 300 per minute per browser address |

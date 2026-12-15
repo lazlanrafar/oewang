@@ -38,7 +38,7 @@ class DailyGroupHeader extends StatelessWidget {
               group.date.day.toString().padLeft(2, '0'),
               style: OewangFonts.sans(
                 color: palette.foreground,
-                fontSize: 18,
+                fontSize: OewangFonts.titleLarge,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -49,8 +49,8 @@ class DailyGroupHeader extends StatelessWidget {
             child: Text(
               weekday,
               style: OewangFonts.sans(
-                color: Colors.white,
-                fontSize: 11,
+                color: OewangColors.onFill,
+                fontSize: OewangFonts.caption,
                 fontWeight: FontWeight.w500,
               ),
             ),

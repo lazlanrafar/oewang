@@ -56,9 +56,16 @@ function isPublic(pathname: string): boolean {
 
 /**
  * Routes a signed-in person may see before they have a workspace (D109):
- * the check page, creating one, joining one by invitation, signing out.
+ * the check page, creating one, joining one by invitation, signing out, and
+ * deleting the account (AUTH-15), which needs no workspace to do.
  */
-const ONBOARDING_PREFIXES = ['/sync', '/workspace-create', '/accept-invite', '/logout'];
+const ONBOARDING_PREFIXES = [
+	'/sync',
+	'/workspace-create',
+	'/accept-invite',
+	'/logout',
+	'/account/delete'
+];
 
 function isOnboarding(pathname: string): boolean {
 	return ONBOARDING_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -131,12 +138,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 					accessToken = session.access_token;
 				}
 			} catch (error) {
-				// A refused refresh means revoked, expired or reused. All three
-				// end the same way: sign in again.
-				if (error instanceof ApiError) {
+				if (!(error instanceof ApiError)) throw error;
+				// Revoked, expired or reused is a 401, and a session whose workspace
+				// dropped the user is NOT_A_MEMBER: both end in signing in again.
+				// Anything else (a 5xx, a rate limit, a crypto hiccup) is transient,
+				// so the cookies stay and the next request tries again.
+				if (
+					(error.status === 401 && !error.code.startsWith('CRYPTO_')) ||
+					error.code === 'NOT_A_MEMBER'
+				) {
 					clearSession(cookies);
-				} else {
-					throw error;
 				}
 			}
 		}

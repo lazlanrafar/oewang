@@ -60,15 +60,15 @@ def _replace_headers(scope: Scope, changes: dict[bytes, bytes | None]) -> None:
 
 
 async def _read_body(receive: Receive) -> bytes:
-    body = b""
+    chunks: list[bytes] = []
     while True:
         message = await receive()
         if message["type"] != "http.request":
             break
-        body += message.get("body", b"")
+        chunks.append(message.get("body", b""))
         if not message.get("more_body", False):
             break
-    return body
+    return b"".join(chunks)
 
 
 def _replay(body: bytes, receive: Receive) -> Receive:
@@ -109,7 +109,8 @@ class ServiceKeyMiddleware:
             return await self.app(scope, receive, send)
 
         offered = header(scope, HEADER_API_KEY)
-        if not hmac.compare_digest(offered, self.api_key):
+        # Bytes: compare_digest raises on a str holding a non-ASCII character.
+        if not hmac.compare_digest(offered.encode("utf-8"), self.api_key.encode("utf-8")):
             response = error_response(
                 "UNAUTHORIZED",
                 "a valid x-api-key is required",

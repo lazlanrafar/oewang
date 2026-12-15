@@ -54,8 +54,10 @@ class PayDebtViewModel extends ChangeNotifier {
 
   bool get needsRate => wallet != null && wallet!.currency != debt.currency;
 
-  Decimal? get rate =>
-      needsRate ? Decimal.tryParse(rateField.text.trim()) : null;
+  /// The Indonesian decimal pad types a comma; the API reads a point.
+  Decimal? get rate => needsRate
+      ? Decimal.tryParse(rateField.text.trim().replaceAll(',', '.'))
+      : null;
 
   /// What leaves or reaches the wallet, in its currency, for the preview.
   Decimal? get walletAmount {
@@ -84,11 +86,18 @@ class PayDebtViewModel extends ChangeNotifier {
     rateField.clear();
     notifyListeners();
     if (!needsRate) return;
-    final res = await _rates.rates(base: debt.currency);
-    final r = res.fold((m) => m[value!.currency], (_) => null);
+    final res = await _rates.rates();
+    if (_disposed) return;
+    // Both rates are against the workspace currency: debt over wallet.
+    final r = res.fold((m) {
+      final from = m[debt.currency];
+      final to = m[value!.currency];
+      if (from == null || to == null || to == Decimal.zero) return null;
+      return (from / to).toDecimal(scaleOnInfinitePrecision: 8);
+    }, (_) => null);
     // Prefill only: a rate the person typed meanwhile wins.
     if (r != null && rateField.text.isEmpty && wallet == value) {
-      rateField.text = Decimal.parse(r.toStringAsFixed(8)).toString();
+      rateField.text = r.toString();
       notifyListeners();
     }
   }

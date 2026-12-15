@@ -204,7 +204,7 @@ pub async fn change_password(
 
 /// Where a user's photo lives. Under the user, not a workspace: a person has
 /// one face in every workspace they belong to.
-fn avatar_key(user_id: &str) -> String {
+pub(crate) fn avatar_key(user_id: &str) -> String {
     format!("usr/{user_id}/avatar")
 }
 

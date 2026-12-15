@@ -328,6 +328,9 @@ pub async fn pump<S: EventSource>(
         }
 
         if event.name == "error" {
+            // A turn that fails after the model ran still spent its tokens,
+            // and the plan limit counts them (D128).
+            usage = payload(&event).get("usage").cloned();
             persist(
                 &meter,
                 &pool,

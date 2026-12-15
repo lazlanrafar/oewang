@@ -112,7 +112,7 @@ class _MonthRow extends StatelessWidget {
                 monthLabel,
                 style: OewangFonts.sans(
                   color: palette.foreground,
-                  fontSize: 18,
+                  fontSize: OewangFonts.titleLarge,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -120,7 +120,7 @@ class _MonthRow extends StatelessWidget {
                 rangeLabel,
                 style: OewangFonts.sans(
                   color: palette.mutedForeground,
-                  fontSize: 11,
+                  fontSize: OewangFonts.caption,
                 ),
               ),
             ],
@@ -136,7 +136,7 @@ class _MonthRow extends StatelessWidget {
                 'Total ${(income - expense).format()}',
                 style: OewangFonts.sans(
                   color: palette.mutedForeground,
-                  fontSize: 11,
+                  fontSize: OewangFonts.caption,
                 ),
               ),
             ],
@@ -188,7 +188,7 @@ class _BucketRow extends StatelessWidget {
                 bucket.net.format(),
                 style: OewangFonts.sans(
                   color: palette.mutedForeground,
-                  fontSize: 11,
+                  fontSize: OewangFonts.caption,
                 ),
               ),
             ],

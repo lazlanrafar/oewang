@@ -29,6 +29,7 @@ import 'dart:async';
 import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -370,7 +371,7 @@ void main() {
     // 2c. A transaction on both.
     router.go(AppRoutes.trans);
     await waitFor(tester, find.text('Trans.'));
-    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.tap(find.byIcon(CupertinoIcons.add).last);
     await waitFor(tester, find.byType(AmountKeypad));
     await keypad(tester, '25000');
     await pick(tester, categoryName);

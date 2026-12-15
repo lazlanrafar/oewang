@@ -36,7 +36,7 @@ class TransactionRow extends StatelessWidget {
 
     final categoryStyle = OewangFonts.sans(
       color: palette.foreground,
-      fontSize: 12,
+      fontSize: OewangFonts.small,
       fontWeight: FontWeight.w500,
     );
 
@@ -84,7 +84,7 @@ class TransactionRow extends StatelessWidget {
                       color: description.isNotEmpty
                           ? palette.foreground
                           : palette.mutedForeground,
-                      fontSize: 14,
+                      fontSize: OewangFonts.body,
                     ),
                   ),
                   if (walletName.isNotEmpty) ...[
@@ -95,7 +95,7 @@ class TransactionRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 12,
+                        fontSize: OewangFonts.small,
                       ),
                     ),
                   ],
@@ -118,7 +118,7 @@ class TransactionRow extends StatelessWidget {
                   MoneyText(
                     amount: matched,
                     color: palette.mutedForeground,
-                    fontSize: 11,
+                    fontSize: OewangFonts.caption,
                     textAlign: TextAlign.right,
                   ),
               ],

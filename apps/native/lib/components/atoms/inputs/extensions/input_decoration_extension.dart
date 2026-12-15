@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/input_variant.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -12,7 +14,10 @@ extension InputDecorationVariant on InputDecoration {
     OewangPalette palette, {
     Widget? suffixIcon,
   }) {
-    final hint = OewangFonts.sans(color: palette.mutedForeground, fontSize: 14);
+    final hint = OewangFonts.sans(
+      color: palette.mutedForeground,
+      fontSize: OewangFonts.callout,
+    );
 
     switch (variant) {
       case InputVariant.underline:
@@ -25,14 +30,14 @@ extension InputDecorationVariant on InputDecoration {
           suffixIcon: suffixIcon,
           filled: true,
           fillColor: palette.background,
-          // Dense + v8 so a text row matches the `Text`-based currency/date/
-          // select rows (which also pad v8).
+          // Same padding as the `Text`-based currency/date/select rows, so a
+          // text row lines up with them.
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          contentPadding: underlineValuePadding,
           border: border,
           enabledBorder: border,
           focusedBorder: border.copyWith(
-            borderSide: BorderSide(color: palette.foreground),
+            borderSide: const BorderSide(color: DrawerMetrics.active),
           ),
         );
       case InputVariant.outlined:

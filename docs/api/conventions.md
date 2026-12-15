@@ -83,7 +83,7 @@ Validation error, with per-field detail:
 }
 ```
 
-An error may also carry `details`, an object, when the client needs more than a message to act on it. Two codes have one: `STALE`, where `details.current` is the row as it reads now, or `null` when it is deleted (D115), and `FEATURE_NOT_IN_PLAN`, where `details.feature` is the feature's key (PLN-7). The key is absent on every other error.
+An error may also carry `details`, an object, when the client needs more than a message to act on it. Three codes have one: `STALE`, where `details.current` is the row as it reads now, or `null` when it is deleted (D115), `FEATURE_NOT_IN_PLAN`, where `details.feature` is the feature's key (PLN-7), and `WORKSPACE_DECISION_REQUIRED`, where `details.workspace_ids` lists the workspaces still waiting for a decision (AUTH-15). The key is absent on every other error.
 
 The web app maps `code` to a dictionary key and renders that. It never renders `message` directly to the user (UI-1). `message` and `hint` exist for developers, logs and agents.
 
@@ -143,6 +143,9 @@ Codes are stable, SCREAMING_SNAKE_CASE, and never reused for a different meaning
 | `CONSOLE_ROLE_IN_USE` | 409 | Deleting a console role someone still holds (CSL-12) |
 | `PLAN_IN_USE` | 409 | Deleting a plan a workspace still holds, deleted workspaces included (PLN-2) |
 | `CONSOLE_FORBIDDEN` | 403 | The caller has no live console role, or their role lacks the permission the console route checks (CSL-2, D126) |
+| `DELETE_CONFIRMATION_REQUIRED` | 422 | Deleting the account without `confirm` exactly `DELETE` (AUTH-15) |
+| `WORKSPACE_DECISION_REQUIRED` | 422 | Deleting the account while owning a shared workspace the request has no decision for; `details.workspace_ids` names them (AUTH-15) |
+| `INVALID_TRANSFER_TARGET` | 422 | Deleting the account with a transfer to someone who is not another live member of that workspace (AUTH-15) |
 | `FEATURE_NOT_IN_PLAN` | 403 | The workspace's plan does not include the feature this entry point starts; `details.feature` names it (`chat`, `telegram`, `receipt_scan`, `statement_import`, `mcp`, `vault`). Reads of what it already made still answer (PLN-6, D128, [plans](../features/plans.md#features)) |
 
 ### Validation and general
@@ -196,7 +199,8 @@ Codes are stable, SCREAMING_SNAKE_CASE, and never reused for a different meaning
 | `MCP_TOKEN_INVALID` | 401 | An MCP token that is unknown, revoked or expired (D106) |
 | `FX_RATE_UNAVAILABLE` | 503 | No rate could be resolved: the source did not answer and no cached rate has ever existed for this pair. The user may still enter one by hand (TXN-22) |
 | `RESET_TOKEN_INVALID` | 404 | Unknown, expired or already used password reset token |
-| `AMOUNT_NOT_POSITIVE` | 422 | `amount` is zero or negative (TXN-2) |
+| `AMOUNT_NOT_POSITIVE` | 422 | `amount` is zero or negative after rounding to four places (TXN-2) |
+| `AMOUNT_TOO_LARGE` | 422 | `amount` or `to_amount` is 10^15 or more, which `numeric(19,4)` cannot store |
 | `IMPORT_JOB_NOT_FOUND` | 404 | Unknown import job |
 
 ### Files

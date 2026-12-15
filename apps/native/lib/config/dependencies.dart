@@ -433,6 +433,7 @@ class SessionController extends Notifier<AsyncValue<Session?>> {
   /// Runs the `/sync` check (D109) on a fresh session and makes it current.
   /// Returns the error to show, or null.
   Future<AppError?> enter(Session session) async {
+    await ref.read(appDatabaseProvider).signedIn(session.userId);
     final synced = await syncWorkspace(
       session,
       auth: ref.read(authRepositoryProvider),
@@ -475,10 +476,20 @@ class SessionController extends Notifier<AsyncValue<Session?>> {
     await ref.read(appDatabaseProvider).wipe();
   }
 
-  /// The tokens are already gone (a refused refresh).
+  /// The account was deleted and every token with it. Unlike [clear],
+  /// nothing goes to the API (it would only answer 401), and the queue goes
+  /// too: no one can sign in to replay it.
+  Future<void> accountDeleted() async {
+    await ref.read(secureStorageProvider).clear();
+    state = const AsyncValue.data(null);
+    await ref.read(appDatabaseProvider).wipe();
+  }
+
+  /// The tokens are already gone (a refused refresh). The queue is kept for
+  /// the same user's next sign-in; another user's sign-in drops it.
   void signedOut() {
     state = const AsyncValue.data(null);
-    unawaited(ref.read(appDatabaseProvider).wipe());
+    unawaited(ref.read(appDatabaseProvider).wipeCache());
   }
 }
 

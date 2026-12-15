@@ -22,9 +22,11 @@ abstract class PasskeysRepository {
   Future<Result<PasskeyCeremony, AppError>> registerStart();
 
   /// `POST /v1/auth/passkeys/register/finish`, unnamed: the API names it,
-  /// as it does for the web.
+  /// as it does for the web. [currentPassword] is required (D142); a wrong
+  /// one is a 422 on `current_password` and uses up the ceremony.
   Future<Result<void, AppError>> registerFinish(
     String ceremonyId,
     Map<String, dynamic> credential,
+    String currentPassword,
   );
 }

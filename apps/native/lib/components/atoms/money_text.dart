@@ -10,7 +10,7 @@ class MoneyText extends StatelessWidget {
   const MoneyText({
     required this.amount,
     this.color,
-    this.fontSize = 13,
+    this.fontSize = OewangFonts.footnote,
     this.fontWeight = FontWeight.w400,
     this.textAlign,
     super.key,

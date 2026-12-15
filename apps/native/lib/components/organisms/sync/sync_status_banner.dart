@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/organisms/sync/sync_issues_sheet.dart';
 import 'package:oewang/config/dependencies.dart';
-import 'package:oewang/core/theme/oewang_palette.dart';
-import 'package:oewang/core/theme/oewang_typography.dart';
 
 String _changes(int n) => '$n change${n == 1 ? '' : 's'}';
 
@@ -17,7 +16,6 @@ class SyncStatusBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(syncStatusProvider);
     if (s.isIdle) return const SizedBox.shrink();
-    final palette = context.palette;
     final issues = s.failed + s.conflicts;
     final title = switch ((s.online, s.pending)) {
       (false, 0) => 'Offline',
@@ -32,30 +30,16 @@ class SyncStatusBanner extends ConsumerWidget {
 
     return Semantics(
       liveRegion: true,
-      child: Material(
-        color: palette.background,
-        child: ListTile(
-          dense: true,
-          leading: Icon(
-            issues > 0
-                ? Icons.sync_problem_outlined
-                : s.online
-                ? Icons.cloud_upload_outlined
-                : Icons.cloud_off_outlined,
-            color: palette.mutedForeground,
-          ),
-          title: Text(
-            title,
-            style: OewangFonts.sans(color: palette.foreground),
-          ),
-          subtitle: issues == 0
-              ? null
-              : Text(
-                  '$subtitle. Tap to review',
-                  style: OewangFonts.sans(color: palette.mutedForeground),
-                ),
-          onTap: issues == 0 ? null : () => SyncIssuesSheet.show(context),
-        ),
+      child: ListRow(
+        dense: true,
+        icon: issues > 0
+            ? CupertinoIcons.exclamationmark_triangle
+            : s.online
+            ? CupertinoIcons.cloud_upload
+            : CupertinoIcons.wifi_slash,
+        title: title,
+        subtitle: issues == 0 ? null : '$subtitle. Tap to review',
+        onTap: issues == 0 ? null : () => SyncIssuesSheet.show(context),
       ),
     );
   }

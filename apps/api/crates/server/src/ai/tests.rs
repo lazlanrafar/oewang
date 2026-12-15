@@ -556,6 +556,45 @@ async fn should_store_the_assistant_message_when_the_stream_ends(pool: PgPool) {
     assert_eq!(done["usage"]["output"], json!(4));
 }
 
+/// D128: a turn that fails after the model ran still spent its tokens, and
+/// the AI service sends them on the `error` event.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_record_the_tokens_of_a_turn_that_ends_in_an_error(pool: PgPool) {
+    fixture(&pool).await;
+    let session = service::create(&pool, actor(), None).await.unwrap();
+    let (sender, _receiver) = mpsc::channel::<Frame>(16);
+
+    let events = Scripted::new(vec![
+        ("token", json!({ "text": "Let me" })),
+        (
+            "error",
+            json!({ "code": "AI_UNAVAILABLE", "usage": { "input": 30, "output": 2 } }),
+        ),
+    ]);
+
+    stream::pump(
+        events,
+        sender,
+        pool.clone(),
+        WORKSPACE.to_string(),
+        session.id.clone(),
+        Sealer::new(None),
+        STREAM_DEADLINE,
+        None,
+        crate::usage::TurnMeter::for_channel(USER, "web"),
+    )
+    .await;
+
+    let tokens: i64 = sqlx::query_scalar(
+        "SELECT (input_tokens + output_tokens)::bigint FROM ai_usage WHERE workspace_id = $1",
+    )
+    .bind(WORKSPACE)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(tokens, 32);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn should_store_the_words_either_side_of_a_tool_as_two_paragraphs(pool: PgPool) {
     fixture(&pool).await;
@@ -1103,6 +1142,50 @@ mod saved_without_a_turn {
             .await
             .unwrap();
         response.status().as_u16()
+    }
+
+    /// A member reads the workspace's chats; renaming or deleting one is a
+    /// write, refused below admin like every other.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_refuse_a_member_renaming_or_deleting_a_chat(pool: PgPool) {
+        let (_, ours, _) = setup(&pool).await;
+        let app = Router::new()
+            .route(
+                "/v1/ai/sessions/{id}",
+                axum::routing::patch(handler::rename_session).delete(handler::delete_session),
+            )
+            .with_state(test_support::state(pool.clone(), test_support::NOWHERE));
+        let send = |method: &str, user: &str, role: Role| {
+            let secret = test_support::config().jwt_secret;
+            let ttl = std::time::Duration::from_secs(60);
+            let bearer = token::issue_access_token(&secret, user, Some((WORKSPACE, role)), ttl)
+                .unwrap()
+                .token;
+            app.clone().oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(format!("/v1/ai/sessions/{ours}"))
+                    .header("authorization", format!("Bearer {bearer}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({ "title": "Mine" }).to_string()))
+                    .unwrap(),
+            )
+        };
+        let status = |response: axum::response::Response| response.status().as_u16();
+
+        assert_eq!(
+            status(send("PATCH", MEMBER, Role::Member).await.unwrap()),
+            403
+        );
+        assert_eq!(
+            status(send("DELETE", MEMBER, Role::Member).await.unwrap()),
+            403
+        );
+        assert_eq!(status(send("PATCH", USER, Role::Owner).await.unwrap()), 200);
+        assert_eq!(
+            status(send("DELETE", USER, Role::Owner).await.unwrap()),
+            204
+        );
     }
 
     #[sqlx::test(migrations = "../../migrations")]

@@ -83,4 +83,13 @@ void main() {
       },
     );
   });
+
+  test('closing the form before the groups load does not throw', () async {
+    AccountFormViewModel(
+      wallets: WalletsRepositoryFake(),
+      groups: WalletGroupsRepositoryFake(),
+    ).dispose();
+    // The groups answer after dispose; notifying then would throw.
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+  });
 }

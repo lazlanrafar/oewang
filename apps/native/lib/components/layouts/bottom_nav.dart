@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -20,11 +21,11 @@ class OewangBottomNav extends StatelessWidget {
   final DateTime? _month;
 
   static const List<_NavItem> _items = [
-    _NavItem(label: 'Trans', icon: Icons.menu_book_outlined),
-    _NavItem(label: 'Debt', icon: Icons.handshake_outlined),
-    _NavItem(label: 'Stats', icon: Icons.bar_chart),
-    _NavItem(label: 'Accounts', icon: Icons.savings_outlined),
-    _NavItem(label: 'More', icon: Icons.more_horiz),
+    _NavItem(label: 'Trans', icon: CupertinoIcons.book),
+    _NavItem(label: 'Debt', icon: CupertinoIcons.arrow_right_arrow_left_circle),
+    _NavItem(label: 'Stats', icon: CupertinoIcons.chart_bar),
+    _NavItem(label: 'Accounts', icon: CupertinoIcons.creditcard),
+    _NavItem(label: 'More', icon: CupertinoIcons.ellipsis),
   ];
 
   @override
@@ -99,7 +100,13 @@ class _NavButton extends StatelessWidget {
             children: [
               Icon(item.icon, color: color, size: 22),
               const SizedBox(height: 2),
-              Text(label, style: OewangFonts.sans(color: color, fontSize: 11)),
+              Text(
+                label,
+                style: OewangFonts.sans(
+                  color: color,
+                  fontSize: OewangFonts.caption,
+                ),
+              ),
             ],
           ),
         ),

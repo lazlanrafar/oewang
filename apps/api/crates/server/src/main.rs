@@ -322,6 +322,9 @@ fn protected_routes(state: AppState) -> Router<AppState> {
             get(auth::handler::me).patch(auth::handler::update_profile),
         )
         .route("/v1/auth/me/colors", put(auth::handler::update_colors))
+        // Deleting the account (AUTH-15, D140): a person's, so any session.
+        .route("/v1/auth/me/deletion", get(auth::handler::deletion_plan))
+        .route("/v1/auth/me/delete", post(auth::handler::delete_account))
         .route(
             "/v1/auth/me/avatar",
             get(auth::handler::get_avatar)

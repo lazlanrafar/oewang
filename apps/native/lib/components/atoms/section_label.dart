@@ -22,7 +22,7 @@ class SectionLabel extends StatelessWidget {
             label,
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 12,
+              fontSize: OewangFonts.small,
             ),
           ),
         ),

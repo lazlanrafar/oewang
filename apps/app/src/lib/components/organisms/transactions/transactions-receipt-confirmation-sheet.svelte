@@ -23,7 +23,7 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-	import { formatMoney } from '$lib/money.js';
+	import { currencyDigits, formatMoney } from '$lib/money.js';
 	import {
 		correctionFor,
 		fieldFlag,
@@ -217,7 +217,12 @@
 						<Label for="receipt-total" class={labelClass}>{t('receipt.total')}</Label>
 						{@render mark('total')}
 					</div>
-					<CurrencyInput id="receipt-total" bind:value={form.total} symbol={form.currency} />
+					<CurrencyInput
+						id="receipt-total"
+						bind:value={form.total}
+						symbol={form.currency}
+						decimals={currencyDigits(form.currency)}
+					/>
 					{@render readAs('total')}
 					{#if fieldErrors?.amount}
 						<p class="text-destructive text-xs">{fieldErrors.amount}</p>
@@ -247,7 +252,12 @@
 						<Label for="receipt-subtotal" class={labelClass}>{t('receipt.subtotal')}</Label>
 						{@render mark('subtotal')}
 					</div>
-					<CurrencyInput id="receipt-subtotal" bind:value={form.subtotal} symbol={form.currency} />
+					<CurrencyInput
+						id="receipt-subtotal"
+						bind:value={form.subtotal}
+						symbol={form.currency}
+						decimals={currencyDigits(form.currency)}
+					/>
 					{@render readAs('subtotal')}
 				</div>
 
@@ -256,7 +266,12 @@
 						<Label for="receipt-tax" class={labelClass}>{t('receipt.tax')}</Label>
 						{@render mark('tax')}
 					</div>
-					<CurrencyInput id="receipt-tax" bind:value={form.tax} symbol={form.currency} />
+					<CurrencyInput
+						id="receipt-tax"
+						bind:value={form.tax}
+						symbol={form.currency}
+						decimals={currencyDigits(form.currency)}
+					/>
 					{@render readAs('tax')}
 				</div>
 			</div>

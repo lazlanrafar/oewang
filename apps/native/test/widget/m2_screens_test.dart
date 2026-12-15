@@ -1,7 +1,9 @@
 import 'package:decimal/decimal.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/organisms/budgets/budgets_setting_screen.dart';
 import 'package:oewang/components/organisms/categories/categories_list_screen.dart';
 import 'package:oewang/components/organisms/settings/currency/settings_main_currency_screen.dart';
@@ -78,8 +80,8 @@ void main() {
     testWidgets('MOB-5 an admin gets add and edit', (tester) async {
       await _pump(tester, 'admin', const WalletsScreen());
       expect(find.text('Cash'), findsWidgets);
-      expect(find.byIcon(Icons.add), findsOneWidget);
-      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.add), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.pencil), findsOneWidget);
     });
 
     testWidgets('MOB-5 a member reads the list with no write control', (
@@ -87,9 +89,9 @@ void main() {
     ) async {
       await _pump(tester, 'member', const WalletsScreen());
       expect(find.text('Cash'), findsWidgets);
-      expect(find.byIcon(Icons.add), findsNothing);
-      expect(find.byIcon(Icons.edit_outlined), findsNothing);
-      final row = tester.widget<ListTile>(find.byType(ListTile).first);
+      expect(find.byIcon(CupertinoIcons.add), findsNothing);
+      expect(find.byIcon(CupertinoIcons.pencil), findsNothing);
+      final row = tester.widget<ListRow>(find.byType(ListRow).first);
       expect(row.onTap, isNull);
     });
 
@@ -140,9 +142,9 @@ void main() {
         'admin',
         const CategoryListScreen(type: CategoryType.expense),
       );
-      expect(find.byIcon(Icons.add), findsOneWidget);
-      expect(find.byIcon(Icons.remove_circle), findsWidgets);
-      expect(find.byIcon(Icons.drag_handle), findsWidgets);
+      expect(find.byIcon(CupertinoIcons.add), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.minus_circle_fill), findsWidgets);
+      expect(find.byIcon(CupertinoIcons.line_horizontal_3), findsWidgets);
     });
 
     testWidgets('MOB-5 a member sees the list only', (tester) async {
@@ -151,10 +153,10 @@ void main() {
         'member',
         const CategoryListScreen(type: CategoryType.expense),
       );
-      expect(find.byIcon(Icons.add), findsNothing);
-      expect(find.byIcon(Icons.remove_circle), findsNothing);
-      expect(find.byIcon(Icons.drag_handle), findsNothing);
-      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      expect(find.byIcon(CupertinoIcons.add), findsNothing);
+      expect(find.byIcon(CupertinoIcons.minus_circle_fill), findsNothing);
+      expect(find.byIcon(CupertinoIcons.line_horizontal_3), findsNothing);
+      expect(find.byIcon(CupertinoIcons.pencil), findsNothing);
     });
   });
 
@@ -169,7 +171,7 @@ void main() {
 
     testWidgets('MOB-5 a member gets no add and no swipe', (tester) async {
       await _pump(tester, 'member', const BudgetSettingScreen());
-      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.byIcon(CupertinoIcons.add), findsNothing);
       expect(find.byType(Dismissible), findsNothing);
     });
   });

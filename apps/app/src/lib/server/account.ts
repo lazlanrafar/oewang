@@ -176,6 +176,32 @@ export function logoutEverywhere(token?: string) {
 	return api<null>({ method: 'POST', path: '/v1/auth/logout-all', token });
 }
 
+// ------------------------------------------------------- account deletion
+
+export type DeletionMember = { user_id: string; name: string | null; email: string; role: Role };
+
+/** A workspace the caller owns that someone else still uses: it needs a decision. */
+export type DeletionWorkspace = { id: string; name: string; members: DeletionMember[] };
+
+export type WorkspaceDecision =
+	| { id: string; action: 'delete' }
+	| { id: string; action: 'transfer'; to_user_id: string };
+
+/** What deleting would ask about (AUTH-15). Works with or without a workspace. */
+export function readDeletionPlan(token?: string) {
+	return api<{ workspaces: DeletionWorkspace[] }>({ path: '/v1/auth/me/deletion', token });
+}
+
+/** Anonymise the caller and end every token of theirs, at once (AUTH-15). */
+export function deleteAccount(confirm: string, workspaces: WorkspaceDecision[], token?: string) {
+	return api<null>({
+		method: 'POST',
+		path: '/v1/auth/me/delete',
+		body: { confirm, workspaces },
+		token
+	});
+}
+
 // ------------------------------------------------------------- passkeys
 
 export function listPasskeys(token?: string) {
@@ -187,7 +213,7 @@ export function startPasskeyRegistration(token?: string) {
 }
 
 export function finishPasskeyRegistration(
-	body: { ceremony_id: string; name: string | null; credential: unknown },
+	body: { ceremony_id: string; name: string | null; credential: unknown; current_password: string },
 	token?: string
 ) {
 	return api<PasskeyItem>({

@@ -61,6 +61,17 @@ pub enum AppError {
     /// the feature, so the answer can name it (PLN-7).
     #[error("the workspace's plan does not include {}", .0.key())]
     FeatureNotInPlan(Feature),
+    /// Deleting an account needs `confirm` to be exactly `DELETE` (AUTH-15).
+    #[error("type DELETE to confirm deleting the account")]
+    DeleteConfirmationRequired,
+    /// The account owns workspaces other members still use, and the request
+    /// did not say what happens to them (AUTH-15). Carries their ids.
+    #[error("decide what happens to each shared workspace you own")]
+    WorkspaceDecisionRequired(Vec<String>),
+    /// A transfer named someone who is not another live member of that
+    /// workspace (AUTH-15).
+    #[error("the new owner must be another member of that workspace")]
+    InvalidTransferTarget,
 
     // -- validation and general
     #[error("validation failed")]
@@ -99,6 +110,9 @@ pub enum AppError {
     TransferAmountRequired,
     #[error("amount must be greater than zero")]
     AmountNotPositive,
+    /// At or above 10^15, which `numeric(19,4)` cannot hold.
+    #[error("amount is too large")]
+    AmountTooLarge,
     /// A create's client `id` names a row the caller cannot have: another
     /// workspace's, or another kind's. Never says which (D114).
     #[error("id already taken")]
@@ -240,6 +254,9 @@ impl AppError {
             ConsoleRoleInUse => "CONSOLE_ROLE_IN_USE",
             PlanInUse => "PLAN_IN_USE",
             FeatureNotInPlan(_) => "FEATURE_NOT_IN_PLAN",
+            DeleteConfirmationRequired => "DELETE_CONFIRMATION_REQUIRED",
+            WorkspaceDecisionRequired(_) => "WORKSPACE_DECISION_REQUIRED",
+            InvalidTransferTarget => "INVALID_TRANSFER_TARGET",
             ResetTokenInvalid => "RESET_TOKEN_INVALID",
             Validation(_) => "VALIDATION_FAILED",
             MalformedRequest => "MALFORMED_REQUEST",
@@ -257,6 +274,7 @@ impl AppError {
             DestinationNotAllowed => "DESTINATION_NOT_ALLOWED",
             TransferAmountRequired => "TRANSFER_AMOUNT_REQUIRED",
             AmountNotPositive => "AMOUNT_NOT_POSITIVE",
+            AmountTooLarge => "AMOUNT_TOO_LARGE",
             IdTaken => "ID_TAKEN",
             Stale(_) => "STALE",
             ImportJobNotFound => "IMPORT_JOB_NOT_FOUND",
@@ -337,6 +355,7 @@ impl AppError {
             | DestinationNotAllowed
             | TransferAmountRequired
             | AmountNotPositive
+            | AmountTooLarge
             | ReceiptUnreadable
             | StatementUnreadable
             | SpreadsheetUnreadable
@@ -345,7 +364,10 @@ impl AppError {
             | AmountBelowPaid
             | PaymentExceedsRemaining
             | BulkPayCurrencyMismatch
-            | SplitSourceNotExpense => 422,
+            | SplitSourceNotExpense
+            | DeleteConfirmationRequired
+            | WorkspaceDecisionRequired(_)
+            | InvalidTransferTarget => 422,
             MalformedRequest
             | WorkspaceIdNotAllowed
             | CryptoDecryptFailed
@@ -377,6 +399,11 @@ impl AppError {
             FeatureNotInPlan(_) => "Contact oewang support to change the workspace's plan.",
             ConsoleRoleInUse => "Move its operators to another role first.",
             PlanInUse => "Move its workspaces to another plan first.",
+            DeleteConfirmationRequired => "Send confirm: \"DELETE\".",
+            WorkspaceDecisionRequired(_) => {
+                "Send delete or transfer for every workspace in details.workspace_ids."
+            }
+            InvalidTransferTarget => "Pick another member from GET /v1/auth/me/deletion.",
             McpTokenInvalid => "Create a new token in Account, MCP, or connect again.",
             WorkspaceIdNotAllowed => "Drop workspace_id; switch workspace to act in another one.",
             Validation(_) | ToolArgsInvalid(_) => "Fix the listed fields and try again.",
@@ -400,6 +427,7 @@ impl AppError {
             ContactHasDebts => "Delete its debts, or merge it into another contact.",
             DebtHasPayments => "Cancel its payments first.",
             AmountBelowPaid => "Enter at least the amount already paid.",
+            AmountTooLarge => "Enter less than 1,000,000,000,000,000.",
             PaymentExceedsRemaining => "Pay at most the remaining amount.",
             BulkPayCurrencyMismatch => "Pay debts in another currency separately.",
             PaymentTransactionLocked => "Change the payment from its debt instead.",
@@ -443,8 +471,11 @@ impl AppError {
 
     /// Transport errors answer in plaintext even when OWE1 is on, because the
     /// caller may have no working key (docs/api/encryption.md#errors).
+    ///
+    /// `RATE_LIMITED` is one too: the limiter runs outside OWE1 so a flood
+    /// costs no key agreement, and its refusal can only be plaintext (D141).
     pub fn is_transport(&self) -> bool {
-        self.code().starts_with("CRYPTO_")
+        self.code().starts_with("CRYPTO_") || matches!(self, AppError::RateLimited { .. })
     }
 
     pub fn validation(pairs: impl IntoIterator<Item = (&'static str, &'static str)>) -> Self {
@@ -497,6 +528,9 @@ impl AppError {
                 AppError::FeatureNotInPlan(feature) => {
                     Some(serde_json::json!({ "feature": feature.key() }))
                 }
+                AppError::WorkspaceDecisionRequired(ids) => {
+                    Some(serde_json::json!({ "workspace_ids": ids }))
+                }
                 _ => None,
             },
             request_id: request_id.into(),
@@ -532,6 +566,9 @@ mod tests {
             AppError::ConsoleRoleInUse,
             AppError::PlanInUse,
             AppError::FeatureNotInPlan(Feature::Chat),
+            AppError::DeleteConfirmationRequired,
+            AppError::WorkspaceDecisionRequired(Vec::new()),
+            AppError::InvalidTransferTarget,
             AppError::QuotaTokensExceeded,
             AppError::QuotaStorageExceeded,
             AppError::Validation(FieldErrors::new()),
@@ -552,6 +589,7 @@ mod tests {
             AppError::DestinationNotAllowed,
             AppError::TransferAmountRequired,
             AppError::AmountNotPositive,
+            AppError::AmountTooLarge,
             AppError::IdTaken,
             AppError::Stale(None),
             AppError::ImportJobNotFound,
@@ -596,7 +634,7 @@ mod tests {
 
         // Every catalog entry but TRANSPORT_UNEXPECTED_RESPONSE, a
         // client-side condition with no server variant by design.
-        assert_eq!(samples.len(), 75);
+        assert_eq!(samples.len(), 79);
 
         let mut seen = std::collections::HashSet::new();
         for error in &samples {
@@ -641,9 +679,24 @@ mod tests {
         assert_eq!(AppError::FeatureNotInPlan(Feature::Vault).status(), 403);
     }
 
+    /// AUTH-15: the refusal names the workspaces still waiting for a decision.
     #[test]
-    fn should_mark_only_crypto_variants_as_transport() {
+    fn should_name_the_undecided_workspaces() {
+        let error = AppError::WorkspaceDecisionRequired(vec!["ws_a".into()]);
+        assert_eq!(error.status(), 422);
+        assert_eq!(
+            error.to_body("req-1").details,
+            Some(serde_json::json!({ "workspace_ids": ["ws_a"] }))
+        );
+    }
+
+    #[test]
+    fn should_mark_only_crypto_variants_and_rate_limits_as_transport() {
         assert!(AppError::CryptoDecryptFailed.is_transport());
+        assert!(AppError::RateLimited {
+            retry_after_secs: 1
+        }
+        .is_transport());
         assert!(!AppError::NotFound.is_transport());
     }
 }

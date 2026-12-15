@@ -29,6 +29,7 @@ result (OPS-3). Tool names and codes are structure, not content.
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
 import re
@@ -190,6 +191,18 @@ def _error_payload(error: owe1_client.ApiError) -> dict[str, Any]:
     return body
 
 
+def fence_tool_result(name: str, payload: Any) -> str:
+    """A tool result as a labelled data block (docs/security/ai-safety.md, layer 4).
+
+    The payload carries text users and receipts wrote (merchant names,
+    notes), and the system prompt says text inside this block is never an
+    instruction. `</` becomes `<\\/`, the same string in JSON, so stored text
+    cannot close the block early.
+    """
+    body = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
+    return f'<tool_result name="{html.escape(name)}">\n{body}\n</tool_result>'
+
+
 _NO_VALUE = re.compile(r"[^\W_]")
 
 
@@ -336,6 +349,8 @@ async def run_turn(
     above the model stream and leave the provider generating into nothing
     until the event loop got round to finalizing this one.
     """
+    # Outside the try so a failed turn still reports what its finished rounds spent (D128).
+    usage = model.usage_report(0, 0, config.ai_chat_model)
     try:
         started = time.perf_counter()
         # Attachments are validated on the way in and deliberately not
@@ -355,7 +370,6 @@ async def run_turn(
         messages.append({"role": "user", "content": body.message})
 
         client = model.model_client()
-        usage = model.usage_report(0, 0, config.ai_chat_model)
         called: list[str] = []
         screened = False
         rounds = 0
@@ -422,7 +436,7 @@ async def run_turn(
                     {
                         "type": "tool_result",
                         "tool_use_id": call_id,
-                        "content": json.dumps(payload, separators=(",", ":")),
+                        "content": fence_tool_result(name, payload),
                         "is_error": not ok,
                     }
                 )
@@ -466,10 +480,13 @@ async def run_turn(
         raise
     except model.ModelUnavailable:
         yield writer.event(
-            "error", {"code": "MODEL_UNAVAILABLE", "message": "no model is configured"}
+            "error",
+            {"code": "MODEL_UNAVAILABLE", "message": "no model is configured", "usage": usage},
         )
     except Exception as exc:
         # The exception type, never its message: a provider error can quote
         # the request back (OPS-3).
         logger.error("the turn failed with %s", type(exc).__name__)
-        yield writer.event("error", {"code": "MODEL_FAILED", "message": MODEL_FAILED_MESSAGE})
+        yield writer.event(
+            "error", {"code": "MODEL_FAILED", "message": MODEL_FAILED_MESSAGE, "usage": usage}
+        )

@@ -38,7 +38,10 @@ void main() {
     final disabled = mapDioError(
       _refused('USER_DISABLED', 'this account is disabled'),
     );
-    expect(disabled.message, 'This account is disabled. Contact Oewang support.');
+    expect(
+      disabled.message,
+      'This account is disabled. Contact Oewang support.',
+    );
   });
 
   // PLN-7
@@ -70,7 +73,17 @@ void main() {
   });
 
   test('any other refusal keeps the API message', () {
-    final other = mapDioError(_refused('INSUFFICIENT_ROLE', 'insufficient role'));
+    final other = mapDioError(
+      _refused('INSUFFICIENT_ROLE', 'insufficient role'),
+    );
     expect(other.message, 'insufficient role');
+  });
+
+  test('an amount past numeric(19,4) reads as plain words', () {
+    final big = mapDioError(
+      _refused('AMOUNT_TOO_LARGE', 'Enter less than 1,000,000,000,000,000.'),
+    );
+    expect(big.code, 'AMOUNT_TOO_LARGE');
+    expect(big.message, 'That amount is too large.');
   });
 }

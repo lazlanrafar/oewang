@@ -30,5 +30,6 @@ class FeedbackRepositoryRemote implements FeedbackRepository {
     FeedbackType.bug => 'bug',
     FeedbackType.featureRequest => 'feature',
     FeedbackType.other => 'other',
+    FeedbackType.report => 'report',
   };
 }

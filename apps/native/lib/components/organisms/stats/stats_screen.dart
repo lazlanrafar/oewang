@@ -1,9 +1,14 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
+import 'package:oewang/components/molecules/list_row.dart';
+import 'package:oewang/components/molecules/month_picker_bar.dart';
+import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/stats/stats_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/format/amount_format.dart';
@@ -46,11 +51,25 @@ enum StatsPeriod {
     case StatsPeriod.year:
       return (from: DateTime(anchor.year), to: DateTime(anchor.year, 12, 31));
     case StatsPeriod.week:
-      // Monday-start week containing the anchor.
-      final start = anchor.subtract(Duration(days: anchor.weekday - 1));
-      final from = DateTime(start.year, start.month, start.day);
-      return (from: from, to: from.add(const Duration(days: 6)));
+      // Monday-start week containing the anchor. Stepped by date, not by
+      // 24 hours, so a clock change inside the week cannot shift a bound.
+      final from = DateTime(
+        anchor.year,
+        anchor.month,
+        anchor.day - (anchor.weekday - 1),
+      );
+      return (from: from, to: DateTime(from.year, from.month, from.day + 6));
   }
+}
+
+/// How much of [month] has passed on [now], for the Budget "Today" marker:
+/// all of a past month, none (null) of a month still to come.
+double? monthElapsed(DateTime month, DateTime now) {
+  final viewed = DateTime(month.year, month.month);
+  final current = DateTime(now.year, now.month);
+  if (viewed.isAfter(current)) return null;
+  if (viewed.isBefore(current)) return 1;
+  return now.day / DateTime(now.year, now.month + 1, 0).day;
 }
 
 /// `GET /v1/overview` for an inclusive `(from, to)` range: the Stats and
@@ -68,10 +87,16 @@ final _overviewProvider = FutureProvider.autoDispose
 const _maxNotePages = 20;
 const _notePageSize = 100;
 
-/// Every transaction in an inclusive `(from, to)` range, all pages, for the
-/// Note tab alone. Rebuilt on the transactions revision.
+/// Every transaction in an inclusive `(from, to)` range, up to the page cap,
+/// for the Note tab alone. `partial` is true when the cap cut the range
+/// short. Rebuilt on the transactions revision.
+// shortcut: notes are summed here (D27) because the API has no per-note
+// totals; replace with that endpoint once it exists.
 final _rangeTransactionsProvider = FutureProvider.autoDispose
-    .family<List<Transaction>, (DateTime, DateTime)>((ref, range) async {
+    .family<({List<Transaction> rows, bool partial}), (DateTime, DateTime)>((
+      ref,
+      range,
+    ) async {
       ref.watch(transactionsRevisionProvider);
       final repo = ref.watch(transactionsRepositoryProvider);
       final rows = <Transaction>[];
@@ -86,9 +111,9 @@ final _rangeTransactionsProvider = FutureProvider.autoDispose
         );
         final batch = res.fold((txs) => txs, (e) => throw e);
         rows.addAll(batch);
-        if (batch.length < _notePageSize) break;
+        if (batch.length < _notePageSize) return (rows: rows, partial: false);
       }
-      return rows;
+      return (rows: rows, partial: true);
     });
 
 /// The month's budgets, keyed so each month caches its own. Bumped with the
@@ -100,7 +125,7 @@ final _budgetStatusProvider = FutureProvider.autoDispose
       final res = await ref
           .watch(budgetsRepositoryProvider)
           .status(month: month.month, year: month.year);
-      return res.fold((m) => m, (_) => BudgetMonth.empty());
+      return res.fold((m) => m, (e) => throw e);
     });
 
 /// IMG_1834 — Stats tab.
@@ -119,21 +144,18 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   // Day-granular reference; the period nav steps it by the active unit.
   DateTime _anchor = DateTime.now();
 
-  static const _chartPalette = <Color>[
-    OewangColors.coral,
-    Color(0xFFFFA630),
-    Color(0xFFFFD23F),
-    Color(0xFF60A5FA),
-    Color(0xFFA78BFA),
-    Color(0xFF7DD3A1),
-  ];
+  static const _chartPalette = OewangColors.chart;
 
   void _step(int dir) {
     setState(() {
       _anchor = switch (_period) {
         StatsPeriod.month => DateTime(_anchor.year, _anchor.month + dir),
         StatsPeriod.year => DateTime(_anchor.year + dir),
-        StatsPeriod.week => _anchor.add(Duration(days: 7 * dir)),
+        StatsPeriod.week => DateTime(
+          _anchor.year,
+          _anchor.month,
+          _anchor.day + 7 * dir,
+        ),
       };
     });
   }
@@ -170,14 +192,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       for (final p in StatsPeriod.values) ...[
                         if (p != StatsPeriod.values.first)
                           Divider(height: 1, color: palette.border),
-                        ListTile(
-                          title: Text(p.label),
-                          trailing: p == _period
-                              ? const Icon(
-                                  Icons.check,
-                                  color: OewangColors.coral,
-                                )
-                              : null,
+                        ListRow(
+                          title: p.label,
+                          selected: p == _period,
                           onTap: () => Navigator.of(sheet).pop(p),
                         ),
                       ],
@@ -224,14 +241,27 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _TopPills(
-              labels: _topLabels,
-              currentIndex: _topIndex,
-              onSelect: (i) => setState(() => _topIndex = i),
-              periodShort: _period.short,
-              onTapPeriod: _pickPeriod,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OewangSegmentedTabs<int>(
+                      padding: EdgeInsets.zero,
+                      selected: _topIndex,
+                      onChanged: (i) => setState(() => _topIndex = i),
+                      segments: [
+                        for (var i = 0; i < _topLabels.length; i++)
+                          SegmentItem(value: i, label: _topLabels[i]),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _PeriodButton(periodShort: _period.short, onTap: _pickPeriod),
+                ],
+              ),
             ),
-            _PeriodBar(
+            MonthPickerBar(
               label: _periodLabel(),
               onPrev: () => _step(-1),
               onNext: () => _step(1),
@@ -257,6 +287,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 ),
                 1 => overview.when(
                   data: (o) => _BudgetBody(
+                    month: DateTime(_anchor.year, _anchor.month),
                     statusAsync: ref.watch(
                       _budgetStatusProvider(
                         DateTime(_anchor.year, _anchor.month),
@@ -271,9 +302,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   ref
                       .watch(_rangeTransactionsProvider(key))
                       .when(
-                        data: (txs) => _NoteBody(
+                        data: (range) => _NoteBody(
+                          partial: range.partial,
                           rows: aggregateNotes(
-                            transactions: txs,
+                            transactions: range.rows,
                             incomeMode: _incomeMode,
                             currency:
                                 ref
@@ -300,136 +332,48 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       _ErrorView(message: e.toString());
 }
 
-class _TopPills extends StatelessWidget {
-  const _TopPills({
-    required this.labels,
-    required this.currentIndex,
-    required this.onSelect,
-    required this.periodShort,
-    required this.onTapPeriod,
-  });
+/// The "M / W / Y" button beside the top pills.
+class _PeriodButton extends StatelessWidget {
+  const _PeriodButton({required this.periodShort, required this.onTap});
 
-  final List<String> labels;
-  final int currentIndex;
-  final ValueChanged<int> onSelect;
   final String periodShort;
-  final VoidCallback onTapPeriod;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              color: palette.card,
-              child: Row(
-                children: [
-                  for (var i = 0; i < labels.length; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => onSelect(i),
-                        child: Container(
-                          height: 32,
-                          alignment: Alignment.center,
-                          color: i == currentIndex
-                              ? palette.primary
-                              : Colors.transparent,
-                          child: Text(
-                            labels[i],
-                            style: OewangFonts.sans(
-                              color: i == currentIndex
-                                  ? palette.primaryForeground
-                                  : palette.mutedForeground,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+    // Takes taps over the pills' full 44pt row; drawn at its own size.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        height: 44,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              border: Border.all(color: palette.border),
             ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: onTapPeriod,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                border: Border.all(color: palette.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    periodShort,
-                    style: OewangFonts.sans(
-                      color: palette.foreground,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.arrow_drop_down,
-                    size: 18,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  periodShort,
+                  style: OewangFonts.sans(
                     color: palette.foreground,
+                    fontSize: OewangFonts.footnote,
                   ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// `< period label >` bar — like MonthPickerBar but renders an arbitrary label
-/// (month / week range / year) for the Stats period filter.
-class _PeriodBar extends StatelessWidget {
-  const _PeriodBar({
-    required this.label,
-    required this.onPrev,
-    required this.onNext,
-  });
-
-  final String label;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = context.palette.foreground;
-    return SizedBox(
-      height: 36,
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: onPrev,
-            icon: Icon(Icons.chevron_left, color: fg),
-          ),
-          Expanded(
-            child: Center(
-              child: Text(
-                label,
-                style: OewangFonts.sans(
-                  color: fg,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
                 ),
-              ),
+                const SizedBox(width: 2),
+                Icon(
+                  CupertinoIcons.chevron_down,
+                  size: 18,
+                  color: palette.foreground,
+                ),
+              ],
             ),
           ),
-          IconButton(
-            onPressed: onNext,
-            icon: Icon(Icons.chevron_right, color: fg),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -531,12 +475,7 @@ class _StatsBodyState extends State<_StatsBody> {
     final palette = context.palette;
     final slices = widget.slices;
     if (slices.isEmpty) {
-      return Center(
-        child: Text(
-          'No data for this month',
-          style: OewangFonts.sans(color: palette.mutedForeground),
-        ),
-      );
+      return const EmptyState(message: 'No data for this month');
     }
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -600,8 +539,8 @@ class _Pie extends StatelessWidget {
               radius: i == selectedIndex ? 114 : 100,
               title: i == selectedIndex ? '${slices[i].percent.round()}%' : '',
               titleStyle: OewangFonts.sans(
-                color: Colors.white,
-                fontSize: 16,
+                color: OewangColors.onFill,
+                fontSize: OewangFonts.subtitle,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -640,8 +579,8 @@ class _CategoryRow extends StatelessWidget {
               child: Text(
                 '${slice.percent.round()}%',
                 style: OewangFonts.sans(
-                  color: Colors.white,
-                  fontSize: 12,
+                  color: OewangColors.onFill,
+                  fontSize: OewangFonts.small,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -666,22 +605,32 @@ class _CategoryRow extends StatelessWidget {
 /// Note tab — transactions grouped by note (`name`) with a count + summed
 /// amount, sorted by count then amount.
 class _NoteBody extends StatelessWidget {
-  const _NoteBody({required this.rows});
+  const _NoteBody({required this.rows, this.partial = false});
   final List<NoteRow> rows;
+
+  /// The range held more rows than the tab reads, so the totals are short.
+  final bool partial;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     if (rows.isEmpty) {
-      return Center(
-        child: Text(
-          'No data for this month',
-          style: OewangFonts.sans(color: palette.mutedForeground),
-        ),
-      );
+      return const EmptyState(message: 'No data for this month');
     }
     return Column(
       children: [
+        if (partial)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              'Partial: only the first '
+              '${_maxNotePages * _notePageSize} transactions are counted.',
+              style: OewangFonts.sans(
+                color: palette.mutedForeground,
+                fontSize: OewangFonts.footnote,
+              ),
+            ),
+          ),
         // Column header: Note · count (sorted desc) · Amount.
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -696,7 +645,11 @@ class _NoteBody extends StatelessWidget {
                   style: OewangFonts.sans(color: palette.mutedForeground),
                 ),
               ),
-              const Icon(Icons.sort, size: 18, color: OewangColors.coral),
+              const Icon(
+                CupertinoIcons.sort_down,
+                size: 18,
+                color: OewangColors.coral,
+              ),
               Expanded(
                 child: Text(
                   'Amount',
@@ -767,19 +720,27 @@ class _NoteRowTile extends StatelessWidget {
 /// Budget tab — monthly budget summary (remaining + progress) over the
 /// per-category spending list for the active mode.
 class _BudgetBody extends StatelessWidget {
-  const _BudgetBody({required this.statusAsync, required this.slices});
+  const _BudgetBody({
+    required this.month,
+    required this.statusAsync,
+    required this.slices,
+  });
 
+  final DateTime month;
   final AsyncValue<BudgetMonth> statusAsync;
   final List<StatsSlice> slices;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    if (statusAsync case AsyncError(:final error)) {
+      return _ErrorView(message: error.toString());
+    }
     final totals = statusAsync.valueOrNull?.totals ?? BudgetTotals.zero();
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        _BudgetHeader(totals: totals),
+        _BudgetHeader(month: month, totals: totals),
         Container(height: 8, color: palette.muted),
         for (var i = 0; i < slices.length; i++)
           _BudgetSpendRow(slice: slices[i]),
@@ -789,17 +750,15 @@ class _BudgetBody extends StatelessWidget {
 }
 
 class _BudgetHeader extends StatelessWidget {
-  const _BudgetHeader({required this.totals});
+  const _BudgetHeader({required this.month, required this.totals});
+  final DateTime month;
   final BudgetTotals totals;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final remaining = totals.remaining;
-    // Fraction of the current month elapsed — drives the "Today" marker.
-    final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final todayFrac = (now.day / daysInMonth).clamp(0.0, 1.0);
+    final todayFrac = monthElapsed(month, DateTime.now());
     // A bar length from the API's percent, not money.
     final spentFrac = (totals.percent / 100).clamp(0.0, 1.0);
 
@@ -819,14 +778,14 @@ class _BudgetHeader extends StatelessWidget {
                       'Remaining (Monthly)',
                       style: OewangFonts.sans(
                         color: palette.mutedForeground,
-                        fontSize: 13,
+                        fontSize: OewangFonts.footnote,
                       ),
                     ),
                     const SizedBox(height: 4),
                     MoneyText(
                       amount: remaining,
                       color: palette.foreground,
-                      fontSize: 26,
+                      fontSize: OewangFonts.displayLarge,
                     ),
                   ],
                 ),
@@ -847,7 +806,7 @@ class _BudgetHeader extends StatelessWidget {
                         style: OewangFonts.sans(color: palette.foreground),
                       ),
                       Icon(
-                        Icons.chevron_right,
+                        CupertinoIcons.chevron_right,
                         size: 18,
                         color: palette.mutedForeground,
                       ),
@@ -903,7 +862,9 @@ class _MonthlyBar extends StatelessWidget {
   });
 
   final double spentFrac;
-  final double todayFrac;
+
+  /// Null hides the "Today" marker (a month still to come).
+  final double? todayFrac;
   final int percent;
 
   @override
@@ -917,7 +878,7 @@ class _MonthlyBar extends StatelessWidget {
             'Monthly',
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 13,
+              fontSize: OewangFonts.footnote,
             ),
           ),
         ),
@@ -941,27 +902,28 @@ class _MonthlyBar extends StatelessWidget {
                     ),
                   ),
                   // "Today" bubble pinned at the elapsed fraction.
-                  Positioned(
-                    left: (c.maxWidth * todayFrac - 22).clamp(
-                      0.0,
-                      c.maxWidth - 44,
-                    ),
-                    top: -2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
+                  if (todayFrac case final frac?)
+                    Positioned(
+                      left: (c.maxWidth * frac - 22).clamp(
+                        0.0,
+                        c.maxWidth - 44,
                       ),
-                      color: palette.mutedForeground,
-                      child: Text(
-                        'Today',
-                        style: OewangFonts.sans(
-                          color: palette.background,
-                          fontSize: 11,
+                      top: -2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        color: palette.mutedForeground,
+                        child: Text(
+                          'Today',
+                          style: OewangFonts.sans(
+                            color: palette.background,
+                            fontSize: OewangFonts.caption,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

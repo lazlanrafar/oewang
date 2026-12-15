@@ -139,6 +139,11 @@ class AppDatabase extends GeneratedDatabase {
     );
     for (var i = 0; i < fresh.length; i++) {
       if (local.contains(fresh[i]['id'])) continue;
+      // The fetch may reach past the range; only its own days are replaced.
+      final day = from != null ? dayOf(fresh[i]) : null;
+      if (day != null && (day.compareTo(from!) < 0 || day.compareTo(to!) > 0)) {
+        continue;
+      }
       await putRow(ws, kind, fresh[i], ord: i);
     }
   });
@@ -233,6 +238,23 @@ class AppDatabase extends GeneratedDatabase {
     await customStatement('DELETE FROM cached_rows');
     await customStatement('DELETE FROM write_queue');
   });
+
+  /// A refused refresh: the cache goes, the queue waits for its owner to
+  /// sign back in (MOB-6).
+  Future<void> wipeCache() =>
+      customStatement("DELETE FROM cached_rows WHERE kind <> '$_owner'");
+
+  /// Every sign-in: a queue left by another user is dropped rather than
+  /// replayed under this one's token. No owner yet means an install from
+  /// before the owner was recorded, restoring its own stored session (a
+  /// log-out already wiped everything), so its queue is kept.
+  Future<void> signedIn(String userId) => transaction(() async {
+    final owner = await row('', _owner, _owner);
+    if (owner != null && owner['user_id'] != userId) await wipe();
+    await putRow('', _owner, {'id': _owner, 'user_id': userId});
+  });
+
+  static const _owner = '_owner';
 
   static String? _encode(Object? json) =>
       json == null ? null : jsonEncode(json);

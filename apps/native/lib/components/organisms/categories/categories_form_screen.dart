@@ -74,7 +74,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                   if (widget.category?.emoji != null) ...[
                     Text(
                       widget.category!.emoji!,
-                      style: const TextStyle(fontSize: 22),
+                      style: const TextStyle(
+                        fontSize: OewangFonts.headingLarge,
+                      ),
                     ),
                     const SizedBox(width: 8),
                   ],

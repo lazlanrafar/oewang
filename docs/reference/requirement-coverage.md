@@ -11,7 +11,7 @@ Evidence is, in order of preference: a test file that cites the ID (in a
 name or a comment); a backlog story that names the ID and has its "Verify
 in browser" box ticked; or a written reason it is not done.
 
-- 205 with test evidence
+- 207 with test evidence
 - 31 verified in browser only
 - 13 not done
 
@@ -43,6 +43,7 @@ in browser" box ticked; or a written reason it is not done.
 | AUTH-12 | `apps/api/crates/server/src/auth/account.rs` |
 | AUTH-13 | `apps/api/crates/server/src/auth/account.rs` |
 | AUTH-14 | `apps/api/crates/server/src/passkeys/tests.rs`, `apps/app/e2e/passkey.spec.ts`, `apps/app/src/lib/passkeys.test.ts` |
+| AUTH-15 | `apps/api/crates/domain/src/error.rs`, `apps/api/crates/server/src/auth/deletion_tests.rs`, `apps/api/crates/server/src/main.rs` |
 | BUD-1 | `apps/api/crates/server/src/budgets/tests.rs` |
 | BUD-2 | `apps/api/crates/domain/src/budget.rs`, `apps/api/crates/server/src/budgets/service.rs`, `apps/api/crates/server/src/budgets/tests.rs` |
 | BUD-3 | not done: the server sort is parsed in budgets/handler.rs without a test, and the page is UI only; US-057 has no browser box |
@@ -106,8 +107,9 @@ in browser" box ticked; or a written reason it is not done.
 | DEBT-15 | `apps/api/crates/server/src/mcp/tests.rs` |
 | DEBT-16 | `apps/native/test/unit/debt_view_models_test.dart`, `apps/native/test/widget_test.dart` |
 | FB-1 | `apps/api/crates/server/src/main.rs` |
+| FB-2 | `apps/api/crates/server/src/feedback/tests.rs` |
 | FX-1 | `apps/api/crates/server/src/transactions/tests.rs` |
-| FX-2 | `apps/api/crates/server/src/transactions/tests.rs` |
+| FX-2 | `apps/api/crates/server/src/transactions/tests.rs`, `apps/native/test/unit/repositories_remote_m2_test.dart` |
 | ITM-1 | `apps/api/crates/server/src/items/tests.rs` |
 | ITM-2 | `apps/api/crates/server/src/items/tests.rs` |
 | MCP-1 | `apps/app/e2e/mcp-oauth.spec.ts` |
@@ -124,7 +126,7 @@ in browser" box ticked; or a written reason it is not done.
 | MOB-3 | `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/auth_sync_test.dart` |
 | MOB-4 | `apps/native/integration_test/m2_screens_flow_test.dart`, `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/account_form_view_model_test.dart`, `apps/native/test/unit/accounts_view_model_test.dart`, `apps/native/test/unit/amount_format_test.dart`, `apps/native/test/unit/month_transactions_test.dart`, `apps/native/test/unit/offline_sync_test.dart`, `apps/native/test/unit/repositories_remote_m2_test.dart`, `apps/native/test/unit/stats_view_model_test.dart`, `apps/native/test/unit/transaction_dto_test.dart`, `apps/native/test/unit/user_profile_dto_test.dart`, `apps/native/test/widget/m2_screens_test.dart`, `apps/native/test/widget/transactions_daily_screen_test.dart` |
 | MOB-5 | `apps/native/integration_test/m2_screens_flow_test.dart`, `apps/native/test/unit/auth_sync_test.dart`, `apps/native/test/widget/catalog_reorder_test.dart`, `apps/native/test/widget/chat_vault_screens_test.dart`, `apps/native/test/widget/m2_screens_test.dart`, `apps/native/test/widget/transactions_daily_screen_test.dart` |
-| MOB-6 | `apps/api/crates/server/src/accounts/tests.rs`, `apps/api/crates/server/src/offline.rs`, `apps/api/crates/server/src/transactions/tests.rs`, `apps/native/integration_test/m3_offline_flow_test.dart`, `apps/native/test/unit/accounts_view_model_test.dart`, `apps/native/test/unit/offline_sync_test.dart`, `apps/native/test/widget/m2_screens_test.dart` |
+| MOB-6 | `apps/api/crates/server/src/accounts/tests.rs`, `apps/api/crates/server/src/offline.rs`, `apps/api/crates/server/src/transactions/tests.rs`, `apps/native/integration_test/m3_offline_flow_test.dart`, `apps/native/test/unit/accounts_view_model_test.dart`, `apps/native/test/unit/offline_sync_test.dart`, `apps/native/test/unit/sign_out_queue_test.dart`, `apps/native/test/widget/m2_screens_test.dart` |
 | MOB-7 | `apps/api/crates/domain/src/error.rs`, `apps/api/crates/server/src/accounts/tests.rs`, `apps/api/crates/server/src/offline.rs`, `apps/api/crates/server/src/transactions/tests.rs`, `apps/native/integration_test/m3_offline_flow_test.dart`, `apps/native/test/unit/offline_sync_test.dart` |
 | MOB-8 | `apps/native/integration_test/m4_ai_flow_test.dart`, `apps/native/test/unit/chat_view_model_test.dart`, `apps/native/test/unit/owe1_stream_test.dart`, `apps/native/test/unit/owe1_vectors_test.dart`, `apps/native/test/unit/receipt_scan_test.dart`, `apps/native/test/unit/vault_repository_remote_test.dart`, `apps/native/test/widget/chat_vault_screens_test.dart` |
 | MOB-9 | `apps/app/src/routes/.well-known/apple-app-site-association/server.test.ts`, `apps/app/src/routes/.well-known/assetlinks.json/server.test.ts`, `apps/native/integration_test/m5_integrations_flow_test.dart`, `apps/native/test/unit/invite_link_test.dart`, `apps/native/test/unit/telegram_view_model_test.dart` |

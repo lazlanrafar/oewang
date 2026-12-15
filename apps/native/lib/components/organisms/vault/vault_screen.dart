@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:oewang/components/atoms/button.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/vault/vault_file_sheet.dart';
 import 'package:oewang/components/organisms/vault/vault_view_model.dart';
@@ -110,7 +113,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
     final q = vm.query;
 
@@ -120,28 +123,18 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     } else if (vm.files.isEmpty && vm.error != null) {
       body = Center(child: Text(vm.error!.message, style: muted));
     } else if (vm.files.isEmpty && q.isFiltered) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('No files match these filters.', style: muted),
-            TextButton(
-              onPressed: () {
-                _search.clear();
-                vm.setQuery(VaultQuery(sort: q.sort));
-              },
-              child: const Text('Clear filters'),
-            ),
-          ],
-        ),
+      body = EmptyState(
+        message: 'No files match these filters.',
+        actionLabel: 'Clear filters',
+        actionVariant: ButtonVariant.ghost,
+        onAction: () {
+          _search.clear();
+          vm.setQuery(VaultQuery(sort: q.sort));
+        },
       );
     } else if (vm.files.isEmpty) {
-      body = Center(
-        child: Text(
-          'No files yet. Receipts and statements you upload land here.',
-          style: muted,
-          textAlign: TextAlign.center,
-        ),
+      body = const EmptyState(
+        message: 'No files yet. Receipts and statements you upload land here.',
       );
     } else {
       body = NotificationListener<ScrollNotification>(
@@ -185,7 +178,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 : IconButton(
                     tooltip: 'Upload',
                     onPressed: () => _upload(vm),
-                    icon: const Icon(Icons.upload_outlined),
+                    icon: const Icon(CupertinoIcons.square_arrow_up),
                   ),
         ],
       ),
@@ -204,7 +197,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 textInputAction: TextInputAction.search,
                 decoration: const InputDecoration(
                   hintText: 'Search files',
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: Icon(CupertinoIcons.search),
                 ),
                 onSubmitted: (text) => vm.setQuery(
                   VaultQuery(search: text.trim(), type: q.type, sort: q.sort),
@@ -238,7 +231,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   PopupMenuButton<String>(
                     tooltip: 'Sort',
                     initialValue: q.sort,
-                    icon: const Icon(Icons.sort),
+                    icon: const Icon(CupertinoIcons.sort_down),
                     onSelected: (sort) => vm.setQuery(
                       VaultQuery(search: q.search, type: q.type, sort: sort),
                     ),
@@ -292,8 +285,8 @@ class _Tile extends StatelessWidget {
                       ? Image.memory(thumb, fit: BoxFit.cover)
                       : Icon(
                           file.isImage
-                              ? Icons.image_outlined
-                              : Icons.picture_as_pdf_outlined,
+                              ? CupertinoIcons.photo
+                              : CupertinoIcons.doc_text,
                           color: palette.mutedForeground,
                         ),
                 ),
@@ -305,13 +298,16 @@ class _Tile extends StatelessWidget {
             file.name ?? '',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: OewangFonts.sans(color: palette.foreground, fontSize: 12),
+            style: OewangFonts.sans(
+              color: palette.foreground,
+              fontSize: OewangFonts.small,
+            ),
           ),
           Text(
             formatFileSize(file.size ?? 0),
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 11,
+              fontSize: OewangFonts.caption,
             ),
           ),
         ],

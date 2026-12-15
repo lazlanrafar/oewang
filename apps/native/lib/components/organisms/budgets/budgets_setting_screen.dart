@@ -1,10 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -96,7 +97,7 @@ class BudgetSettingScreen extends ConsumerWidget {
           if (canWrite)
             IconButton(
               onPressed: () => _add(context, ref),
-              icon: Icon(Icons.add, color: palette.foreground),
+              icon: Icon(CupertinoIcons.add, color: palette.foreground),
             ),
         ],
       ),
@@ -105,7 +106,12 @@ class BudgetSettingScreen extends ConsumerWidget {
           data: (month) {
             final budgets = month.budgets;
             if (budgets.isEmpty) {
-              return _Empty(onAdd: canWrite ? () => _add(context, ref) : null);
+              return EmptyState(
+                title: 'No budgets set',
+                message: 'Start tracking your spending by creating a budget.',
+                actionLabel: 'Create Budget',
+                onAction: canWrite ? () => _add(context, ref) : null,
+              );
             }
             return Column(
               children: [
@@ -130,8 +136,8 @@ class BudgetSettingScreen extends ConsumerWidget {
                                 horizontal: 16,
                               ),
                               child: const Icon(
-                                Icons.delete,
-                                color: Colors.white,
+                                CupertinoIcons.trash_fill,
+                                color: OewangColors.onFill,
                               ),
                             ),
                             child: _BudgetRow(
@@ -190,7 +196,7 @@ class _SummaryHeader extends StatelessWidget {
                   'Used',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 12,
+                    fontSize: OewangFonts.small,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -227,7 +233,7 @@ class _SummaryCell extends StatelessWidget {
         label,
         style: OewangFonts.sans(
           color: context.palette.mutedForeground,
-          fontSize: 12,
+          fontSize: OewangFonts.small,
         ),
       ),
       const SizedBox(height: 2),
@@ -287,71 +293,31 @@ class _BudgetRow extends StatelessWidget {
                 MoneyText(
                   amount: budget.spent,
                   color: palette.mutedForeground,
-                  fontSize: 12,
+                  fontSize: OewangFonts.small,
                 ),
                 Text(
                   ' spent · ',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 12,
+                    fontSize: OewangFonts.small,
                   ),
                 ),
                 MoneyText(
                   amount: budget.remaining,
                   color: palette.mutedForeground,
-                  fontSize: 12,
+                  fontSize: OewangFonts.small,
                 ),
                 Text(
                   ' left',
                   style: OewangFonts.sans(
                     color: palette.mutedForeground,
-                    fontSize: 12,
+                    fontSize: OewangFonts.small,
                   ),
                 ),
               ],
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.onAdd});
-
-  /// Null for a member: the empty state then has no create button.
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'No budgets set',
-            style: OewangFonts.sans(
-              color: palette.foreground,
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Start tracking your spending by creating a budget.',
-            textAlign: TextAlign.center,
-            style: OewangFonts.sans(
-              color: palette.mutedForeground,
-              fontSize: 13,
-            ),
-          ),
-          if (onAdd != null) ...[
-            const SizedBox(height: 16),
-            Button(label: 'Create Budget', fullWidth: false, onPressed: onAdd),
-          ],
-        ],
       ),
     );
   }

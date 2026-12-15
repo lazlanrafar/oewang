@@ -22,6 +22,11 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     required this.input,
     required this.primary,
     required this.primaryForeground,
+    required this.panelShade,
+    required this.panelLine,
+    required this.panelInk,
+    required this.panelWeekdayInk,
+    required this.panelOutsideDayInk,
   });
 
   factory OewangPalette.dark() => const OewangPalette(
@@ -37,6 +42,11 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     input: OewangColors.input,
     primary: OewangColors.primary,
     primaryForeground: OewangColors.primaryForeground,
+    panelShade: OewangColors.muted,
+    panelLine: OewangColors.border,
+    panelInk: OewangColors.foreground,
+    panelWeekdayInk: OewangColors.mutedForeground,
+    panelOutsideDayInk: OewangColors.mutedForeground,
   );
 
   factory OewangPalette.light() => const OewangPalette(
@@ -52,6 +62,11 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     input: OewangColorsLight.input,
     primary: OewangColorsLight.primary,
     primaryForeground: OewangColorsLight.primaryForeground,
+    panelShade: OewangColorsLight.panelShade,
+    panelLine: OewangColorsLight.panelLine,
+    panelInk: OewangColorsLight.panelInk,
+    panelWeekdayInk: OewangColorsLight.panelWeekdayInk,
+    panelOutsideDayInk: OewangColorsLight.panelOutsideDayInk,
   );
 
   final Color background;
@@ -67,6 +82,14 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
   final Color primary;
   final Color primaryForeground;
 
+  /// Money Manager's input panels (D138): the grey behind the operator and
+  /// weekday rows, grid lines, key ink, weekday names, days outside the month.
+  final Color panelShade;
+  final Color panelLine;
+  final Color panelInk;
+  final Color panelWeekdayInk;
+  final Color panelOutsideDayInk;
+
   @override
   OewangPalette copyWith({
     Color? background,
@@ -81,6 +104,11 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
     Color? input,
     Color? primary,
     Color? primaryForeground,
+    Color? panelShade,
+    Color? panelLine,
+    Color? panelInk,
+    Color? panelWeekdayInk,
+    Color? panelOutsideDayInk,
   }) {
     return OewangPalette(
       background: background ?? this.background,
@@ -95,6 +123,11 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
       input: input ?? this.input,
       primary: primary ?? this.primary,
       primaryForeground: primaryForeground ?? this.primaryForeground,
+      panelShade: panelShade ?? this.panelShade,
+      panelLine: panelLine ?? this.panelLine,
+      panelInk: panelInk ?? this.panelInk,
+      panelWeekdayInk: panelWeekdayInk ?? this.panelWeekdayInk,
+      panelOutsideDayInk: panelOutsideDayInk ?? this.panelOutsideDayInk,
     );
   }
 
@@ -121,6 +154,15 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
       primaryForeground:
           Color.lerp(primaryForeground, other.primaryForeground, t) ??
           primaryForeground,
+      panelShade: Color.lerp(panelShade, other.panelShade, t) ?? panelShade,
+      panelLine: Color.lerp(panelLine, other.panelLine, t) ?? panelLine,
+      panelInk: Color.lerp(panelInk, other.panelInk, t) ?? panelInk,
+      panelWeekdayInk:
+          Color.lerp(panelWeekdayInk, other.panelWeekdayInk, t) ??
+          panelWeekdayInk,
+      panelOutsideDayInk:
+          Color.lerp(panelOutsideDayInk, other.panelOutsideDayInk, t) ??
+          panelOutsideDayInk,
     );
   }
 }

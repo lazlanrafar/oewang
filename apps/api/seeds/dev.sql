@@ -82,7 +82,7 @@ ON CONFLICT (base_code, quote_code, date) DO NOTHING;
 INSERT INTO transactions (
     id, workspace_id, wallet_id, category_id, assigned_user_id,
     amount, base_amount, base_rate, base_rate_source, base_rate_date,
-    date, type, name, is_ready, source
+    date, type, name, source
 )
 SELECT
     'clxseedtxn' || lpad(n::text, 12, '0'),
@@ -104,7 +104,6 @@ SELECT
         'Warung Tekko', 'Indomaret', 'Gojek', 'Alfamart', 'Starbucks',
         'Tokopedia', 'PLN', 'Apotek K24', 'Bioskop XXI', 'Grab'
     ])[1 + (n % 10)],
-    true,
     'web'
 FROM generate_series(1, 200) AS n,
 LATERAL (
@@ -119,7 +118,7 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO transactions (
     id, workspace_id, wallet_id, category_id, assigned_user_id,
     amount, base_amount, base_rate, base_rate_source, base_rate_date,
-    date, type, name, is_ready, source
+    date, type, name, source
 )
 SELECT
     'clxseedinc' || lpad(n::text, 12, '0'),
@@ -135,7 +134,6 @@ SELECT
     txn_date,
     'income',
     'Salary',
-    true,
     'web'
 FROM generate_series(1, 12) AS n,
 LATERAL (SELECT (now() - n * interval '7 day') AS txn_date) AS d
@@ -146,7 +144,7 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO transactions (
     id, workspace_id, wallet_id, category_id, assigned_user_id,
     amount, base_amount, base_rate, base_rate_source, base_rate_date,
-    date, type, name, is_ready, source
+    date, type, name, source
 )
 VALUES (
     'clxseedtxnusd00000001',
@@ -162,7 +160,6 @@ VALUES (
     now() - interval '3 day',
     'expense',
     'Figma',
-    true,
     'web'
 )
 ON CONFLICT (id) DO NOTHING;

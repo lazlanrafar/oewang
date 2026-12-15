@@ -7,11 +7,12 @@ vi.mock('$lib/server/api', async (original) => ({
 }));
 
 import { handle } from './hooks.server';
+import { ApiError } from '$lib/server/api';
 import { REFRESH_COOKIE } from '$lib/server/session';
 
 /** A request that carries only the refresh cookie, as after fifteen idle minutes. */
-function call() {
-	const jar = new Map([[REFRESH_COOKIE, 'refresh-old']]);
+function call(refreshToken = 'refresh-old') {
+	const jar = new Map([[REFRESH_COOKIE, refreshToken]]);
 	const cookies = {
 		get: (name: string) => jar.get(name),
 		set: (name: string, value: string) => jar.set(name, value),
@@ -56,6 +57,21 @@ describe('handle', () => {
 		expect(first.event.locals.accessToken).toBe('access-new');
 		expect(second.event.locals.accessToken).toBe('access-new');
 		expect(second.event.cookies.get(REFRESH_COOKIE)).toBe('refresh-new');
+	});
+
+	it('should keep the session when the refresh fails for a transient reason', async () => {
+		api.mockRejectedValue(new ApiError(503, { code: 'SERVICE_UNAVAILABLE', message: 'down', request_id: 'r' }));
+		const { event, done } = call('refresh-transient');
+		await done;
+		expect(event.locals.accessToken).toBeUndefined();
+		expect(event.cookies.get(REFRESH_COOKIE)).toBe('refresh-transient');
+	});
+
+	it('should clear the session when the refresh token is refused', async () => {
+		api.mockRejectedValue(new ApiError(401, { code: 'UNAUTHENTICATED', message: 'no', request_id: 'r' }));
+		const { event, done } = call('refresh-revoked');
+		await done;
+		expect(event.cookies.get(REFRESH_COOKIE)).toBeUndefined();
 	});
 });
 

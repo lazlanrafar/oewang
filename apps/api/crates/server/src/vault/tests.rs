@@ -155,6 +155,84 @@ async fn should_take_a_file_in_chunks_and_give_it_back(pool: PgPool) {
     assert_eq!(read, bytes, "what went in is what comes back");
 }
 
+/// A store whose reads wait for the test, so `complete` can be held
+/// part-way through hashing.
+#[derive(Clone)]
+struct GatedStore {
+    inner: MemoryStore,
+    reading: Arc<tokio::sync::Notify>,
+    gate: Arc<tokio::sync::Semaphore>,
+}
+
+impl Storage for GatedStore {
+    async fn put(&self, key: &str, bytes: &[u8]) -> StorageResult<()> {
+        self.inner.put(key, bytes).await
+    }
+
+    async fn get(&self, key: &str) -> StorageResult<Vec<u8>> {
+        self.reading.notify_one();
+        let _permit = self.gate.acquire().await.unwrap();
+        self.inner.get(key).await
+    }
+
+    async fn delete(&self, key: &str) -> StorageResult<()> {
+        self.inner.delete(key).await
+    }
+}
+
+/// A chunk re-sent while `complete` verifies cannot replace bytes that were
+/// already hashed and type-checked: it waits, then finds the upload done.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_not_let_a_late_chunk_replace_verified_bytes(pool: PgPool) {
+    fixture(&pool).await;
+    let store = GatedStore {
+        inner: MemoryStore::default(),
+        reading: Arc::default(),
+        gate: Arc::new(tokio::sync::Semaphore::new(0)),
+    };
+    let original = jpeg(100);
+    let begun = service::begin(
+        &pool,
+        actor(),
+        "receipt.jpg",
+        "image/jpeg",
+        100,
+        UPLOADS_PER_DAY,
+        MAX_FILE_BYTES,
+    )
+    .await
+    .unwrap();
+    let id = begun.file.id;
+    service::put_chunk(&pool, &store, WORKSPACE, &id, 0, &original)
+        .await
+        .unwrap();
+
+    let completing = tokio::spawn({
+        let (pool, store, id) = (pool.clone(), store.clone(), id.clone());
+        async move { service::complete(&pool, &store, actor(), &id).await }
+    });
+    store.reading.notified().await;
+
+    let late = tokio::spawn({
+        let (pool, store, id) = (pool.clone(), store.clone(), id.clone());
+        async move { service::put_chunk(&pool, &store, WORKSPACE, &id, 0, b"MZ\x90\x00").await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(
+        !late.is_finished(),
+        "the late chunk waits for the verification"
+    );
+
+    store.gate.add_permits(1);
+    assert_eq!(completing.await.unwrap().unwrap().status, "ready");
+    assert!(matches!(late.await.unwrap(), Err(AppError::Validation(_))));
+
+    let stored = service::read_chunk(&pool, &store, WORKSPACE, &id, 0)
+        .await
+        .unwrap();
+    assert_eq!(stored, original);
+}
+
 /// SEC-13
 #[sqlx::test(migrations = "../../migrations")]
 async fn should_build_the_key_from_ids_and_never_from_the_filename(pool: PgPool) {

@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/chat/chat_artifact_card.dart';
 import 'package:oewang/components/organisms/chat/chat_bubble.dart';
+import 'package:oewang/components/organisms/chat/chat_report_sheet.dart';
 import 'package:oewang/components/organisms/chat/chat_tool_line.dart';
 import 'package:oewang/components/organisms/chat/chat_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -51,7 +53,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final turn = vm.turn;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
-      fontSize: 13,
+      fontSize: OewangFonts.footnote,
     );
 
     // Newest at the bottom: the list is reversed so it stays pinned there
@@ -61,7 +63,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (turn.status == TurnStatus.failed)
         Text(_failure(turn.errorCode), style: muted),
       if (turn.status == TurnStatus.stopped) Text('Stopped.', style: muted),
-      for (final m in vm.messages.reversed) _Message(message: m),
+      for (final m in vm.messages.reversed)
+        _Message(message: m, sessionId: vm.sessionId),
     ];
 
     return Scaffold(
@@ -112,13 +115,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     IconButton(
                       tooltip: 'Stop',
                       onPressed: vm.stop,
-                      icon: const Icon(Icons.stop_circle_outlined),
+                      icon: const Icon(CupertinoIcons.stop_circle),
                     )
                   else
                     IconButton(
                       tooltip: 'Send',
                       onPressed: vm.canSend ? () => _send(vm) : null,
-                      icon: const Icon(Icons.arrow_upward),
+                      icon: const Icon(CupertinoIcons.arrow_up),
                     ),
                 ],
               ),
@@ -137,16 +140,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 }
 
 class _Message extends StatelessWidget {
-  const _Message({required this.message});
+  const _Message({required this.message, this.sessionId});
 
   final ChatMessage message;
+  final String? sessionId;
 
   @override
   Widget build(BuildContext context) {
     if (message.role == ChatRole.user) {
       return ChatBubble(text: message.content, fromUser: true);
     }
-    return _Answer(text: message.content, calls: message.toolCalls);
+    final session = sessionId;
+    // A stopped or failed turn has no stored id until the session reloads.
+    final stored = !message.id.startsWith('local-');
+    return _Answer(
+      text: message.content,
+      calls: message.toolCalls,
+      onReport: session == null || !stored
+          ? null
+          : () => showChatReportSheet(
+              context,
+              sessionId: session,
+              messageId: message.id,
+            ),
+    );
   }
 }
 
@@ -164,11 +181,17 @@ class _LiveTurn extends StatelessWidget {
 
 /// The assistant's side: tools first, then the words, then any analysis.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.text, required this.calls, this.phase});
+  const _Answer({
+    required this.text,
+    required this.calls,
+    this.phase,
+    this.onReport,
+  });
 
   final String text;
   final List<ToolCall> calls;
   final String? phase;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -182,13 +205,19 @@ class _Answer extends StatelessWidget {
             '$phase…',
             style: OewangFonts.sans(
               color: palette.mutedForeground,
-              fontSize: 13,
+              fontSize: OewangFonts.footnote,
             ),
           ),
         if (text.isNotEmpty)
           ChatBubble(text: displayText(text), fromUser: false),
         for (final call in calls)
           if (call.artifact != null) ChatArtifactCard(artifact: call.artifact!),
+        if (onReport != null)
+          IconButton(
+            tooltip: 'Report',
+            onPressed: onReport,
+            icon: Icon(CupertinoIcons.flag, color: palette.mutedForeground),
+          ),
       ],
     );
   }

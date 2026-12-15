@@ -320,7 +320,7 @@ pub async fn feedback(
         if kind.is_some_and(|kind| !crate::feedback::service::KINDS.contains(&kind)) {
             return Err(AppError::validation([(
                 "type",
-                "Use bug, feature or other.",
+                "Use bug, feature, other or report.",
             )]));
         }
         let filter = FeedbackFilter {

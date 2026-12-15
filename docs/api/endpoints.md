@@ -39,18 +39,20 @@ These four are the only plaintext routes ([exceptions](encryption.md#plaintext-e
 | POST | `/v1/auth/logout-all` | any session | Revoke every live refresh row for the user |
 | GET | `/v1/auth/sessions` | any session | The user's live sessions, with user agent and last use |
 | POST | `/v1/auth/forgot-password` | public | Always answers 204, whether or not the address exists (AUTH-10) |
-| POST | `/v1/auth/reset-password` | public | Token plus a new password. Revokes every session on success |
+| POST | `/v1/auth/reset-password` | public | Token plus a new password. Revokes every session on success, and removes every passkey |
 | GET | `/v1/auth/me` | any session | Current user (with `profile_picture`, a photo version id or null), workspace and role; `workspace` and `role` are null for a session with no workspace (D109) |
 | PATCH | `/v1/auth/me` | any | `{name}`; a blank name clears it (AUTH-11) |
 | PUT | `/v1/auth/me/colors` | any | `{income_color, expense_color}`, each `#rrggbb` or null for the default; both every time. Audited as `user.colors_updated`. `GET /v1/auth/me` returns them on `user` (UI-9, D100) |
 | GET | `/v1/auth/me/avatar` | any | `{type: "image/jpeg", data}` base64, or 404 when there is no photo (AUTH-13) |
 | PUT | `/v1/auth/me/avatar` | any | `{data}` base64 JPEG, PNG or WebP up to 700 KB; stored as a 256px square JPEG. Answers `{profile_picture}` |
 | DELETE | `/v1/auth/me/avatar` | any | Remove the photo |
+| GET | `/v1/auth/me/deletion` | any session | What deleting the account needs decided: `{workspaces: [{id, name, members: [{user_id, name, email, role}]}]}`, the workspaces the caller owns that have other live members, each listing those members (the caller left out). Empty when nothing needs deciding (AUTH-15) |
+| POST | `/v1/auth/me/delete` | any session | Delete the caller's account at once, in one transaction (AUTH-15, D140). Body below. 204. Credential rate budget (AUTH-6) |
 | POST | `/v1/auth/change-password` | any | `{current_password, new_password}`. A wrong current password is a 422 field error. Ends every other session; answers a fresh session (AUTH-12) |
 | POST | `/v1/auth/switch-workspace` | any session | Re-scope the JWT to another workspace the user belongs to, from a session with or without one (WS-2) |
 | GET | `/v1/auth/passkeys` | any | The user's passkeys: `{id, name, created_at, last_used_at}` (AUTH-14, D110) |
 | POST | `/v1/auth/passkeys/register/start` | any | `{ceremony_id, options}`: WebAuthn creation options for the browser. At most 20 passkeys |
-| POST | `/v1/auth/passkeys/register/finish` | any | `{ceremony_id, name, credential}`. 201 with the passkey. A failed check is a 422 on `passkey`. Audited `passkey.added` |
+| POST | `/v1/auth/passkeys/register/finish` | any | `{ceremony_id, name, credential, current_password}`. 201 with the passkey. A missing or wrong `current_password` is a 422 on `current_password`, checked after the ceremony is claimed, so the next attempt starts again; a failed authenticator check is a 422 on `passkey`. On the credential rate limit. Audited `passkey.added` |
 | DELETE | `/v1/auth/passkeys/{id}` | any | Soft-delete one of your own passkeys. Audited `passkey.removed` |
 | POST | `/v1/auth/passkey/sign-in/start` | public | `{ceremony_id, options}`: request options for any passkey the browser holds for the site |
 | POST | `/v1/auth/passkey/sign-in/finish` | public | `{ceremony_id, credential}`. A session, as login answers. Any failure is `INVALID_CREDENTIALS` |
@@ -73,6 +75,35 @@ Role "any session" accepts a session with no workspace (D109). Every other authe
 
 Returns `NOT_A_MEMBER` if the user has no live membership row.
 
+`POST /v1/auth/me/delete`
+
+```json
+{
+  "confirm": "DELETE",
+  "workspaces": [
+    { "id": "clx…", "action": "delete" },
+    { "id": "clx…", "action": "transfer", "to_user_id": "clx…" }
+  ]
+}
+```
+
+`workspaces` holds one decision for each workspace `GET /v1/auth/me/deletion` listed, and may be omitted when it listed none. What happens:
+
+- A workspace the caller owns with no other live member is soft-deleted, audited `workspace.deleted`.
+- A shared one is soft-deleted (`delete`, audited `workspace.deleted`) or handed to `to_user_id`, who becomes owner (`transfer`, audited `workspace.ownership_transferred`).
+- In every other workspace the caller's membership is soft-deleted, audited `member.left`.
+- The user row is anonymised and soft-deleted, and every refresh token, Telegram link, MCP token, passkey and device token of the user ends ([auth](../security/auth.md#deleting-an-account)). The photo object is removed after the commit.
+
+Refusals, each leaving everything as it was:
+
+| Code | Status | When |
+|---|---|---|
+| `DELETE_CONFIRMATION_REQUIRED` | 422 | `confirm` is missing or not exactly `DELETE` |
+| `WORKSPACE_DECISION_REQUIRED` | 422 | A shared workspace the caller owns has no decision; `details.workspace_ids` names every one |
+| `INVALID_TRANSFER_TARGET` | 422 | `transfer` without `to_user_id`, or naming someone who is not another live member of that workspace (the caller included) |
+| `NOT_FOUND` | 404 | A decision names a workspace the caller does not own |
+| `VALIDATION_FAILED` | 422 | An `action` other than `delete` or `transfer`, or a workspace named twice (`fields.workspaces`) |
+
 ## Workspaces and members
 
 | Method | Path | Role | Description |
@@ -92,7 +123,7 @@ Returns `NOT_A_MEMBER` if the user has no live membership row.
 | POST | `/v1/workspaces/accept-invite` | any session | Accept an invite by token. Returns `{ workspace_id }`. `INVITE_INVALID` unless the caller's email is the invited one; a live membership keeps its role. Audited `member.joined` |
 | DELETE | `/v1/workspaces/current` | owner | Soft-delete the workspace |
 | GET | `/v1/workspaces/current/usage` | any | Storage used and model tokens, by month and feature, and the plan's limits (USG-1, USG-3, D92, PLN-7) |
-| POST | `/v1/feedback` | any | Send feedback: `{ type: bug\|feature\|other, message }`, 5000 characters at most. 201 `{ id }`. Audited `feedback.sent` (FB-1) |
+| POST | `/v1/feedback` | any | Send feedback: `{ type: bug\|feature\|other\|report, message }`, 5000 characters at most. 201 `{ id }`. Audited `feedback.sent` (FB-1). `report` flags an AI answer from the chat; the message carries the reason and the chat session and message ids (FB-2) |
 
 ### `GET /v1/workspaces/current/usage` response
 
@@ -433,7 +464,7 @@ Bytes travel through the API in encrypted chunks, not through a signed object-st
 | GET | `/v1/vault/files` | any | The workspace's ready, live files, paged. Query below (VLT-6) |
 | POST | `/v1/vault/files` | admin+ | Begin an upload: `{filename, content_type, size_bytes}`. Returns `{id, chunk_size, chunk_count, status:"pending"}` (VLT-1). *plan: `vault`* |
 | PUT | `/v1/vault/files/{id}/chunks/{index}` | admin+ | Send one 512 KiB chunk as `{"data":"<base64>"}` |
-| POST | `/v1/vault/files/{id}/complete` | admin+ | Verify every chunk, record the SHA-256, set status `ready` |
+| POST | `/v1/vault/files/{id}/complete` | admin+ | Verify every chunk, record the SHA-256, set status `ready`. The file row is locked for the whole check and each chunk write holds it shared, so a chunk sent during the check waits and is then refused as complete; verified bytes cannot be replaced |
 | GET | `/v1/vault/files/{id}` | any | Metadata, tags, `thumbnail`, `used_by`, and the newest 20 transactions carrying it (VLT-7, VLT-10) |
 | PATCH | `/v1/vault/files/{id}` | admin+ | Rename, retag, or both: `{name?, tags?}`. Audited as `file.updated` (VLT-8, VLT-9) |
 | GET | `/v1/vault/files/{id}/thumbnail` | any | A 320x320 JPEG preview, `{type:"image/jpeg", data:"<base64>"}`, made on first request. `THUMBNAIL_UNAVAILABLE` for a PDF or bytes that do not decode (VLT-12, D91) |
@@ -493,8 +524,8 @@ Soft-deletes the file and its live `transaction_attachments` rows in one databas
 | GET | `/v1/ai/sessions` | any | Sessions, newest activity first |
 | POST | `/v1/ai/sessions` | any | Create a session |
 | GET | `/v1/ai/sessions/{id}` | any | Session with its messages. Saved transaction cards are re-read by id ([chat](../features/chat.md#saved-transaction-cards)) |
-| PATCH | `/v1/ai/sessions/{id}` | any | Rename |
-| DELETE | `/v1/ai/sessions/{id}` | any | Soft delete |
+| PATCH | `/v1/ai/sessions/{id}` | admin+ | Rename. A member reads the workspace's chats but does not change them |
+| DELETE | `/v1/ai/sessions/{id}` | admin+ | Soft delete |
 | POST | `/v1/ai/sessions/{id}/files` | any | `{attachment_ids}`, at least one, each in the workspace. Stores a user message of files with no words and starts no turn: no model call (OEW-135). A session still titled `New chat` is renamed `Receipt`. 201 with the message |
 | POST | `/v1/ai/sessions/{id}/cards` | admin+ | `{transaction_id}`. Appends an assistant message carrying the [saved card](../features/chat.md#saved-transaction-cards) for a transaction confirmed beside the conversation, stored as one `create_transaction` call with the card as its artifact. No model call. A session still titled `New chat` or `Receipt` takes the saved transaction's name. 404 for a session or a transaction outside the workspace (OEW-135). 201 with the message |
 | POST | `/v1/ai/chat/stream` | any | Server-sent events. Persists both messages (CHAT-2). *plan: `chat`* |
@@ -589,7 +620,7 @@ The public OAuth URLs are the app's (`/.well-known/oauth-*`, `/oauth/register`, 
 | POST | `/v1/console/workspaces/{id}/suspend`, `/unsuspend` | `console.workspaces.suspend` | Returns the workspace row. A deleted workspace is refused (`VALIDATION_FAILED`, `fields.workspace`). Asking for the current state changes nothing and writes no audit row. Audited `workspace.suspended` / `workspace.unsuspended` in `operator_audit` (CSL-5, CSL-14) |
 | POST | `/v1/console/workspaces/{id}/restore` | `console.workspaces.restore` | Clears `deleted_at`; a live workspace is left alone. Audited `workspace.restored` (CSL-6) |
 | POST | `/v1/console/users/{id}/disable`, `/enable` | `console.users.disable` | Returns the user row. Disabling revokes every refresh token, Telegram link and MCP token; an operator, the caller included, is refused (`VALIDATION_FAILED`, `fields.user`). Audited `user.disabled` / `user.enabled` (CSL-7) |
-| GET | `/v1/console/feedback` | `console.read` | Paged, newest first. `search` (message, sender email or workspace name), `status` `open` or `done`, `type` `bug`, `feature` or `other`. Rows `{ id, type, message, status, operator_note, created_at, resolved_at, user_id, user_email, workspace_id, workspace_name }` (CSL-8) |
+| GET | `/v1/console/feedback` | `console.read` | Paged, newest first. `search` (message, sender email or workspace name), `status` `open` or `done`, `type` `bug`, `feature`, `other` or `report`. Rows `{ id, type, message, status, operator_note, created_at, resolved_at, user_id, user_email, workspace_id, workspace_name }` (CSL-8) |
 | GET | `/v1/console/feedback/{id}` | `console.read` | One row, so a link opens it whatever the list shows. 404 `NOT_FOUND` |
 | PATCH | `/v1/console/feedback/{id}` | `console.feedback.write` | `{ status?: open\|done, operator_note?: string\|null }`. Absent leaves a field alone; an empty note clears it; 2000 characters at most. `resolved_at` is set when it first becomes done and cleared when reopened. Audited `feedback.updated` when anything changed. Returns the row |
 | GET | `/v1/console/overview` | `console.read` | `{ users: { total, new_7d }, workspaces: { total, active, suspended, deleted }, feedback_open, tokens_month: { input, output }, signups_by_week: [{ week_start, count }] }`, twelve ISO weeks in UTC, oldest first, empty weeks included (CSL-10) |

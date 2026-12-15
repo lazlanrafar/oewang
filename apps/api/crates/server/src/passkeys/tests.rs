@@ -175,6 +175,71 @@ async fn should_refuse_an_expired_ceremony(pool: PgPool) {
     assert!(claimed.is_none());
 }
 
+/// An access token alone (a stolen session) must not add a passkey, which
+/// would outlive the session as a permanent login.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_to_add_a_passkey_without_the_current_password(pool: PgPool) {
+    user(&pool, USER).await;
+    let hash = crate::auth::password::hash("the current password".into())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
+        .bind(hash)
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // Never verified: the password is checked before the authenticator's answer.
+    let credential = serde_json::from_value(serde_json::json!({
+        "id": "AAAA", "rawId": "AAAA", "type": "public-key",
+        "response": { "attestationObject": "AAAA", "clientDataJSON": "AAAA" },
+    }))
+    .unwrap();
+    let field_refused = |password: &'static str| {
+        let (pool, credential) = (pool.clone(), &credential);
+        async move {
+            let started = service::start_registration(&pool, &webauthn(), USER)
+                .await
+                .unwrap();
+            let error = service::finish_registration(
+                &pool,
+                &webauthn(),
+                Actor::web(WORKSPACE, USER),
+                &started.ceremony_id,
+                None,
+                credential,
+                password,
+            )
+            .await
+            .unwrap_err();
+            error.fields().unwrap().keys().next().unwrap().clone()
+        }
+    };
+
+    assert_eq!(field_refused("").await, "current_password");
+    assert_eq!(field_refused("a guess").await, "current_password");
+    // The right password gets as far as the authenticator's answer.
+    assert_eq!(field_refused("the current password").await, "passkey");
+}
+
+/// A password is reset because someone else may hold the account: a
+/// passkey they added must stop working with every session.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_remove_every_passkey_on_a_password_reset(pool: PgPool) {
+    user(&pool, USER).await;
+    passkey_row(&pool, "pk_mine", USER).await;
+
+    let (_, raw) = auth::begin_password_reset(&pool, "usr_passkey@example.com")
+        .await
+        .unwrap()
+        .unwrap();
+    auth::complete_password_reset(&pool, &raw, "a brand new password")
+        .await
+        .unwrap();
+
+    assert!(service::list(&pool, USER).await.unwrap().is_empty());
+}
+
 // ---------------------------------------------------------------- removal
 
 /// AUTH-14

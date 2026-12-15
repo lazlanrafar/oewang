@@ -250,7 +250,8 @@ File bytes are receipt images and bank statements. They carry exactly the data t
 ## Errors
 
 - Errors from normal handlers are encrypted like any other response.
-- Only `CRYPTO_*` errors are plaintext, because the client may have no working key. They use the normal envelope with `Content-Type: application/json` and contain no user data.
+- Only transport errors are plaintext: the `CRYPTO_*` errors, because the client may have no working key, and `RATE_LIMITED`, because the limiter answers outside OWE1 so that a flood costs no key agreement (D141). They use the normal envelope with `Content-Type: application/json`, contain no user data, and carry the `X-Owe-Transport-Error: 1` header.
+- **The client rule, the same in every client (web app, AI service):** a plaintext body on a sealed hop is accepted only when the status is 4xx **and** the response carries `X-Owe-Transport-Error`. The header, not the code, is what is checked. Anything else is `TRANSPORT_UNEXPECTED_RESPONSE`, because a plaintext answer the server did not mark may be forged.
 
 | Code | Status | Meaning | Client behaviour |
 |---|---|---|---|
@@ -260,8 +261,9 @@ File bytes are receipt images and bank statements. They carry exactly the data t
 | `CRYPTO_CLOCK_SKEW` | 400 | Timestamp outside the window | Update the offset, retry once |
 | `CRYPTO_QUERY_NOT_ENCRYPTED` | 400 | Plaintext query on a protected route | Surface it |
 | `CRYPTO_VERSION_UNSUPPORTED` | 400 | Unknown `v` | Surface it |
+| `RATE_LIMITED` | 429 | A rate limit was hit, with `Retry-After` | Surface it. Wait before retrying |
 
-A response that is neither OWE1 nor a plaintext `CRYPTO_*` error, for example an HTML 502 from a proxy, is treated as `TRANSPORT_UNEXPECTED_RESPONSE` with a generic message.
+A response that is neither OWE1 nor a marked plaintext transport error, for example an HTML 502 from a proxy, is treated as `TRANSPORT_UNEXPECTED_RESPONSE` with a generic message.
 
 ## Plaintext exceptions
 

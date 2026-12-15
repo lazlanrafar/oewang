@@ -65,7 +65,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           'Create workspace',
           style: OewangFonts.sans(
             color: palette.foreground,
-            fontSize: 17,
+            fontSize: OewangFonts.title,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -81,7 +81,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 'Tell us about your workspace',
                 style: OewangFonts.sans(
                   color: palette.mutedForeground,
-                  fontSize: 13,
+                  fontSize: OewangFonts.footnote,
                 ),
               ),
               const SizedBox(height: OewangSpacing.lg),
@@ -97,7 +97,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 'Base currency',
                 style: OewangFonts.sans(
                   color: palette.foreground,
-                  fontSize: 13,
+                  fontSize: OewangFonts.footnote,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -127,7 +127,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   textAlign: TextAlign.center,
                   style: OewangFonts.sans(
                     color: OewangColors.coral,
-                    fontSize: 13,
+                    fontSize: OewangFonts.footnote,
                   ),
                 ),
               ],

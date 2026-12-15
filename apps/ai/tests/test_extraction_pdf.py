@@ -59,6 +59,19 @@ def test_bytes_that_are_not_a_pdf_yield_nothing_rather_than_raising() -> None:
     assert pdf_text(b"") is None
 
 
+def test_a_parser_crash_of_any_type_yields_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Malformed PDFs raise KeyError, TypeError and zlib.error out of pypdf;
+    each one is a document to escalate on, not a 500."""
+    from app.modules.extraction import pdf_text as module
+
+    def broken(_stream: object) -> None:
+        raise KeyError("/Root")
+
+    monkeypatch.setattr(module, "PdfReader", broken)
+
+    assert pdf_text(b"%PDF-1.7 truncated") is None
+
+
 def test_a_text_layer_receipt_parses_well_enough_to_skip_the_model() -> None:
     text = pdf_text(fixture_bytes("receipt_text_layer.pdf"))
     assert text is not None
@@ -170,6 +183,14 @@ def test_anything_ambiguous_is_refused_rather_than_guessed(raw: object) -> None:
 
 def test_an_absurd_amount_is_refused() -> None:
     assert parse_money("1" + "0" * 20) is None
+
+
+def test_a_long_reference_number_is_not_a_statement_amount() -> None:
+    """The text layer's amounts carry parse_money's cap, so a trailing
+    transfer reference does not become a row worth quadrillions."""
+    result = parse_statement_text("2026-11-02 TRF KE 12345678901234567890")
+
+    assert result.rows == ()
 
 
 # ------------------------------------------------------- the answer parser

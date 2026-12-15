@@ -1,5 +1,5 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
 import 'package:oewang/components/atoms/inputs/extensions/input_decoration_extension.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/inputs/input_style.dart';
@@ -26,7 +26,7 @@ Widget buildTextContext(
           tooltip: obscured ? 'Show password' : 'Hide password',
           onPressed: onToggleObscure,
           icon: Icon(
-            obscured ? Icons.visibility_off : Icons.visibility,
+            obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
             size: 18,
             color: palette.mutedForeground.withValues(alpha: 0.6),
           ),
@@ -37,7 +37,7 @@ Widget buildTextContext(
   if (widget.hintText != null) base = base.copyWith(hintText: widget.hintText);
 
   final multiline = widget.maxLines != 1;
-  final field = TextFormField(
+  Widget textField({Widget? suffixIcon}) => TextFormField(
     controller: controller,
     focusNode: focusNode,
     autofocus: widget.autofocus,
@@ -50,22 +50,45 @@ Widget buildTextContext(
     inputFormatters: style.formatters(),
     validator: style.validator(),
     autofillHints: widget.autofillHints,
-    // A real text field and the shared drawer panel (amount/date/select) are
-    // two competing input surfaces; opening the keyboard here must close
-    // whichever drawer panel is showing so only one is ever on screen.
-    onTap: () {
-      FormDrawerScope.maybeOf(context)?.close();
-      widget.onTap?.call();
-    },
+    // Focusing here closes an open drawer panel: FormDrawerHost hands it
+    // over to the keyboard once the keyboard has covered it.
+    onTap: widget.onTap,
     onChanged: widget.onChanged,
     onFieldSubmitted: widget.onSubmitted,
-    style: OewangFonts.sans(color: palette.foreground, fontSize: 14),
+    style: OewangFonts.sans(
+      color: palette.foreground,
+      fontSize: OewangFonts.callout,
+    ),
     decoration: base.withVariant(
       widget.variant,
       palette,
       suffixIcon: suffixIcon,
     ),
   );
+
+  final node = focusNode;
+  final field = widget.clearable && node != null
+      ? ListenableBuilder(
+          listenable: node,
+          builder: (_, _) => textField(
+            suffixIcon: node.hasFocus
+                ? IconButton(
+                    tooltip: 'Clear',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      controller.clear();
+                      widget.onChanged?.call('');
+                    },
+                    icon: Icon(
+                      CupertinoIcons.clear_circled_solid,
+                      size: 18,
+                      color: palette.mutedForeground,
+                    ),
+                  )
+                : suffixIcon,
+          ),
+        )
+      : textField(suffixIcon: suffixIcon);
 
   if (widget.label == null) return field;
   return Column(
@@ -75,7 +98,7 @@ Widget buildTextContext(
         widget.label!,
         style: OewangFonts.sans(
           color: palette.foreground,
-          fontSize: 13,
+          fontSize: OewangFonts.footnote,
           fontWeight: FontWeight.w500,
         ),
       ),

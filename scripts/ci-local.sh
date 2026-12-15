@@ -83,8 +83,8 @@ group_app() {
 
 # On the host, not in a container (iOS needs Xcode, D113).
 group_native() {
-	step "native: analyze" bash -c 'cd apps/native && flutter pub get >/dev/null && flutter analyze'
-	step "native: test" bash -c 'cd apps/native && flutter test'
+	step "native: analyze" bash -c 'cd apps/native && fvm flutter pub get >/dev/null && fvm flutter analyze'
+	step "native: test" bash -c 'cd apps/native && fvm flutter test'
 }
 
 # -- quick checks first, in this shell.

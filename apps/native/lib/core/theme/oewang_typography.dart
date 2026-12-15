@@ -11,8 +11,53 @@ import 'package:oewang/core/theme/oewang_colors.dart';
 class OewangFonts {
   const OewangFonts._();
 
+  // The type scale: every size the app draws, by role. Pass one of these as
+  // `fontSize`, never a number.
+
+  /// Calendar cell amounts.
+  static const double micro = 10;
+
+  /// Badges, small labels, the calendar's weekday row.
+  static const double caption = 11;
+
+  /// Subtitles and secondary lines.
+  static const double small = 12;
+
+  /// Muted lines, segmented and sub-tab labels, list amounts.
+  static const double footnote = 13;
+
+  /// Body text; the default.
+  static const double body = 14;
+
+  /// Form fields and the period bar.
+  static const double callout = 15;
+
+  /// Empty-state titles, emphasised values.
+  static const double subtitle = 16;
+
+  /// Screen titles.
+  static const double title = 17;
+
+  /// Day numbers, month headings, the keypad's OK key.
+  static const double titleLarge = 18;
+
+  /// The keypad's digits.
+  static const double keypad = 19;
+
+  /// The profile name.
+  static const double heading = 20;
+
+  /// The keypad's operators, a category's emoji.
+  static const double headingLarge = 22;
+
+  /// Large single amounts.
+  static const double display = 24;
+
+  /// The Budget tab's remaining amount.
+  static const double displayLarge = 26;
+
   static TextStyle sans({
-    double fontSize = 14,
+    double fontSize = body,
     FontWeight fontWeight = FontWeight.w400,
     Color color = OewangColors.foreground,
     double? height,
@@ -28,7 +73,7 @@ class OewangFonts {
   }
 
   static TextStyle currency({
-    double fontSize = 14,
+    double fontSize = body,
     FontWeight fontWeight = FontWeight.w400,
     Color color = OewangColors.foreground,
     double? height,
@@ -48,7 +93,7 @@ class OewangFonts {
   /// Falls back to Roboto Mono, the closest geometric mono with full glyph
   /// coverage. Swap if a custom Geist Mono asset is added later.
   static TextStyle mono({
-    double fontSize = 13,
+    double fontSize = footnote,
     FontWeight fontWeight = FontWeight.w400,
     Color color = OewangColors.foreground,
   }) {

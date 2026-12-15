@@ -240,6 +240,11 @@ fn is_credential_route(path: &str) -> bool {
             | "/v1/auth/passkey/sign-in/start"
             | "/v1/auth/passkey/sign-in/finish"
             | "/v1/workspaces/accept-invite"
+            // Both check the current password, so both can be guessed at.
+            | "/v1/auth/change-password"
+            | "/v1/auth/passkeys/register/finish"
+            // Not guessable, but irreversible: the same tight budget.
+            | "/v1/auth/me/delete"
     )
 }
 
@@ -479,6 +484,13 @@ mod tests {
             classify("/v1/auth/reset-password", &headers(false)),
             Some(Bucket::Credential)
         );
+        // Signed in, but each checks the current password.
+        for path in [
+            "/v1/auth/change-password",
+            "/v1/auth/passkeys/register/finish",
+        ] {
+            assert_eq!(classify(path, &headers(true)), Some(Bucket::Credential));
+        }
     }
 
     #[test]
