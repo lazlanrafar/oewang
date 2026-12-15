@@ -252,8 +252,7 @@ impl Run {
         // Extraction can take minutes. A workspace suspended, a person
         // disabled, removed or demoted to member meanwhile gets no rows
         // written: the job fails with that code (D127).
-        crate::auth::service::require_writer(&self.pool, &self.workspace_id, &self.user_id)
-            .await?;
+        crate::auth::service::require_writer(&self.pool, &self.workspace_id, &self.user_id).await?;
 
         let outcome = service::import_rows(
             &self.pool,

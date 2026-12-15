@@ -1173,10 +1173,19 @@ mod saved_without_a_turn {
         };
         let status = |response: axum::response::Response| response.status().as_u16();
 
-        assert_eq!(status(send("PATCH", MEMBER, Role::Member).await.unwrap()), 403);
-        assert_eq!(status(send("DELETE", MEMBER, Role::Member).await.unwrap()), 403);
+        assert_eq!(
+            status(send("PATCH", MEMBER, Role::Member).await.unwrap()),
+            403
+        );
+        assert_eq!(
+            status(send("DELETE", MEMBER, Role::Member).await.unwrap()),
+            403
+        );
         assert_eq!(status(send("PATCH", USER, Role::Owner).await.unwrap()), 200);
-        assert_eq!(status(send("DELETE", USER, Role::Owner).await.unwrap()), 204);
+        assert_eq!(
+            status(send("DELETE", USER, Role::Owner).await.unwrap()),
+            204
+        );
     }
 
     #[sqlx::test(migrations = "../../migrations")]

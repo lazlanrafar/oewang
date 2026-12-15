@@ -1211,7 +1211,11 @@ pub(crate) async fn prepare(
             .await
             .map_err(internal)?
             .ok_or(AppError::WalletNotFound)?;
-        same_currency_transfer(&mut shape, &source.currency_code, &destination.currency_code);
+        same_currency_transfer(
+            &mut shape,
+            &source.currency_code,
+            &destination.currency_code,
+        );
     }
 
     if let Some(category_id) = input.category_id {
@@ -1290,7 +1294,11 @@ async fn prepare_import_row(
             .await
             .map_err(internal)?
             .ok_or(AppError::WalletNotFound)?;
-        same_currency_transfer(&mut shape, &source.currency_code, &destination.currency_code);
+        same_currency_transfer(
+            &mut shape,
+            &source.currency_code,
+            &destination.currency_code,
+        );
     }
 
     if let Some(category_id) = input.category_id {

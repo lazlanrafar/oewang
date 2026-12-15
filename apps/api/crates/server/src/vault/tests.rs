@@ -218,7 +218,10 @@ async fn should_not_let_a_late_chunk_replace_verified_bytes(pool: PgPool) {
         async move { service::put_chunk(&pool, &store, WORKSPACE, &id, 0, b"MZ\x90\x00").await }
     });
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    assert!(!late.is_finished(), "the late chunk waits for the verification");
+    assert!(
+        !late.is_finished(),
+        "the late chunk waits for the verification"
+    );
 
     store.gate.add_permits(1);
     assert_eq!(completing.await.unwrap().unwrap().status, "ready");

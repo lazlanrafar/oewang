@@ -208,8 +208,7 @@ pub async fn finish_registration(
         .await
         .map_err(internal)?
         .ok_or(AppError::Unauthenticated)?;
-    if !crate::auth::password::verify(current_password.to_string(), credentials.password_hash)
-        .await
+    if !crate::auth::password::verify(current_password.to_string(), credentials.password_hash).await
     {
         // A field error, not INVALID_CREDENTIALS: a 401 signs the browser out.
         return Err(AppError::validation([(

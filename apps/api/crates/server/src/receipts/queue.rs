@@ -517,7 +517,9 @@ mod db_tests {
     async fn should_fail_a_job_whose_sender_can_no_longer_write(pool: PgPool) {
         fixture(&pool).await;
         let due = Utc::now() - ChronoDuration::minutes(1);
-        jobs::enqueue(&pool, job("demoted", "f1", due)).await.unwrap();
+        jobs::enqueue(&pool, job("demoted", "f1", due))
+            .await
+            .unwrap();
         sqlx::query("UPDATE user_workspaces SET role = 'member' WHERE id = 'm_rq'")
             .execute(&pool)
             .await
@@ -538,7 +540,9 @@ mod db_tests {
             .execute(&pool)
             .await
             .unwrap();
-        jobs::enqueue(&pool, job("removed", "f2", due)).await.unwrap();
+        jobs::enqueue(&pool, job("removed", "f2", due))
+            .await
+            .unwrap();
         super::tick(&state).await.unwrap();
 
         let error: Option<String> =
