@@ -52,9 +52,6 @@ class OewangColors {
   /// The hatch bar's warning tone (Material amber 500).
   static const Color warning = Color(0xFFFFC107);
 
-  /// The spreadsheet (export) icon's green.
-  static const Color spreadsheet = Color(0xFF1FA463);
-
   /// Stats category colours, in slice order; repeats past the last.
   static const List<Color> chart = [
     coral,

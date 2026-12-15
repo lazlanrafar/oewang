@@ -13,7 +13,6 @@ import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/constants/legal_links.dart';
 import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
-import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/data/dto/currency_catalog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -52,21 +51,6 @@ class SettingsScreen extends ConsumerWidget {
                       subtitle: 'Receipts, statements and attachments',
                       onTap: () => context.push(AppRoutes.vault),
                     ),
-                    const SectionLabel('Trans.'),
-                    ListRow(
-                      icon: CupertinoIcons.repeat,
-                      title: 'Repeat Setting',
-                      trailing: const _ComingSoonBadge(),
-                      trailingLabel: 'Coming soon',
-                      onTap: () => _comingSoon(context, 'Repeat Setting'),
-                    ),
-                    ListRow(
-                      icon: CupertinoIcons.doc_on_doc,
-                      title: 'Copy-Paste Settings',
-                      trailing: const _ComingSoonBadge(),
-                      trailingLabel: 'Coming soon',
-                      onTap: () => _comingSoon(context, 'Copy-Paste Settings'),
-                    ),
                     const SectionLabel('Category/Accounts'),
                     ListRow(
                       icon: CupertinoIcons.add_circled,
@@ -92,21 +76,6 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const SectionLabel('Settings'),
                     ListRow(
-                      icon: CupertinoIcons.arrow_clockwise,
-                      title: 'Backup',
-                      subtitle: 'Export, Import, A complete reset',
-                      trailing: const _ComingSoonBadge(),
-                      trailingLabel: 'Coming soon',
-                      onTap: () => _comingSoon(context, 'Backup'),
-                    ),
-                    ListRow(
-                      icon: CupertinoIcons.lock,
-                      title: 'Passcode',
-                      trailing: const _ComingSoonBadge(),
-                      trailingLabel: 'Coming soon',
-                      onTap: () => _comingSoon(context, 'Passcode'),
-                    ),
-                    ListRow(
                       icon: CupertinoIcons.money_dollar_circle,
                       title: 'Main Currency Setting',
                       subtitle: _currencyLabel(
@@ -123,30 +92,9 @@ class SettingsScreen extends ConsumerWidget {
                       onTap: () => context.push(AppRoutes.members),
                     ),
                     ListRow(
-                      icon: CupertinoIcons.bell,
-                      title: 'Alarm Setting',
-                      trailing: const _ComingSoonBadge(),
-                      trailingLabel: 'Coming soon',
-                      onTap: () => _comingSoon(context, 'Alarm'),
-                    ),
-                    ListRow(
                       icon: CupertinoIcons.paintbrush,
                       title: 'Style',
                       onTap: () => context.push(AppRoutes.style),
-                    ),
-                    ListRow(
-                      icon: CupertinoIcons.rocket,
-                      title: 'Application Icon',
-                      trailing: const _ComingSoonBadge(),
-                      trailingLabel: 'Coming soon',
-                      onTap: () => _comingSoon(context, 'Application Icon'),
-                    ),
-                    ListRow(
-                      icon: CupertinoIcons.globe,
-                      title: 'Language Setting',
-                      trailing: const _ComingSoonBadge(),
-                      trailingLabel: 'Coming soon',
-                      onTap: () => _comingSoon(context, 'Language'),
                     ),
                     ListRow(
                       icon: CupertinoIcons.paperplane,
@@ -207,12 +155,6 @@ class SettingsScreen extends ConsumerWidget {
     return info == null ? code : '$code(${info.symbol})';
   }
 
-  void _comingSoon(BuildContext context, String label) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('$label — coming soon')));
-  }
-
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     // Logging out wipes the offline store, queue included.
     final unsent = await ref.read(appDatabaseProvider).unsentCount();
@@ -255,28 +197,6 @@ class _AddPasskeyRow extends ConsumerWidget {
           context,
         ).showSnackBar(SnackBar(content: Text(message)));
       },
-    );
-  }
-}
-
-/// Small muted pill marking a settings entry that isn't built yet.
-class _ComingSoonBadge extends StatelessWidget {
-  const _ComingSoonBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      color: palette.border.withValues(alpha: 0.6),
-      child: Text(
-        'Coming soon',
-        style: OewangFonts.sans(
-          color: palette.mutedForeground,
-          fontSize: OewangFonts.caption,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
     );
   }
 }

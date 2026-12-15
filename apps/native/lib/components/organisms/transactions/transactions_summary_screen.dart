@@ -12,7 +12,7 @@ import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/transaction.dart';
 import 'package:oewang/domain/models/wallet.dart';
 
-/// IMG_1829 — account-group expense card + Budget progress + Export CTA.
+/// IMG_1829 — account-group expense card + Budget progress.
 class TransactionsSummaryScreen extends ConsumerWidget {
   const TransactionsSummaryScreen({required this.month, super.key});
 
@@ -103,8 +103,6 @@ class _SummaryBody extends StatelessWidget {
         _AccountsCard(byWallet: byWallet, wallets: wallets),
         const SizedBox(height: 24),
         _BudgetCard(totals: budgets),
-        const SizedBox(height: 24),
-        _ExportCard(),
       ],
     );
   }
@@ -255,41 +253,6 @@ class _TodayChip extends StatelessWidget {
         style: OewangFonts.sans(
           color: palette.foreground,
           fontSize: OewangFonts.caption,
-        ),
-      ),
-    );
-  }
-}
-
-class _ExportCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Material(
-      color: palette.card,
-      child: InkWell(
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Export to Excel coming in a later milestone'),
-          ),
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(border: Border.all(color: palette.border)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(CupertinoIcons.table, color: OewangColors.spreadsheet),
-              const SizedBox(width: 8),
-              Text(
-                'Export data to Excel',
-                style: OewangFonts.sans(
-                  color: palette.foreground,
-                  fontSize: OewangFonts.body,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
