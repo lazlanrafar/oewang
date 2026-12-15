@@ -244,11 +244,13 @@ class AppDatabase extends GeneratedDatabase {
   Future<void> wipeCache() =>
       customStatement("DELETE FROM cached_rows WHERE kind <> '$_owner'");
 
-  /// Every sign-in: a queue left by another user, or by a user not known,
-  /// is dropped rather than replayed under this one's token.
+  /// Every sign-in: a queue left by another user is dropped rather than
+  /// replayed under this one's token. No owner yet means an install from
+  /// before the owner was recorded, restoring its own stored session (a
+  /// log-out already wiped everything), so its queue is kept.
   Future<void> signedIn(String userId) => transaction(() async {
     final owner = await row('', _owner, _owner);
-    if (owner?['user_id'] != userId) await wipe();
+    if (owner != null && owner['user_id'] != userId) await wipe();
     await putRow('', _owner, {'id': _owner, 'user_id': userId});
   });
 

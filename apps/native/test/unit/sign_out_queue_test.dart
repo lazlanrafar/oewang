@@ -77,4 +77,22 @@ void main() {
     await session.enter(const Session(userId: 'u2', workspaceId: 'ws-1'));
     expect(await db.unsentCount(), 0);
   });
+
+  test('MOB-6: the first launch after the update keeps the queue', () async {
+    await db.enqueue(
+      const QueueEntry(
+        workspaceId: 'ws-1',
+        kind: 'categories',
+        op: QueueOp.create,
+        entityId: 'c1',
+        payload: {'id': 'c1', 'name': 'Food'},
+      ),
+    );
+
+    await container
+        .read(sessionControllerProvider.notifier)
+        .enter(const Session(userId: 'u1', workspaceId: 'ws-1'));
+
+    expect(await db.unsentCount(), 1);
+  });
 }
