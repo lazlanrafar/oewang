@@ -17,6 +17,7 @@ Three containers plus PostgreSQL on Coolify, on the existing Hostinger VPS, with
 | Unit | Image source | Port | Reachable from |
 |---|---|---|---|
 | `app` | `apps/app`, SvelteKit on `@sveltejs/adapter-node` | 3000 | The internet, through the proxy |
+| `marketing` | `apps/marketing`, SvelteKit on `@sveltejs/adapter-node` | 3003 | The internet, through the proxy |
 | `api` | `apps/api`, Rust Axum | 3002 | The internet, through the proxy, minus the internal routes below |
 | `ai` | `apps/ai`, Python FastAPI on uvicorn | 3004 | The internal network only (OPS-6) |
 | `postgres` | PostgreSQL 16 | 5432 | `api` only |
@@ -52,15 +53,16 @@ Image sizes as built on 2026-11-03: `api` 168 MB, `ai` 343 MB.
 
 ## Production on Coolify
 
-Coolify project `oewang`, environment `production`. It replaced oewang old on 2026-11-05: the old `app`, `admin`, `api`, `artificial-intelligence` and `worker` applications were deleted, and the old marketing `website` (oewang.com) was kept as it was. A snapshot of the old environment is on the owner's machine, not in the repository.
+Coolify project `oewang`, environment `production`. It replaced oewang old on 2026-11-05: the old `app`, `admin`, `api`, `artificial-intelligence` and `worker` applications were deleted, and `website` (oewang.com) moved to `apps/marketing` on 2026-12-15. A snapshot of the old environment is on the owner's machine, not in the repository.
 
 | Unit | Image | Domain |
 |---|---|---|
 | `app` | `ghcr.io/lazlanrafar/oewang/app` | app.oewang.com |
+| `marketing` | `ghcr.io/lazlanrafar/oewang/marketing` | oewang.com, www.oewang.com |
 | `api` | `ghcr.io/lazlanrafar/oewang/api` | api.oewang.com |
 | `ai` | `ghcr.io/lazlanrafar/oewang/ai` | none (OPS-6) |
 
-- **Images.** `.github/workflows/build-and-push.yml` builds each app's production Dockerfile on a push to `main` that touches it, pushes `:<sha>` and `:latest`, then pins the Coolify application to `:<sha>` and deploys. The repository secrets `COOLIFY_BASE_URL`, `COOLIFY_API_TOKEN` and `COOLIFY_{APP,API,AI}_UUID` drive that step. The packages are public, like the repository.
+- **Images.** `.github/workflows/build-and-push.yml` builds each app's production Dockerfile on a push to `main` that touches it, pushes `:<sha>` and `:latest`, then pins the Coolify application to `:<sha>` and deploys. The repository secrets `COOLIFY_BASE_URL`, `COOLIFY_API_TOKEN` and `COOLIFY_{APP,API,AI,MARKETING}_UUID` drive that step. The packages are public, like the repository.
 - **Database.** Logical database `oewang_v2` on the shared PostgreSQL 18 instance in the Coolify project `infrastructure`, with the two roles described under [Migrations](#migrations). The old app's `oewang` database is on the same instance and untouched.
 - **Signing keys.** Generated on 2026-11-05 on the owner's machine (`~/.config/oewang/prod/`) and mounted into `api` and `ai` as Coolify file storage. That directory is the only copy outside Coolify.
 - **Model gateway.** `AI_BASE_URL` points at the self-hosted CLIProxyAPI on the shared `coolify` Docker network, `http://cpa-fchxjxv5tdiuh1ijtqfskqzf:8317` (D135), and `AI_API_KEY` is one of its client keys. Models: chat `oewang-chat`, a CLIProxyAPI alias served by Codex `gpt-5.6-luna` with Antigravity `claude-sonnet-5-5-medium` as last-resort fallback (Codex credential at priority 10, Antigravity at 1 to 4), vision `gemini-3.6-flash(low)` → `gpt-5.6-terra` → `gpt-6-luna`. Preview deployments and the project's shared `MODEL_*` variables use the same gateway. The previous gateway, 9router (`http://9router:20128`, combo `oewang-model`), was deleted on 2026-12-09; its data is backed up on the owner's machine (`~/.config/9router/`).
@@ -275,6 +277,7 @@ The bucket needs no CORS configuration, because no browser request ever reaches 
 | `api` | `GET /health/ready` | Readiness. Runs `SELECT 1` against the pool. 200 with `{"status":"ok","database":"ok"}`, or 503 with `{"status":"degraded","database":"unavailable"}` |
 | `ai` | `GET /health` | Liveness |
 | `app` | `GET /health` | Liveness |
+| `marketing` | `GET /health` | Liveness |
 
 Both API health routes answer in plaintext, outside OWE1 (E1): they carry no data and a load balancer holds no crypto session. That is what makes them usable as a container health check.
 

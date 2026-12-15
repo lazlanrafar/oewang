@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       apps:
-        description: "Comma-separated apps to build (app,api,ai) or 'all'"
+        description: "Comma-separated apps to build (app,api,ai,marketing) or 'all'"
         default: "all"
 
 concurrency:
@@ -37,6 +37,7 @@ jobs:
       app: ${{ steps.filter.outputs.app }}
       api: ${{ steps.filter.outputs.api }}
       ai: ${{ steps.filter.outputs.ai }}
+      marketing: ${{ steps.filter.outputs.marketing }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -52,6 +53,9 @@ jobs:
             ai:
               - 'apps/ai/**'
               - '.github/workflows/build-and-push.yml'
+            marketing:
+              - 'apps/marketing/**'
+              - '.github/workflows/build-and-push.yml'
 
   build:
     needs: changes
@@ -65,6 +69,8 @@ jobs:
             uuid_secret: COOLIFY_AI_UUID
           - name: app
             uuid_secret: COOLIFY_APP_UUID
+          - name: marketing
+            uuid_secret: COOLIFY_MARKETING_UUID
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
