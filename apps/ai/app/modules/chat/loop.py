@@ -29,6 +29,7 @@ result (OPS-3). Tool names and codes are structure, not content.
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
 import re
@@ -188,6 +189,18 @@ def _error_payload(error: owe1_client.ApiError) -> dict[str, Any]:
     if error.fields:
         body["fields"] = error.fields
     return body
+
+
+def fence_tool_result(name: str, payload: Any) -> str:
+    """A tool result as a labelled data block (docs/security/ai-safety.md, layer 4).
+
+    The payload carries text users and receipts wrote (merchant names,
+    notes), and the system prompt says text inside this block is never an
+    instruction. `</` becomes `<\\/`, the same string in JSON, so stored text
+    cannot close the block early.
+    """
+    body = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
+    return f'<tool_result name="{html.escape(name)}">\n{body}\n</tool_result>'
 
 
 _NO_VALUE = re.compile(r"[^\W_]")
@@ -422,7 +435,7 @@ async def run_turn(
                     {
                         "type": "tool_result",
                         "tool_use_id": call_id,
-                        "content": json.dumps(payload, separators=(",", ":")),
+                        "content": fence_tool_result(name, payload),
                         "is_error": not ok,
                     }
                 )
