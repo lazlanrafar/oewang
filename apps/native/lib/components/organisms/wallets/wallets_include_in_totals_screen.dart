@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/sticky_section_list.dart';
+import 'package:oewang/components/molecules/totals_row.dart';
 import 'package:oewang/components/organisms/wallets/wallets_screen.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
@@ -152,19 +154,28 @@ class _Body extends StatelessWidget {
         ),
         Divider(height: 1, color: palette.border),
         Expanded(
-          child: ListView(
-            children: [
-              // Only render a group header when it actually has accounts.
-              for (final g in groups)
-                if ((byGroup[g.id] ?? const []).isNotEmpty) ...[
-                  _GroupHeader(name: g.name, subtotal: subtotal(g.id)),
-                  for (final w in byGroup[g.id]!) rowFor(w),
-                ],
-              // Ungrouped wallets, which the old screen left off the list.
-              if ((byGroup[null] ?? const []).isNotEmpty) ...[
-                _GroupHeader(name: 'Others', subtotal: subtotal(null)),
-                for (final w in byGroup[null]!) rowFor(w),
-              ],
+          child: StickySectionList(
+            sections: [
+              // A group header only when the group has accounts; ungrouped
+              // wallets, which the old screen left off, go under Others.
+              for (final (name, id) in [
+                for (final g in groups) (g.name, g.id),
+                ('Others', null),
+              ])
+                if ((byGroup[id] ?? const []).isNotEmpty)
+                  (
+                    header: SectionHeader(
+                      name,
+                      trailing: MoneyText(
+                        amount: subtotal(id),
+                        color: palette.mutedForeground,
+                        fontSize: OewangFonts.small,
+                      ),
+                    ),
+                    headerHeight: SectionHeader.height,
+                    itemCount: byGroup[id]!.length,
+                    itemBuilder: (context, i) => rowFor(byGroup[id]![i]),
+                  ),
             ],
           ),
         ),
@@ -196,25 +207,11 @@ class _SummaryRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _Cell(label: 'Account', value: assets, color: tx.income),
-              ),
-              Expanded(
-                child: _Cell(
-                  label: 'Liabilities',
-                  value: liabilities,
-                  color: tx.expense,
-                ),
-              ),
-              Expanded(
-                child: _Cell(
-                  label: 'Total',
-                  value: total,
-                  color: palette.foreground,
-                ),
-              ),
+          TotalsRow(
+            cells: [
+              (label: 'Assets', amount: assets, color: tx.income),
+              (label: 'Liabilities', amount: liabilities, color: tx.expense),
+              (label: 'Total', amount: total, color: palette.foreground),
             ],
           ),
           if (note != null) ...[
@@ -227,59 +224,6 @@ class _SummaryRow extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Cell extends StatelessWidget {
-  const _Cell({required this.label, required this.value, required this.color});
-  final String label;
-  final Money value;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text(
-        label,
-        style: OewangFonts.sans(
-          color: context.palette.mutedForeground,
-          fontSize: OewangFonts.small,
-        ),
-      ),
-      const SizedBox(height: 2),
-      MoneyText(amount: value, color: color),
-    ],
-  );
-}
-
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({required this.name, required this.subtotal});
-  final String name;
-  final Money subtotal;
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      color: palette.muted,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              name,
-              style: OewangFonts.sans(
-                color: palette.mutedForeground,
-                fontSize: OewangFonts.small,
-              ),
-            ),
-          ),
-          MoneyText(
-            amount: subtotal,
-            color: palette.mutedForeground,
-            fontSize: OewangFonts.footnote,
-          ),
         ],
       ),
     );

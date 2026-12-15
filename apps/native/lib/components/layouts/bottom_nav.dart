@@ -21,11 +21,32 @@ class OewangBottomNav extends StatelessWidget {
   final DateTime? _month;
 
   static const List<_NavItem> _items = [
-    _NavItem(label: 'Trans', icon: CupertinoIcons.book),
-    _NavItem(label: 'Debt', icon: CupertinoIcons.arrow_right_arrow_left_circle),
-    _NavItem(label: 'Stats', icon: CupertinoIcons.chart_bar),
-    _NavItem(label: 'Accounts', icon: CupertinoIcons.creditcard),
-    _NavItem(label: 'More', icon: CupertinoIcons.ellipsis),
+    _NavItem(
+      label: 'Trans',
+      icon: CupertinoIcons.book,
+      activeIcon: CupertinoIcons.book_fill,
+    ),
+    _NavItem(
+      label: 'Debt',
+      icon: CupertinoIcons.arrow_right_arrow_left_circle,
+      activeIcon: CupertinoIcons.arrow_right_arrow_left_circle_fill,
+    ),
+    _NavItem(
+      label: 'Stats',
+      icon: CupertinoIcons.chart_bar,
+      activeIcon: CupertinoIcons.chart_bar_fill,
+    ),
+    _NavItem(
+      label: 'Accounts',
+      icon: CupertinoIcons.creditcard,
+      activeIcon: CupertinoIcons.creditcard_fill,
+    ),
+    // The bare ellipsis has no filled form, so More uses the circled one.
+    _NavItem(
+      label: 'More',
+      icon: CupertinoIcons.ellipsis_circle,
+      activeIcon: CupertinoIcons.ellipsis_circle_fill,
+    ),
   ];
 
   @override
@@ -63,9 +84,16 @@ class OewangBottomNav extends StatelessWidget {
 }
 
 class _NavItem {
-  const _NavItem({required this.label, required this.icon});
+  const _NavItem({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+  });
   final String label;
   final IconData icon;
+
+  /// The filled form, so the active tab reads at a glance.
+  final IconData activeIcon;
 }
 
 class _NavButton extends StatelessWidget {
@@ -98,7 +126,11 @@ class _NavButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(item.icon, color: color, size: 22),
+              Icon(
+                selected ? item.activeIcon : item.icon,
+                color: color,
+                size: 22,
+              ),
               const SizedBox(height: 2),
               Text(
                 label,
