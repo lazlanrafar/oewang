@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/organisms/receipts/receipts_scan_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/result.dart';
@@ -22,14 +23,14 @@ Future<void> scanReceipt(BuildContext context, WidgetRef ref) async {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            leading: const Icon(CupertinoIcons.camera),
-            title: const Text('Take photo'),
+          ListRow(
+            icon: CupertinoIcons.camera,
+            title: 'Take photo',
             onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
           ),
-          ListTile(
-            leading: const Icon(CupertinoIcons.photo_on_rectangle),
-            title: const Text('Choose from gallery'),
+          ListRow(
+            icon: CupertinoIcons.photo_on_rectangle,
+            title: 'Choose from gallery',
             onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
           ),
         ],

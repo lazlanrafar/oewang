@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/stats/stats_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -188,14 +189,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       for (final p in StatsPeriod.values) ...[
                         if (p != StatsPeriod.values.first)
                           Divider(height: 1, color: palette.border),
-                        ListTile(
-                          title: Text(p.label),
-                          trailing: p == _period
-                              ? const Icon(
-                                  CupertinoIcons.checkmark,
-                                  color: OewangColors.coral,
-                                )
-                              : null,
+                        ListRow(
+                          title: p.label,
+                          selected: p == _period,
                           onTap: () => Navigator.of(sheet).pop(p),
                         ),
                       ],

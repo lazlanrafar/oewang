@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/rename_dialog.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/result.dart';
 import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
-import 'package:oewang/core/theme/oewang_radius.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/domain/models/chat.dart';
 
@@ -69,27 +69,10 @@ class ChatSessionsScreen extends ConsumerWidget {
                       Divider(height: 1, color: palette.border),
                   itemBuilder: (_, i) {
                     final s = list[i];
-                    return ListTile(
-                      title: Text(
-                        s.title.isEmpty ? 'New chat' : s.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: s.lastMessage == null
-                          ? null
-                          : Text(
-                              s.lastMessage!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: muted,
-                            ),
-                      trailing: Text(
-                        DateFormat('d MMM').format(s.updatedAt.toLocal()),
-                        style: muted,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: OewangSpacing.lg,
-                      ),
+                    return ListRow(
+                      title: s.title.isEmpty ? 'New chat' : s.title,
+                      subtitle: s.lastMessage,
+                      value: DateFormat('d MMM').format(s.updatedAt.toLocal()),
                       onTap: () => _open(context, ref, AppRoutes.chatFor(s.id)),
                       onLongPress: () => _actions(context, ref, s),
                     );
@@ -111,14 +94,15 @@ class ChatSessionsScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(CupertinoIcons.pencil),
-              title: const Text('Rename'),
+            ListRow(
+              icon: CupertinoIcons.pencil,
+              title: 'Rename',
               onTap: () => Navigator.of(ctx).pop('rename'),
             ),
-            ListTile(
-              leading: const Icon(CupertinoIcons.trash),
-              title: const Text('Delete'),
+            ListRow(
+              icon: CupertinoIcons.trash,
+              title: 'Delete',
+              destructive: true,
               onTap: () => Navigator.of(ctx).pop('delete'),
             ),
           ],

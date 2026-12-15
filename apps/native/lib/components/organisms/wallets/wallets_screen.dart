@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/wallets/wallets_accounts_view_model.dart';
@@ -265,32 +266,20 @@ class _AccountsList extends StatelessWidget {
                   onDelete: () => onDelete(w),
                 )
               else ...[
-                ListTile(
+                ListRow(
+                  dense: true,
                   onTap: canWrite
                       ? () => context.push(
                           AppRoutes.accountEditFor(w.id),
                           extra: w,
                         )
                       : null,
-                  title: Text(
-                    w.name,
-                    style: OewangFonts.sans(color: palette.foreground),
-                  ),
+                  title: w.name,
                   // Queued writes not yet on the API (MOB-6).
-                  subtitle: w.balanceIsEstimate
-                      ? Text(
-                          'Estimate, syncing',
-                          style: OewangFonts.sans(
-                            color: palette.mutedForeground,
-                            fontSize: 12,
-                          ),
-                        )
-                      : null,
+                  subtitle: w.balanceIsEstimate ? 'Estimate, syncing' : null,
                   trailing: MoneyText(
                     amount: Money(amount: w.balance, currency: w.currency),
-                    color: palette.foreground,
                   ),
-                  dense: true,
                 ),
                 Divider(height: 1, color: palette.border),
               ],

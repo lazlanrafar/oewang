@@ -8,6 +8,7 @@ import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/debts/debts_pay_view_model.dart';
@@ -90,19 +91,16 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   }
 
   Future<void> _openActions(Debt d) async {
-    final palette = context.palette;
     final canWrite = ref.read(canWriteProvider);
-    ListTile tile(
+    ListRow tile(
       IconData icon,
       String label,
-      VoidCallback onTap, [
-      Color? c,
-    ]) => ListTile(
-      leading: Icon(icon, color: c ?? palette.foreground),
-      title: Text(
-        label,
-        style: OewangFonts.sans(color: c ?? palette.foreground),
-      ),
+      VoidCallback onTap, {
+      bool destructive = false,
+    }) => ListRow(
+      icon: icon,
+      title: label,
+      destructive: destructive,
       onTap: onTap,
     );
     await showModalBottomSheet<void>(
@@ -134,7 +132,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                   CupertinoIcons.trash,
                   'Delete',
                   () => then(() => _delete(d)),
-                  OewangColors.coral,
+                  destructive: true,
                 ),
               ],
             ],
@@ -640,19 +638,13 @@ class DebtPaymentsScreen extends ConsumerWidget {
               : ListView(
                   children: [
                     for (final p in payments)
-                      ListTile(
-                        title: MoneyText(amount: p.amount),
-                        subtitle: Text(
-                          [
-                            DateFormat('dd/MM/yyyy').format(p.date.toLocal()),
-                            p.walletName ??
-                                (p.walletId == null ? 'No account' : null),
-                          ].whereType<String>().join(' · '),
-                          style: OewangFonts.sans(
-                            color: palette.mutedForeground,
-                            fontSize: 12,
-                          ),
-                        ),
+                      ListRow(
+                        title: p.amount.format(),
+                        subtitle: [
+                          DateFormat('dd/MM/yyyy').format(p.date.toLocal()),
+                          p.walletName ??
+                              (p.walletId == null ? 'No account' : null),
+                        ].whereType<String>().join(' · '),
                         trailing: canWrite
                             ? IconButton(
                                 tooltip: 'Cancel payment',

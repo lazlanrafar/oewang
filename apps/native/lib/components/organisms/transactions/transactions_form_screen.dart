@@ -14,6 +14,7 @@ import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/transactions/transactions_form_view_model.dart';
@@ -682,14 +683,14 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(CupertinoIcons.camera),
-              title: const Text('Take photo'),
+            ListRow(
+              icon: CupertinoIcons.camera,
+              title: 'Take photo',
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
-            ListTile(
-              leading: const Icon(CupertinoIcons.photo_on_rectangle),
-              title: const Text('Choose from gallery'),
+            ListRow(
+              icon: CupertinoIcons.photo_on_rectangle,
+              title: 'Choose from gallery',
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
           ],

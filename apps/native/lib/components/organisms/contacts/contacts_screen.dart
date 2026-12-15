@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
-import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/domain/models/contact.dart';
@@ -71,7 +71,6 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   }
 
   Future<void> _merge(Contact c, List<Contact> all) async {
-    final palette = context.palette;
     final others = [
       for (final o in all)
         if (o.id != c.id) o,
@@ -82,23 +81,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            ListTile(
-              title: Text(
-                'Merge "${c.name}" into',
-                style: OewangFonts.sans(
-                  color: palette.foreground,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+            ListRow(title: 'Merge "${c.name}" into'),
             for (final o in others)
-              ListTile(
-                title: Text(
-                  o.name,
-                  style: OewangFonts.sans(color: palette.foreground),
-                ),
-                onTap: () => Navigator.of(sheet).pop(o),
-              ),
+              ListRow(title: o.name, onTap: () => Navigator.of(sheet).pop(o)),
           ],
         ),
       ),
@@ -121,21 +106,18 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   }
 
   Future<void> _actions(Contact c, List<Contact> all) async {
-    final palette = context.palette;
     await showModalBottomSheet<void>(
       context: context,
       builder: (sheet) {
-        ListTile tile(
+        ListRow tile(
           IconData icon,
           String label,
-          VoidCallback run, [
-          Color? c,
-        ]) => ListTile(
-          leading: Icon(icon, color: c ?? palette.foreground),
-          title: Text(
-            label,
-            style: OewangFonts.sans(color: c ?? palette.foreground),
-          ),
+          VoidCallback run, {
+          bool destructive = false,
+        }) => ListRow(
+          icon: icon,
+          title: label,
+          destructive: destructive,
           onTap: () {
             Navigator.of(sheet).pop();
             run();
@@ -156,7 +138,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                 CupertinoIcons.trash,
                 'Delete',
                 () => _delete(c),
-                OewangColors.coral,
+                destructive: true,
               ),
             ],
           ),
@@ -231,24 +213,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         c.email,
                         c.phone,
                       ].whereType<String>().join(' · ');
-                      return ListTile(
-                        title: Text(
-                          c.name,
-                          style: OewangFonts.sans(
-                            color: palette.foreground,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        // No empty second line when neither is set.
-                        subtitle: detail.isEmpty
-                            ? null
-                            : Text(
-                                detail,
-                                style: OewangFonts.sans(
-                                  color: palette.mutedForeground,
-                                  fontSize: 12,
-                                ),
-                              ),
+                      // An empty detail keeps the row to one line.
+                      return ListRow(
+                        title: c.name,
+                        subtitle: detail,
                         onTap: canWrite ? () => _actions(c, all) : null,
                       );
                     },

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/organisms/budgets/budgets_setting_screen.dart';
 import 'package:oewang/components/organisms/categories/categories_list_screen.dart';
 import 'package:oewang/components/organisms/settings/currency/settings_main_currency_screen.dart';
@@ -90,7 +91,7 @@ void main() {
       expect(find.text('Cash'), findsWidgets);
       expect(find.byIcon(CupertinoIcons.add), findsNothing);
       expect(find.byIcon(CupertinoIcons.pencil), findsNothing);
-      final row = tester.widget<ListTile>(find.byType(ListTile).first);
+      final row = tester.widget<ListRow>(find.byType(ListRow).first);
       expect(row.onTap, isNull);
     });
 

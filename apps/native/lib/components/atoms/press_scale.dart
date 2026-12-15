@@ -9,9 +9,15 @@ import 'package:flutter/material.dart';
 /// neither). Honors `MediaQuery.disableAnimations` (the OS "reduce motion"
 /// setting) by skipping the scale transition entirely.
 class PressScale extends StatefulWidget {
-  const PressScale({required this.onTap, required this.child, super.key});
+  const PressScale({
+    required this.onTap,
+    required this.child,
+    this.onLongPress,
+    super.key,
+  });
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Widget child;
 
   @override
@@ -28,6 +34,7 @@ class _PressScaleState extends State<PressScale> {
       type: MaterialType.transparency,
       child: InkWell(
         onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
         onHighlightChanged: (v) => setState(() => _pressed = v),
         child: AnimatedScale(
           scale: _pressed ? 0.96 : 1.0,
