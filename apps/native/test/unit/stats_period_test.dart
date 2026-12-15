@@ -30,6 +30,14 @@ void main() {
       expect(r.from, DateTime(2026, 6, 29));
       expect(r.to, DateTime(2026, 7, 5));
     });
+
+    test('week across a clock change still ends at midnight', () {
+      // Egypt's clocks go forward on Friday 24 April 2026: adding 6 x 24
+      // hours to Monday the 20th lands on 01:00. Run with TZ=Africa/Cairo.
+      final r = rangeFor(DateTime(2026, 4, 22), StatsPeriod.week);
+      expect(r.from, DateTime(2026, 4, 20));
+      expect(r.to, DateTime(2026, 4, 26));
+    });
   });
 
   test('the Budget "Today" marker follows the viewed month', () {

@@ -51,10 +51,14 @@ enum StatsPeriod {
     case StatsPeriod.year:
       return (from: DateTime(anchor.year), to: DateTime(anchor.year, 12, 31));
     case StatsPeriod.week:
-      // Monday-start week containing the anchor.
-      final start = anchor.subtract(Duration(days: anchor.weekday - 1));
-      final from = DateTime(start.year, start.month, start.day);
-      return (from: from, to: from.add(const Duration(days: 6)));
+      // Monday-start week containing the anchor. Stepped by date, not by
+      // 24 hours, so a clock change inside the week cannot shift a bound.
+      final from = DateTime(
+        anchor.year,
+        anchor.month,
+        anchor.day - (anchor.weekday - 1),
+      );
+      return (from: from, to: DateTime(from.year, from.month, from.day + 6));
   }
 }
 
@@ -154,7 +158,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       _anchor = switch (_period) {
         StatsPeriod.month => DateTime(_anchor.year, _anchor.month + dir),
         StatsPeriod.year => DateTime(_anchor.year + dir),
-        StatsPeriod.week => _anchor.add(Duration(days: 7 * dir)),
+        StatsPeriod.week => DateTime(
+          _anchor.year,
+          _anchor.month,
+          _anchor.day + 7 * dir,
+        ),
       };
     });
   }
