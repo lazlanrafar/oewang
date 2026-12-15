@@ -219,6 +219,12 @@
 								{/each}
 							</ul>
 						{/if}
+
+						{#if sec.action}
+							<p class="legal-p">
+								<a class="legal-action" href={sec.action.href}>{sec.action.label} →</a>
+							</p>
+						{/if}
 					</section>
 				{/each}
 			</article>
@@ -454,6 +460,13 @@
 
 	.legal-p + .legal-p {
 		margin-top: 1.6rem;
+	}
+
+	.legal-action {
+		font-weight: 600;
+		color: var(--green);
+		text-decoration: underline;
+		text-underline-offset: 0.35rem;
 	}
 
 	.legal-callout {
