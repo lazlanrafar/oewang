@@ -1124,6 +1124,8 @@ export type TranslationKey =
 	| 'invite.home'
 	| 'invite.invalid_body'
 	| 'invite.invalid_title'
+	| 'invite.join'
+	| 'invite.join_body'
 	| 'invite.missing_body'
 	| 'invite.title'
 	| 'items.clear'

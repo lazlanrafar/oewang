@@ -148,6 +148,7 @@ test.describe('US-058 members and currency', () => {
 		const guest = await (await browser.newContext()).newPage();
 		await register(guest, invitee);
 		await guest.goto(link);
+		await guest.getByRole('button', { name: 'Join workspace' }).click();
 		await expect(guest).toHaveURL(/\/overview/);
 		await guest.goto('/settings/members');
 		await expect(guest.getByText(owner.email)).toBeVisible();

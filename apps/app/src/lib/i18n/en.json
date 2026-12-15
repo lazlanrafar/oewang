@@ -1251,7 +1251,9 @@
 		"invalid_title": "This invitation cannot be used",
 		"invalid_body": "It may have expired, been revoked or used already, or it was sent to a different email address than {email}. Ask whoever invited you for a new one.",
 		"missing_body": "The link is incomplete. Open it again from the email.",
-		"home": "Go to the app"
+		"home": "Go to the app",
+		"join_body": "You have been invited to a workspace on oewang. Joining adds it to {email}'s workspaces and opens it.",
+		"join": "Join workspace"
 	},
 	"oauth": {
 		"title": "Connect an app",
