@@ -96,6 +96,8 @@ class _TransactionSearchScreenState
                 children: [
                   Expanded(
                     child: Input(
+                      variant: InputVariant.filled,
+                      leadingIcon: CupertinoIcons.search,
                       controller: _controller,
                       autofocus: true,
                       hintText: 'Search notes, categories, accounts…',

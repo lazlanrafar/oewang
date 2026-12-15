@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
+import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/auth/auth_onboarding_view_model.dart';
 import 'package:oewang/components/organisms/settings/currency/settings_currency_picker_screen.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -58,19 +59,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final c = vm.currency;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: palette.background,
-        elevation: 0,
-        title: Text(
-          'Create workspace',
-          style: OewangFonts.sans(
-            color: palette.foreground,
-            fontSize: OewangFonts.title,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: const PageAppBar(title: 'Create workspace'),
       body: SafeArea(
         // Scrolls when the keyboard leaves too little room (a small phone,
         // an error line); otherwise Continue stays at the bottom.

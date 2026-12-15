@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:oewang/components/atoms/button.dart';
+import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/pull_to_refresh.dart';
@@ -193,13 +194,11 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                 OewangSpacing.lg,
                 0,
               ),
-              child: TextField(
+              child: Input(
                 controller: _search,
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  hintText: 'Search files',
-                  prefixIcon: Icon(CupertinoIcons.search),
-                ),
+                variant: InputVariant.filled,
+                leadingIcon: CupertinoIcons.search,
+                hintText: 'Search files',
                 onSubmitted: (text) => vm.setQuery(
                   VaultQuery(search: text.trim(), type: q.type, sort: q.sort),
                 ),
