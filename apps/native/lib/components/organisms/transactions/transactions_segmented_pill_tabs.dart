@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/domain/models/transaction.dart';
 
-/// Income / Expense / Transfer selector for the transaction form, in Money
-/// Manager's shape: three separate outlined buttons. The selected one takes
-/// its type's colour (income, expense) for border and text; the others are
-/// muted.
+/// Income / Expense / Transfer selector for the transaction form, drawn like
+/// the Stats screen's Stats / Budget / Note pills: one card-coloured track
+/// with the selected type filled in the primary colour.
 class SegmentedPillTabs extends StatelessWidget {
   const SegmentedPillTabs({
     required this.selected,
@@ -27,52 +25,43 @@ class SegmentedPillTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final tx = Theme.of(context).extension<TransactionColors>()!;
-    Color accent(TransactionType type) => switch (type) {
-      TransactionType.income => tx.income,
-      TransactionType.expense => tx.expense,
-      _ => palette.foreground,
-    };
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        children: [
-          for (final (i, (type, label)) in _types.indexed) ...[
-            if (i > 0) const SizedBox(width: 7),
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: type == selected,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(type),
-                  child: Container(
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
+      child: Container(
+        padding: const EdgeInsets.all(2),
+        color: palette.card,
+        child: Row(
+          children: [
+            for (final (type, label) in _types)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: type == selected,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(type),
+                    child: Container(
+                      height: 32,
+                      alignment: Alignment.center,
                       color: type == selected
-                          ? palette.background
-                          : palette.muted,
-                      border: Border.all(
-                        color: type == selected ? accent(type) : palette.border,
-                      ),
-                    ),
-                    child: Text(
-                      label,
-                      style: OewangFonts.sans(
-                        fontSize: 14,
-                        color: type == selected
-                            ? accent(type)
-                            : palette.mutedForeground,
+                          ? palette.primary
+                          : Colors.transparent,
+                      child: Text(
+                        label,
+                        style: OewangFonts.sans(
+                          color: type == selected
+                              ? palette.primaryForeground
+                              : palette.mutedForeground,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
