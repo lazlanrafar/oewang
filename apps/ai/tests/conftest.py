@@ -1,4 +1,11 @@
+# ruff: noqa: E402
 from __future__ import annotations
+
+import os
+
+# Unset is production (fail closed). The suite, including the module-level
+# app `app.main` builds on import, runs as development unless a test says so.
+os.environ.setdefault("APP_ENV", "development")
 
 from pathlib import Path
 

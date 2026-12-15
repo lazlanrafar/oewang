@@ -64,7 +64,9 @@ class Settings(BaseSettings):
     # Payload encryption (D22). Plaintext mode is only honoured in
     # development; `validate` below refuses it anywhere else.
     owe1_enabled: bool = True
-    app_env: str = "development"
+    #: Unset is production, as on the API (docs/deployment.md): forgetting
+    #: the variable must not switch the production checks off.
+    app_env: str = "production"
     crypto_signing_key_file: Path = Path("./.secrets/ai-owe1-signing-key.pem")
     #: The API's Ed25519 signing keys, pinned by this service's client, as
     #: `kid:base64url` pairs separated by commas. The same variable the web
