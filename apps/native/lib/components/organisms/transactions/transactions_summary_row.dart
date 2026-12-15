@@ -83,7 +83,7 @@ class _SummaryCell extends StatelessWidget {
           label,
           style: OewangFonts.sans(
             color: palette.mutedForeground,
-            fontSize: OewangFonts.small,
+            fontSize: OewangFonts.body,
           ),
         ),
         const SizedBox(height: 2),

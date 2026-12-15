@@ -36,8 +36,7 @@ class MonthPickerBar extends StatelessWidget {
                 label,
                 style: OewangFonts.sans(
                   color: fg,
-                  fontSize: OewangFonts.callout,
-                  fontWeight: FontWeight.w500,
+                  fontSize: OewangFonts.subtitle,
                 ),
               ),
             ),

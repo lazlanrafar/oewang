@@ -49,7 +49,7 @@ class TabHeader extends StatelessWidget {
             style: OewangFonts.sans(
               color: fg,
               fontSize: OewangFonts.title,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
           ),
           Row(
