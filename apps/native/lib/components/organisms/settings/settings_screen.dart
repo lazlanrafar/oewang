@@ -124,18 +124,7 @@ class SettingsScreen extends ConsumerWidget {
                     ListRow(
                       icon: CupertinoIcons.trash_fill,
                       title: 'Delete Account',
-                      // shortcut: the API has no self-service erase route, so
-                      // say so rather than confirm an erase that cannot
-                      // happen; bring back a destructive confirm and
-                      // deleteAccount() when it does. The row stays: the
-                      // stores require in-app account deletion.
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Deleting the account is not available yet',
-                          ),
-                        ),
-                      ),
+                      onTap: () => context.push(AppRoutes.deleteAccount),
                     ),
                     const SizedBox(height: 24),
                   ],

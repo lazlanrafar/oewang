@@ -97,6 +97,7 @@ Public keys are not secrets. The FCM config files (`google-services.json`, `Goog
 | `settings/currency/settings_main_currency_screen` | `/v1/workspaces/current/currency/*` |
 | `settings/workspace/*` | `GET /v1/workspaces`, `POST /v1/auth/switch-workspace` |
 | `settings/feedback` | `POST /v1/feedback` |
+| new: delete account | `GET /v1/auth/me/deletion`, `POST /v1/auth/me/delete` |
 | new: chat | `/v1/ai/sessions*`, `POST /v1/ai/chat/stream`, `POST /v1/feedback` (report an answer) |
 | new: receipt scan | `POST /v1/ai/receipt/parse`, `POST /v1/receipts/pending` |
 | new: vault (also the form's attachment tiles, now thumbnails) | `/v1/vault/files*` |
@@ -134,7 +135,12 @@ What the other screens read, and where they differ from the old app:
 | `debts/*` | `/v1/debts*`, `/v1/contacts*`, `GET /v1/settings/rates` for the payment rate | The summary cells are `GET /v1/debts/summary` (D27), not a sum on the device, with "N left out, no rate" under them as the Accounts tab says it; offline they show the last answer. A row's actions add Payments (cancel a payment, DEBT-7). The payment screen adds a date and, when the wallet's currency differs from the debt's, a rate prefilled from the daily rates and editable (DEBT-5). A new debt is in the workspace currency: the app has no foreign-currency entry yet. The contact stays fixed on edit, as in the old app. "Import from phone" is gone: it needed the contacts permission and plugin for little use |
 | contacts (new) | `/v1/contacts*` | Reached from the Debt tab's header. Search, add, edit, merge into another contact (CON-4), delete (`CONTACT_HAS_DEBTS` is shown as the API's message, CON-3) |
 
-Delete Account stays in Settings because the stores require it, and says it is not available: the API has no self-service erase route yet.
+Delete Account (`/settings/delete-account`, `settings/delete_account/`) is in-app account deletion, which both stores require. Every role reaches it, because it acts on the user rather than a workspace, and its two routes take a token with or without a workspace.
+
+- The screen says what goes: the profile, personal data and every workspace only the user is in, for good. `GET /v1/auth/me/deletion` lists the owned workspaces other people still use. Each gets the app's picker with "Delete workspace" or "Hand over to <member>".
+- The danger button wakes only when every listed workspace has a choice and the field reads exactly `DELETE`; there is no password step. It sends `POST /v1/auth/me/delete` with `confirm` and one `{ id, action, to_user_id? }` per workspace.
+- `WORKSPACE_DECISION_REQUIRED`, `INVALID_TRANSFER_TARGET` and `NOT_FOUND` mean the list moved underneath: the screen says so, loads the list again and keeps only the choices that still name a current member. Other codes show the API's message.
+- On success every token of the user is already dead, so `SessionController.accountDeleted` forgets the tokens and wipes the offline store, queue included, without calling the API: no unsent-changes prompt, no logout or device-token request. The router lands on the login screen, which shows "Your account was deleted."
 
 ## Chat, receipt scan and vault (MOB-8)
 

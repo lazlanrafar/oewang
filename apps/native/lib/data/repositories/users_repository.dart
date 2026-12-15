@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
+import 'package:oewang/domain/models/account_deletion.dart';
 import 'package:oewang/domain/models/user_profile.dart';
 
 abstract class UsersRepository {
@@ -29,8 +30,15 @@ abstract class UsersRepository {
     required String? expenseColor,
   });
 
-  /// Permanently erases the user's personal data (anonymizes the user row,
-  /// soft-deletes memberships/notifications, server-side audit logged). The
-  /// caller must clear the local session afterward — this does not log out.
-  Future<Result<void, AppError>> deleteAccount();
+  /// `GET /v1/auth/me/deletion`: the workspaces the user owns that others
+  /// still use. Each needs a [WorkspaceDecision] before [deleteAccount].
+  Future<Result<List<SharedWorkspace>, AppError>> deletionPreview();
+
+  /// `POST /v1/auth/me/delete`: anonymises the user at once, deletes the
+  /// workspaces they own alone, and applies [decisions] to the shared ones.
+  /// Every token of the user dies, so the caller forgets the session
+  /// locally (`SessionController.accountDeleted`), without calling the API.
+  Future<Result<void, AppError>> deleteAccount(
+    List<WorkspaceDecision> decisions,
+  );
 }

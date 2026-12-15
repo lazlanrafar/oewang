@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
 import 'package:oewang/data/repositories/users_repository.dart';
+import 'package:oewang/domain/models/account_deletion.dart';
 import 'package:oewang/domain/models/user_profile.dart';
 import 'package:oewang/domain/models/workspace_membership.dart';
 
@@ -94,9 +95,32 @@ class UsersRepositoryFake implements UsersRepository {
     return const Success<void, AppError>(null);
   }
 
+  /// What [deletionPreview] answers.
+  List<SharedWorkspace> shared = const [];
+
+  /// When set, the next [deleteAccount] fails with it, once.
+  AppError? nextDeleteError;
+
+  /// The decisions of each [deleteAccount] call, newest last.
+  final deleteCalls = <List<WorkspaceDecision>>[];
+
   @override
-  Future<Result<void, AppError>> deleteAccount() async {
+  Future<Result<List<SharedWorkspace>, AppError>> deletionPreview() async {
     await Future<void>.delayed(const Duration(milliseconds: 10));
+    return Success(shared);
+  }
+
+  @override
+  Future<Result<void, AppError>> deleteAccount(
+    List<WorkspaceDecision> decisions,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    deleteCalls.add(decisions);
+    final error = nextDeleteError;
+    if (error != null) {
+      nextDeleteError = null;
+      return Failure(error);
+    }
     _profile = UserProfile(
       id: _profile.id,
       email: '',

@@ -18,6 +18,7 @@ import 'package:oewang/components/organisms/debts/debts_form_screen.dart';
 import 'package:oewang/components/organisms/debts/debts_screen.dart';
 import 'package:oewang/components/organisms/invite/invite_accept_screen.dart';
 import 'package:oewang/components/organisms/settings/currency/settings_main_currency_screen.dart';
+import 'package:oewang/components/organisms/settings/delete_account/settings_delete_account_screen.dart';
 import 'package:oewang/components/organisms/settings/feedback/feedback_form_screen.dart';
 import 'package:oewang/components/organisms/settings/members/settings_members_screen.dart';
 import 'package:oewang/components/organisms/settings/settings_screen.dart';
@@ -74,6 +75,7 @@ class AppRoutes {
   static const String budgetSettings = '/settings/budget';
   static const String budgetForm = '/settings/budget/add';
   static const String feedbackForm = '/settings/feedback';
+  static const String deleteAccount = '/settings/delete-account';
   static const String chat = '/chat';
   static const String chatNew = '/chat/new';
   static const String vault = '/vault';
@@ -368,6 +370,10 @@ GoRouter buildAppRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.feedbackForm,
         builder: (context, state) => const FeedbackFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.deleteAccount,
+        builder: (context, state) => const DeleteAccountScreen(),
       ),
       GoRoute(
         path: AppRoutes.chat,
