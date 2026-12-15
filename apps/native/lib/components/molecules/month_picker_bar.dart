@@ -21,9 +21,10 @@ class MonthPickerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = context.palette.foreground;
-    // 44pt: the chevrons' minimum tap target.
+    // Money Manager's 40pt; the chevrons still take taps across the full
+    // width of their IconButton.
     return SizedBox(
-      height: 44,
+      height: 40,
       child: Row(
         children: [
           IconButton(

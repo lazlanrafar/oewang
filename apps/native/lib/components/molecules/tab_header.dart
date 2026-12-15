@@ -39,8 +39,9 @@ class TabHeader extends StatelessWidget {
       onPressed: a.onPressed,
       icon: Icon(a.icon, color: fg),
     );
+    // Money Manager's spacing, measured: 44pt puts the title where Money Manager's sits.
     return SizedBox(
-      height: 48,
+      height: 44,
       child: Stack(
         alignment: Alignment.center,
         children: [
