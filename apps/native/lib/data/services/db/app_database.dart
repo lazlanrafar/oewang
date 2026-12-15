@@ -239,6 +239,21 @@ class AppDatabase extends GeneratedDatabase {
     await customStatement('DELETE FROM write_queue');
   });
 
+  /// A refused refresh: the cache goes, the queue waits for its owner to
+  /// sign back in (MOB-6).
+  Future<void> wipeCache() =>
+      customStatement("DELETE FROM cached_rows WHERE kind <> '$_owner'");
+
+  /// Every sign-in: a queue left by another user, or by a user not known,
+  /// is dropped rather than replayed under this one's token.
+  Future<void> signedIn(String userId) => transaction(() async {
+    final owner = await row('', _owner, _owner);
+    if (owner?['user_id'] != userId) await wipe();
+    await putRow('', _owner, {'id': _owner, 'user_id': userId});
+  });
+
+  static const _owner = '_owner';
+
   static String? _encode(Object? json) =>
       json == null ? null : jsonEncode(json);
   static Map<String, dynamic>? _decode(String? s) =>
