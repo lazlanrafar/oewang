@@ -19,8 +19,10 @@ class SubTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    // 44pt so each label takes taps at the minimum target size; the label
+    // and underline stay bottom-aligned, drawn as before.
     return SizedBox(
-      height: 32,
+      height: 44,
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)

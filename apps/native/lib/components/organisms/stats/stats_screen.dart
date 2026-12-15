@@ -341,25 +341,37 @@ class _PeriodButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    // Takes taps over the pills' full 44pt row; drawn at its own size.
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(border: Border.all(color: palette.border)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              periodShort,
-              style: OewangFonts.sans(color: palette.foreground, fontSize: 13),
+      child: SizedBox(
+        height: 44,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              border: Border.all(color: palette.border),
             ),
-            const SizedBox(width: 2),
-            Icon(
-              CupertinoIcons.chevron_down,
-              size: 18,
-              color: palette.foreground,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  periodShort,
+                  style: OewangFonts.sans(
+                    color: palette.foreground,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  CupertinoIcons.chevron_down,
+                  size: 18,
+                  color: palette.foreground,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

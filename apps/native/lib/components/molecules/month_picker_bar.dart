@@ -21,8 +21,9 @@ class MonthPickerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = context.palette.foreground;
+    // 44pt: the chevrons' minimum tap target.
     return SizedBox(
-      height: 36,
+      height: 44,
       child: Row(
         children: [
           IconButton(
