@@ -57,7 +57,7 @@
 	 */
 	import { untrack } from 'svelte';
 
-	import { divideDecimals, formatMoney, multiplyDecimals } from '$lib/money.js';
+	import { currencyDigits, divideDecimals, formatMoney, multiplyDecimals } from '$lib/money.js';
 	import { workspaceLists } from '$lib/workspace-data.svelte.js';
 	import { FileDropzone, type UploadedFile } from '../../molecules/file-dropzone/index.js';
 	import { attachmentDropzone } from '$lib/files.js';
@@ -306,6 +306,7 @@
 					id="form-amount"
 					bind:value={draft.amount}
 					symbol={draft.currency}
+					decimals={currencyDigits(draft.currency)}
 					disabled={locked}
 				/>
 				{#if !foreignEntry}
