@@ -131,12 +131,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 					accessToken = session.access_token;
 				}
 			} catch (error) {
-				// A refused refresh means revoked, expired or reused. All three
-				// end the same way: sign in again.
-				if (error instanceof ApiError) {
+				if (!(error instanceof ApiError)) throw error;
+				// Revoked, expired or reused is a 401, and a session whose workspace
+				// dropped the user is NOT_A_MEMBER: both end in signing in again.
+				// Anything else (a 5xx, a rate limit, a crypto hiccup) is transient,
+				// so the cookies stay and the next request tries again.
+				if (
+					(error.status === 401 && !error.code.startsWith('CRYPTO_')) ||
+					error.code === 'NOT_A_MEMBER'
+				) {
 					clearSession(cookies);
-				} else {
-					throw error;
 				}
 			}
 		}
