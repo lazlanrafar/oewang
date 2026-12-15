@@ -140,7 +140,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                         controller: _nameCtl,
                         variant: InputVariant.underline,
                         onChanged: vm.setName,
-                        onTap: () => FormDrawerScope.maybeOf(context)?.close(),
                       ),
                     ),
                     Input(

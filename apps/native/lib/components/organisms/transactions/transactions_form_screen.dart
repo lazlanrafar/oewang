@@ -500,9 +500,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                     focusNode: focusNode,
                                     onChanged: vm.setNote,
                                     onSubmitted: (_) => onFieldSubmitted(),
-                                    onTap: () => FormDrawerScope.maybeOf(
-                                      context,
-                                    )?.close(),
                                   );
                                 },
                           )
@@ -512,8 +509,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                             focusNode: _noteFocus,
                             controller: _noteController,
                             onChanged: vm.setNote,
-                            onTap: () =>
-                                FormDrawerScope.maybeOf(context)?.close(),
                           ),
                   ),
                   const SizedBox(height: 27),
@@ -788,7 +783,6 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
                   minLines: 1,
                   controller: _descriptionController,
                   onChanged: widget.vm.setDescription,
-                  onTap: () => FormDrawerScope.maybeOf(context)?.close(),
                 ),
               ),
               IconButton(
