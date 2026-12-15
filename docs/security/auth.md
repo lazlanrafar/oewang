@@ -119,7 +119,7 @@ The app sends every sign-in through `/sync`, which moves a session without a wor
 
 ## Deleting an account
 
-A person deletes their own account from any session, with or without a workspace (AUTH-15, D140): `GET /v1/auth/me/deletion` lists the shared workspaces they own, and `POST /v1/auth/me/delete` does it. The confirmation is the word `DELETE`, exactly, not the password: a passkey-only account has none to give, and the session already proves who is asking.
+A person deletes their own account from any session, with or without a workspace (AUTH-15, D140): `GET /v1/auth/me/deletion` lists the shared workspaces they own, and `POST /v1/auth/me/delete` does it. The confirmation is the word `DELETE`, exactly, not the password: the owner chose it (D140), and the session already proves who is asking. Both clients offer it: Settings, then Delete account in the app, and `/account/delete` on the web, which works without a workspace and is the link given to Google Play for deleting an account outside the app.
 
 It happens at once, in one transaction, with nothing left for later:
 

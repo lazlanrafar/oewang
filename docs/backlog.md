@@ -830,7 +830,7 @@ Requirements: WS-3, WS-4, WAL-6, FB-1
 - [x] Accepting an invitation requires the invited address and never changes a live member's role; an admin cannot change or remove an owner; invite, revoke, join, role change and removal are audited (Rust tests)
 - [x] Inviting a current member is refused; inviting again replaces the pending link (Rust test)
 - [x] `/settings/members`: members and invitations tabs in the URL, filter bar with a role facet, invite sheet that shows the link once, role menu, remove and revoke confirms; read-only for members
-- [x] `/accept-invite` accepts, switches into the workspace and opens the overview; anything else says why
+- [x] `/accept-invite` shows the invitation and accepts on Join (a POST, so another site cannot accept it by linking), switches into the workspace and opens the overview; anything else says why
 - [x] `GET /v1/workspaces/current` returns `currency_locked`; `/settings/currency` changes the currency until the first transaction, then explains the lock
 - [x] `feedback` table (migration 0015) and `POST /v1/feedback`, any role, audited (Rust tests); `/settings/feedback` form
 - [x] clippy, `cargo test`, `bun run check` and `bun run test` pass in the containers
