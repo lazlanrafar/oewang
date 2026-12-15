@@ -264,7 +264,7 @@ class _MonthGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = DateTime(month.year, month.month);
     final leading = first.weekday % 7; // Sunday-start leading days
-    final start = first.subtract(Duration(days: leading));
+    final start = DateTime(month.year, month.month, 1 - leading);
 
     return Column(
       children: [
