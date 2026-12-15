@@ -100,6 +100,18 @@ class OewangPalette extends ThemeExtension<OewangPalette> {
   final Color inputFill;
   final Color inputInk;
 
+  /// The currency picker's cool greys (Money Manager's) in place of the warm
+  /// muted, card, accent and border. Dark already maps the panel tokens to
+  /// muted and border, so there it changes nothing.
+  // shortcut: applied per screen (PanelGreys) while it is tried on Trans.;
+  // once it is the default, fold these into OewangPalette.light() instead.
+  OewangPalette withPanelGreys() => copyWith(
+    muted: panelShade,
+    card: panelShade,
+    accent: panelShade,
+    border: panelLine,
+  );
+
   @override
   OewangPalette copyWith({
     Color? background,

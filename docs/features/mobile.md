@@ -36,6 +36,7 @@ Icons come from `CupertinoIcons` only, never Material `Icons` ([D136](../archite
 
 The transaction form takes its layout, type sizes and edit behaviour from Money Manager, not the old app ([D137](../architecture.md#decision-log)): an opened transaction shows Delete until a field changes, then Save.
 Its input panels (keypad, calendar, category and account grids) copy Money Manager's exactly, colours included in light mode ([D138](../architecture.md#decision-log)). The system keyboard keeps its own look, with no panel header on top; a panel giving way to the keyboard stays up until the keyboard has covered it, so the form does not jump.
+The Trans. tab, the transaction form and Trans. search use the same cool greys for their bands, cards and lines (`PanelGreys`), on trial before they become the light palette's default; dark mode is unchanged.
 Filling it in behaves as Money Manager's does: the active field's coral underline, Note after the account, the keypad's typed expression in the Amount field ([D139](../architecture.md#decision-log)).
 
 A component owns its look, as on the web: a screen passes data, a documented variant and at most its placement. Colours are named in `core/theme` (`OewangPalette` for what flips with the mode, `OewangColors` for what does not) and sizes on the `OewangFonts` scale (`micro` 10 to `displayLarge` 26); a screen writes neither a hex value nor a number for a font size. The shared pieces in `components/molecules`:
