@@ -221,27 +221,30 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       ),
                     );
                   }
-                  return ListView(
-                    children: [
-                      for (final c in visible)
-                        ListTile(
-                          title: Text(
-                            c.name,
-                            style: OewangFonts.sans(
-                              color: palette.foreground,
-                              fontWeight: FontWeight.w500,
-                            ),
+                  return ListView.separated(
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: palette.border),
+                    itemBuilder: (_, i) {
+                      final c = visible[i];
+                      return ListTile(
+                        title: Text(
+                          c.name,
+                          style: OewangFonts.sans(
+                            color: palette.foreground,
+                            fontWeight: FontWeight.w500,
                           ),
-                          subtitle: Text(
-                            [c.email, c.phone].whereType<String>().join(' · '),
-                            style: OewangFonts.sans(
-                              color: palette.mutedForeground,
-                              fontSize: 12,
-                            ),
-                          ),
-                          onTap: canWrite ? () => _actions(c, all) : null,
                         ),
-                    ],
+                        subtitle: Text(
+                          [c.email, c.phone].whereType<String>().join(' · '),
+                          style: OewangFonts.sans(
+                            color: palette.mutedForeground,
+                            fontSize: 12,
+                          ),
+                        ),
+                        onTap: canWrite ? () => _actions(c, all) : null,
+                      );
+                    },
                   );
                 },
               ),
