@@ -9,6 +9,7 @@ import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/debts/debts_pay_view_model.dart';
 import 'package:oewang/components/organisms/transactions/transactions_sub_tab_bar.dart';
 import 'package:oewang/components/organisms/wallets/wallets_screen.dart'
@@ -166,7 +167,22 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _Header(onAdd: canWrite ? _add : null),
+            TabHeader(
+              title: 'Debts',
+              trailing: [
+                TabHeaderAction(
+                  icon: CupertinoIcons.person_2,
+                  tooltip: 'Contacts',
+                  onPressed: () => context.push(AppRoutes.contacts),
+                ),
+                if (canWrite)
+                  TabHeaderAction(
+                    icon: CupertinoIcons.add,
+                    tooltip: 'Add debt',
+                    onPressed: _add,
+                  ),
+              ],
+            ),
             SubTabBar(
               labels: _labels,
               currentIndex: _index,
@@ -211,44 +227,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.onAdd});
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          const SizedBox(width: 16),
-          Text(
-            'Debts',
-            style: OewangFonts.sans(
-              color: palette.foreground,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Contacts',
-            onPressed: () => context.push(AppRoutes.contacts),
-            icon: Icon(CupertinoIcons.person_2, color: palette.foreground),
-          ),
-          if (onAdd != null)
-            IconButton(
-              tooltip: 'Add debt',
-              onPressed: onAdd,
-              icon: Icon(CupertinoIcons.add, color: palette.foreground),
-            ),
-        ],
       ),
     );
   }

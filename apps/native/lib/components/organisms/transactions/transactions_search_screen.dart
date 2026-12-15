@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
+import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -83,32 +84,10 @@ class _TransactionSearchScreenState
     final pool = ref.watch(_searchPoolProvider);
 
     return Scaffold(
+      appBar: const PageAppBar(title: 'Search', backLabel: 'Trans.'),
       body: SafeArea(
         child: Column(
           children: [
-            // Section 1 — back button + "Search" title.
-            SizedBox(
-              height: 48,
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      CupertinoIcons.chevron_left,
-                      color: palette.foreground,
-                    ),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                  Text(
-                    'Search',
-                    style: OewangFonts.sans(
-                      color: palette.foreground,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
             // Section 2 — the Input field with a clear button.
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),

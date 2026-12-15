@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/section_label.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/list_row.dart';
+import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/auth/auth_passkey_view_model.dart';
 import 'package:oewang/components/organisms/settings/profile/settings_user_profile_header.dart';
 import 'package:oewang/components/organisms/settings/workspace/settings_workspace_card.dart';
@@ -27,7 +28,7 @@ class SettingsScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const _Header(),
+            const TabHeader(title: 'Settings'),
             Divider(height: 1, color: palette.border),
             Expanded(
               // Gray backdrop shows through the gaps between sections; rows and
@@ -274,28 +275,6 @@ class _ComingSoonBadge extends StatelessWidget {
           color: palette.mutedForeground,
           fontSize: 11,
           fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return SizedBox(
-      height: 48,
-      child: Center(
-        child: Text(
-          'Settings',
-          style: OewangFonts.sans(
-            color: palette.foreground,
-            fontSize: 17,
-            fontWeight: FontWeight.w500,
-          ),
         ),
       ),
     );

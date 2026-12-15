@@ -52,7 +52,11 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
       leadingWidth: 130,
       title: Text(
         title,
-        style: OewangFonts.sans(color: palette.foreground, fontSize: 17),
+        style: OewangFonts.sans(
+          color: palette.foreground,
+          fontSize: 17,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       actions: actions,
     );

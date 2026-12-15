@@ -1,9 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/transactions/transactions_calendar_screen.dart';
 import 'package:oewang/components/organisms/transactions/transactions_daily_screen.dart';
-import 'package:oewang/components/organisms/transactions/transactions_header.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_picker_bar.dart';
 import 'package:oewang/components/organisms/transactions/transactions_monthly_screen.dart';
@@ -149,8 +150,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            TransactionsHeader(
-              onSearchTap: () => context.push(AppRoutes.transactionSearch),
+            TabHeader(
+              title: 'Trans.',
+              leading: [
+                TabHeaderAction(
+                  icon: CupertinoIcons.search,
+                  tooltip: 'Search',
+                  onPressed: () => context.push(AppRoutes.transactionSearch),
+                ),
+              ],
             ),
             SubTabBar(
               labels: _labels,
