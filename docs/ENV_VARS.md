@@ -4,7 +4,7 @@
 modules. Do not edit by hand: change the configuration and run it
 again.** CI runs `--check` and fails when this file is stale.
 
-Last generated 2026-12-07.
+Last generated 2026-12-15.
 
 A value shown as `secret` is never printed, logged or committed
 (OPS-3). `required` means the process refuses to start without it.
@@ -91,7 +91,7 @@ Read by `apps/ai/app/config.py`. This process is never given
 | `AI_VISION_TERTIARY` | `"claude-opus-5"` |
 | `API_INTERNAL_URL` | `"http://api:3002"` |
 | `API_TIMEOUT_SECS` | `30.0` |
-| `APP_ENV` | `"development"` |
+| `APP_ENV` | `"production"` |
 | `CHAT_CALL_TIMEOUT_SECS` | `75.0` |
 | `CRYPTO_SIGNING_KEY_FILE` | `Path("./.secrets/ai-owe1-signing-key.pem")` |
 | `CRYPTO_SIGNING_PUBLIC_KEYS` | `""` |
