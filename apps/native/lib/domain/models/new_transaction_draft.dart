@@ -12,6 +12,7 @@ class NewTransactionDraft {
     required this.date,
     required this.walletId,
     this.toWalletId,
+    this.toAmount,
     this.categoryId,
     this.note,
     this.description,
@@ -28,6 +29,10 @@ class NewTransactionDraft {
   final DateTime date;
   final String walletId;
   final String? toWalletId;
+
+  /// What the destination wallet receives, in its own currency. Required on
+  /// a transfer and refused on anything else (TXN-18).
+  final Decimal? toAmount;
   final String? categoryId;
   final String? note;
   final String? description;

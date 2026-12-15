@@ -55,6 +55,16 @@ T? _firstOrNull<T>(Iterable<T> items, bool Function(T) test) {
 /// Money Manager.
 const double _labelWidth = 67;
 
+/// Copies the view model's text into a field only when the two differ, so
+/// typing mid-text keeps the cursor and a reset (Continue) still clears it.
+void _syncText(TextEditingController controller, String text) {
+  if (controller.text == text) return;
+  controller.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+}
+
 class TransactionFormScreen extends ConsumerStatefulWidget {
   const TransactionFormScreen({super.key, this.transaction, this.receipt});
 
@@ -87,10 +97,14 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   // its field; this keeps a reference to it.
   final FocusNode _noteFocus = FocusNode();
   FocusNode? _autocompleteNoteFocus;
+  final _noteController = TextEditingController();
+  // Owned by the Autocomplete; kept so Continue's reset reaches its field.
+  TextEditingController? _autocompleteNoteController;
 
   @override
   void dispose() {
     _noteFocus.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
@@ -126,6 +140,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       )),
     );
     final palette = context.palette;
+    _syncText(_noteController, vm.state.note);
+    if (_autocompleteNoteController case final c?) _syncText(c, vm.state.note);
 
     final title = switch (vm.state.type) {
       TransactionType.income => 'Income',
@@ -135,8 +151,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
     final settings = ref.watch(transactionSettingsProvider).valueOrNull;
     final isAutocomplete = settings?.autocomplete ?? true;
-    final isTimeInput =
-        settings?.timeInput != 'None' && settings?.timeInput != null;
     final inputOrder = settings?.inputOrder ?? 'Amount';
 
     // The amount is saved in the selected wallet's currency; before one is
@@ -376,25 +390,9 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     context: InputContext.date,
                     date: vm.state.date,
                     onDateChanged: (d) {
+                      // A transaction keeps a day, not a time: the API is
+                      // sent noon, so the time-input setting has no effect.
                       vm.setDate(d);
-                      if (isTimeInput) {
-                        showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay.fromDateTime(vm.state.date),
-                        ).then((time) {
-                          if (time != null) {
-                            vm.setDate(
-                              DateTime(
-                                d.year,
-                                d.month,
-                                d.day,
-                                time.hour,
-                                time.minute,
-                              ),
-                            );
-                          }
-                        });
-                      }
                       // Only step-through chain on the initial fill —
                       // re-picking Date on an already-filled form shouldn't
                       // reopen Amount.
@@ -426,6 +424,15 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                       fromEntity: fromWalletEntity(),
                       toEntity: toWalletEntity(),
                     ),
+                    if (vm.needsToAmount)
+                      Input(
+                        context: InputContext.currency,
+                        label: 'Received',
+                        labelWidth: _labelWidth,
+                        amount: vm.state.toAmount ?? Decimal.zero,
+                        currency: vm.toCurrency!,
+                        onAmountChanged: vm.setToAmount,
+                      ),
                   ] else ...[
                     Input(
                       context: InputContext.select,
@@ -470,6 +477,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                   onFieldSubmitted,
                                 ) {
                                   _autocompleteNoteFocus = focusNode;
+                                  _autocompleteNoteController = textController;
                                   return Input(
                                     variant: InputVariant.underline,
                                     clearable: true,
@@ -487,11 +495,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                             variant: InputVariant.underline,
                             clearable: true,
                             focusNode: _noteFocus,
-                            controller:
-                                TextEditingController(text: vm.state.note)
-                                  ..selection = TextSelection.collapsed(
-                                    offset: vm.state.note.length,
-                                  ),
+                            controller: _noteController,
                             onChanged: vm.setNote,
                             onTap: () =>
                                 FormDrawerScope.maybeOf(context)?.close(),
@@ -739,9 +743,18 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
     );
   }
 
+  final _descriptionController = TextEditingController();
+
+  @override
+  void dispose() {
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    _syncText(_descriptionController, widget.vm.state.description);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
@@ -756,11 +769,7 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
                   variant: InputVariant.underline,
                   maxLines: 5,
                   minLines: 1,
-                  controller:
-                      TextEditingController(text: widget.vm.state.description)
-                        ..selection = TextSelection.collapsed(
-                          offset: widget.vm.state.description.length,
-                        ),
+                  controller: _descriptionController,
                   onChanged: widget.vm.setDescription,
                   onTap: () => FormDrawerScope.maybeOf(context)?.close(),
                 ),
