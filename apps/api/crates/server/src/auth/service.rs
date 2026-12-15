@@ -54,6 +54,17 @@ pub async fn current_role(pool: &PgPool, workspace_id: &str, user_id: &str) -> R
         .map_err(|error| AppError::Internal(anyhow::anyhow!("unknown role in database: {error}")))
 }
 
+/// Re-check, for a write made later in someone's name (a queued receipt, a
+/// statement import), what a request would have checked: still a member,
+/// still allowed to write, and `check_access`.
+pub async fn require_writer(pool: &PgPool, workspace_id: &str, user_id: &str) -> Result<()> {
+    if current_role(pool, workspace_id, user_id).await?.can_write() {
+        Ok(())
+    } else {
+        Err(AppError::InsufficientRole)
+    }
+}
+
 /// Refuse a user an operator disabled, or a workspace an operator suspended
 /// (CSL-5, CSL-7, D127), and a user who deleted their account (AUTH-15).
 /// Every way in reaches one of its callers: the session extractors,
