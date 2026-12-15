@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/sticky_section_list.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/data/dto/currency_catalog.dart';
@@ -31,67 +33,45 @@ class _CurrencyPickerScreenState extends State<CurrencyPickerScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: TextField(
+              child: Input(
+                variant: InputVariant.filled,
+                leadingIcon: CupertinoIcons.search,
+                hintText: 'Search',
                 onChanged: (v) => setState(() => _query = v),
-                decoration: InputDecoration(
-                  prefixIcon: Icon(
-                    CupertinoIcons.search,
-                    color: palette.mutedForeground,
-                  ),
-                  hintText: 'Search',
-                  filled: true,
-                  fillColor: palette.muted,
-                  border: const OutlineInputBorder(
-                    borderSide: BorderSide.none,
-                    borderRadius: BorderRadius.zero,
-                  ),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                style: OewangFonts.sans(color: palette.foreground),
               ),
             ),
             Expanded(
-              child: ListView(
-                children: [
-                  for (final entry in grouped.entries) ...[
-                    Container(
-                      width: double.infinity,
-                      color: palette.muted,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
-                      child: Text(
-                        entry.key,
-                        style: OewangFonts.sans(
-                          color: palette.mutedForeground,
-                          fontSize: OewangFonts.small,
-                        ),
-                      ),
-                    ),
-                    for (final c in entry.value)
-                      InkWell(
-                        onTap: () => Navigator.of(context).pop(c),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  c.displayLabel,
-                                  style: OewangFonts.sans(
-                                    color: palette.foreground,
-                                  ),
-                                ),
+              child: StickySectionList(
+                sections: [
+                  for (final entry in grouped.entries)
+                    (
+                      header: SectionHeader(entry.key),
+                      headerHeight: SectionHeader.height,
+                      itemCount: entry.value.length,
+                      itemBuilder: (context, i) {
+                        final c = entry.value[i];
+                        return InkWell(
+                          onTap: () => Navigator.of(context).pop(c),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(color: palette.panelLine),
                               ),
-                            ],
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            child: Text(
+                              c.displayLabel,
+                              style: OewangFonts.sans(
+                                color: palette.foreground,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                  ],
+                        );
+                      },
+                    ),
                 ],
               ),
             ),

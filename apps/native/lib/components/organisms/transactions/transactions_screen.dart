@@ -161,15 +161,6 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ],
             ),
-            SubTabBar(
-              labels: _labels,
-              currentIndex: _index,
-              onSelect: (i) => setState(() {
-                _isSubTabForward = i > _index;
-                _index = i;
-              }),
-            ),
-            Divider(height: 1, color: palette.border),
             MonthPickerBar(
               label: DateFormat(
                 yearOnlyMonthBar ? 'yyyy' : 'MMM yyyy',
@@ -183,6 +174,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 curve: Curves.easeOutCubic,
               ),
             ),
+            SubTabBar(
+              labels: _labels,
+              currentIndex: _index,
+              onSelect: (i) => setState(() {
+                _isSubTabForward = i > _index;
+                _index = i;
+              }),
+            ),
+            Divider(height: 1, color: palette.border),
             TransactionsSummaryRow(
               income: totals.income,
               expense: totals.expense,

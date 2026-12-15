@@ -36,8 +36,7 @@ class TransactionRow extends StatelessWidget {
 
     final categoryStyle = OewangFonts.sans(
       color: palette.foreground,
-      fontSize: OewangFonts.small,
-      fontWeight: FontWeight.w500,
+      fontSize: OewangFonts.footnote,
     );
 
     return InkWell(
@@ -84,7 +83,7 @@ class TransactionRow extends StatelessWidget {
                       color: description.isNotEmpty
                           ? palette.foreground
                           : palette.mutedForeground,
-                      fontSize: OewangFonts.body,
+                      fontSize: OewangFonts.callout,
                     ),
                   ),
                   if (walletName.isNotEmpty) ...[

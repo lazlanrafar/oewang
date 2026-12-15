@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/budget_month_header.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/config/dependencies.dart';
+import 'package:oewang/core/format/amount_format.dart';
 import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -26,7 +28,7 @@ final _budgetsProvider = FutureProvider.autoDispose
     });
 
 /// Budget Setting — list of per-category monthly budgets with create / edit /
-/// swipe-to-delete, plus a summary header (total budgeted vs spent).
+/// swipe-to-delete, under the same month header as the Stats Budget tab.
 class BudgetSettingScreen extends ConsumerWidget {
   const BudgetSettingScreen({super.key, this.month});
 
@@ -86,6 +88,7 @@ class BudgetSettingScreen extends ConsumerWidget {
     final async = ref.watch(_budgetsProvider(shown));
     final canWrite = ref.watch(canWriteProvider);
     final palette = context.palette;
+    final now = DateTime.now();
 
     return Scaffold(
       appBar: PageAppBar(
@@ -102,60 +105,63 @@ class BudgetSettingScreen extends ConsumerWidget {
         ],
       ),
       body: SafeArea(
-        child: async.when(
-          data: (month) {
-            final budgets = month.budgets;
-            if (budgets.isEmpty) {
-              return EmptyState(
-                title: 'No budgets set',
-                message: 'Start tracking your spending by creating a budget.',
-                actionLabel: 'Create Budget',
-                onAction: canWrite ? () => _add(context, ref) : null,
-              );
-            }
-            return Column(
-              children: [
-                _SummaryHeader(totals: month.totals),
-                Divider(height: 1, color: palette.border),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (final b in budgets)
-                        if (!canWrite)
-                          _BudgetRow(budget: b)
-                        else
-                          Dismissible(
-                            key: ValueKey(b.id),
-                            direction: DismissDirection.endToStart,
-                            confirmDismiss: (_) =>
-                                _confirmDelete(context, ref, b),
-                            background: Container(
-                              color: OewangColors.coral,
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: const Icon(
-                                CupertinoIcons.trash_fill,
-                                color: OewangColors.onFill,
-                              ),
-                            ),
-                            child: _BudgetRow(
-                              budget: b,
-                              onTap: () => _edit(context, ref, b),
-                            ),
+        child: PullToRefresh(
+          onRefresh: () => ref.refresh(_budgetsProvider(shown).future),
+          child: async.when(
+            data: (month) {
+              final budgets = month.budgets;
+              if (budgets.isEmpty) {
+                return EmptyState(
+                  title: 'No budgets set',
+                  message: 'Start tracking your spending by creating a budget.',
+                  actionLabel: 'Create Budget',
+                  onAction: canWrite ? () => _add(context, ref) : null,
+                );
+              }
+              return ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  BudgetMonthHeader(
+                    month: shown ?? DateTime(now.year, now.month),
+                    totals: month.totals,
+                  ),
+                  Container(height: 8, color: palette.muted),
+                  for (final b in budgets)
+                    if (!canWrite)
+                      _BudgetRow(budget: b)
+                    else
+                      Dismissible(
+                        key: ValueKey(b.id),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (_) => _confirmDelete(context, ref, b),
+                        background: Container(
+                          color: OewangColors.coral,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: const Icon(
+                            CupertinoIcons.trash_fill,
+                            color: OewangColors.onFill,
                           ),
-                    ],
-                  ),
+                        ),
+                        child: _BudgetRow(
+                          budget: b,
+                          onTap: () => _edit(context, ref, b),
+                        ),
+                      ),
+                ],
+              );
+            },
+            loading: () =>
+                const Center(child: CircularProgressIndicator.adaptive()),
+            error: (e, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  e.toString(),
+                  textAlign: TextAlign.center,
+                  style: OewangFonts.sans(color: OewangColors.coral),
                 ),
-              ],
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Text(
-              e.toString(),
-              style: OewangFonts.sans(color: OewangColors.coral),
+              ),
             ),
           ),
         ),
@@ -164,84 +170,9 @@ class BudgetSettingScreen extends ConsumerWidget {
   }
 }
 
-class _SummaryHeader extends StatelessWidget {
-  const _SummaryHeader({required this.totals});
-  final BudgetTotals totals;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: _SummaryCell(
-              label: 'Budget',
-              amount: totals.totalBudget,
-              color: palette.foreground,
-            ),
-          ),
-          Expanded(
-            child: _SummaryCell(
-              label: 'Spent',
-              amount: totals.totalSpent,
-              color: OewangColors.coral,
-            ),
-          ),
-          Expanded(
-            child: Column(
-              children: [
-                Text(
-                  'Used',
-                  style: OewangFonts.sans(
-                    color: palette.mutedForeground,
-                    fontSize: OewangFonts.small,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${totals.percent}%',
-                  style: OewangFonts.sans(
-                    color: palette.foreground,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryCell extends StatelessWidget {
-  const _SummaryCell({
-    required this.label,
-    required this.amount,
-    required this.color,
-  });
-  final String label;
-  final Money amount;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text(
-        label,
-        style: OewangFonts.sans(
-          color: context.palette.mutedForeground,
-          fontSize: OewangFonts.small,
-        ),
-      ),
-      const SizedBox(height: 2),
-      MoneyText(amount: amount, color: color),
-    ],
-  );
-}
-
+/// One category's budget, read like the Stats Budget tab: the category and
+/// its budget, the spent bar, then spent and what is left in the same figures
+/// and colours as the header.
 class _BudgetRow extends StatelessWidget {
   const _BudgetRow({required this.budget, this.onTap});
   final BudgetStatus budget;
@@ -252,12 +183,11 @@ class _BudgetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final over = budget.percentage >= 100;
-    final barColor = over ? OewangColors.coral : palette.foreground;
+    String figure(Money m) => AmountFormat.number(m.amount, decimals: 2);
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: palette.background,
           border: Border(bottom: BorderSide(color: palette.border)),
@@ -270,48 +200,37 @@ class _BudgetRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     budget.categoryName,
-                    style: OewangFonts.sans(
-                      color: palette.foreground,
-                      fontWeight: FontWeight.w500,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: OewangFonts.sans(color: palette.foreground),
+                  ),
+                ),
+                Text(
+                  figure(budget.amount),
+                  style: OewangFonts.currency(color: palette.foreground),
+                ),
+              ],
+            ),
+            BudgetBar(
+              fraction: (budget.percentage / 100).clamp(0.0, 1.0),
+              percent: budget.percentage,
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    figure(budget.spent),
+                    style: OewangFonts.currency(
+                      color: OewangColors.blue,
+                      fontSize: OewangFonts.footnote,
                     ),
                   ),
                 ),
-                MoneyText(amount: budget.amount, color: palette.foreground),
-              ],
-            ),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: (budget.percentage / 100).clamp(0.0, 1.0),
-              minHeight: 4,
-              borderRadius: BorderRadius.zero,
-              backgroundColor: palette.border,
-              valueColor: AlwaysStoppedAnimation<Color>(barColor),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                MoneyText(
-                  amount: budget.spent,
-                  color: palette.mutedForeground,
-                  fontSize: OewangFonts.small,
-                ),
                 Text(
-                  ' spent · ',
-                  style: OewangFonts.sans(
+                  figure(budget.remaining),
+                  style: OewangFonts.currency(
                     color: palette.mutedForeground,
-                    fontSize: OewangFonts.small,
-                  ),
-                ),
-                MoneyText(
-                  amount: budget.remaining,
-                  color: palette.mutedForeground,
-                  fontSize: OewangFonts.small,
-                ),
-                Text(
-                  ' left',
-                  style: OewangFonts.sans(
-                    color: palette.mutedForeground,
-                    fontSize: OewangFonts.small,
+                    fontSize: OewangFonts.footnote,
                   ),
                 ),
               ],

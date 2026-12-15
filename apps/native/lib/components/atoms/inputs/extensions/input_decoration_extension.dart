@@ -3,7 +3,6 @@ import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.d
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/input_variant.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
-import 'package:oewang/core/theme/oewang_typography.dart';
 
 /// Applies the visual [InputVariant] (border + fill + padding) on top of a
 /// style's base [InputDecoration], so styles stay about *behaviour* and the
@@ -13,10 +12,16 @@ extension InputDecorationVariant on InputDecoration {
     InputVariant variant,
     OewangPalette palette, {
     Widget? suffixIcon,
+    IconData? leadingIcon,
   }) {
-    final hint = OewangFonts.sans(
-      color: palette.mutedForeground,
-      fontSize: OewangFonts.callout,
+    final hint = inputTextStyle(palette.mutedForeground);
+    // Every variant is dense with 11pt above and below the 22pt line, so a
+    // field is 44pt like a select row and a button; an icon is held inside.
+    final sized = copyWith(
+      isDense: true,
+      suffixIcon: suffixIcon,
+      suffixIconConstraints: inputIconConstraints,
+      prefixIconConstraints: inputIconConstraints,
     );
 
     switch (variant) {
@@ -25,14 +30,12 @@ extension InputDecorationVariant on InputDecoration {
           borderRadius: BorderRadius.zero,
           borderSide: BorderSide(color: palette.border),
         );
-        return copyWith(
+        return sized.copyWith(
           hintStyle: hint,
-          suffixIcon: suffixIcon,
           filled: true,
           fillColor: palette.background,
           // Same padding as the `Text`-based currency/date/select rows, so a
           // text row lines up with them.
-          isDense: true,
           contentPadding: underlineValuePadding,
           border: border,
           enabledBorder: border,
@@ -45,14 +48,13 @@ extension InputDecorationVariant on InputDecoration {
           borderRadius: BorderRadius.zero,
           borderSide: BorderSide(color: palette.border),
         );
-        return copyWith(
+        return sized.copyWith(
           hintStyle: hint,
-          suffixIcon: suffixIcon,
           filled: true,
           fillColor: palette.background,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
-            vertical: 10,
+            vertical: 11,
           ),
           border: border,
           enabledBorder: border,
@@ -61,14 +63,16 @@ extension InputDecorationVariant on InputDecoration {
           ),
         );
       case InputVariant.filled:
-        return copyWith(
-          hintStyle: hint,
-          suffixIcon: suffixIcon,
+        return sized.copyWith(
+          hintStyle: hint.copyWith(color: palette.inputInk),
+          prefixIcon: leadingIcon == null
+              ? null
+              : Icon(leadingIcon, size: 20, color: palette.inputInk),
           filled: true,
-          fillColor: palette.muted,
+          fillColor: palette.inputFill,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
-            vertical: 10,
+            vertical: 11,
           ),
           border: const OutlineInputBorder(
             borderRadius: BorderRadius.zero,
@@ -76,11 +80,9 @@ extension InputDecorationVariant on InputDecoration {
           ),
         );
       case InputVariant.none:
-        return copyWith(
+        return sized.copyWith(
           hintStyle: hint,
-          suffixIcon: suffixIcon,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          contentPadding: const EdgeInsets.symmetric(vertical: 11),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,

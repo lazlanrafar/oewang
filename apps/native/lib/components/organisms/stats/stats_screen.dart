@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/budget_month_header.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/month_picker_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/stats/stats_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -60,16 +62,6 @@ enum StatsPeriod {
       );
       return (from: from, to: DateTime(from.year, from.month, from.day + 6));
   }
-}
-
-/// How much of [month] has passed on [now], for the Budget "Today" marker:
-/// all of a past month, none (null) of a month still to come.
-double? monthElapsed(DateTime month, DateTime now) {
-  final viewed = DateTime(month.year, month.month);
-  final current = DateTime(now.year, now.month);
-  if (viewed.isAfter(current)) return null;
-  if (viewed.isBefore(current)) return 1;
-  return now.day / DateTime(now.year, now.month + 1, 0).day;
 }
 
 /// `GET /v1/overview` for an inclusive `(from, to)` range: the Stats and
@@ -276,49 +268,62 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ),
             Divider(height: 1, color: palette.border),
             Expanded(
-              child: switch (_topIndex) {
-                0 => overview.when(
-                  data: (o) => _StatsBody(
-                    slices: slices(o),
-                    chartPalette: _chartPalette,
-                  ),
-                  loading: _loading,
-                  error: _error,
-                ),
-                1 => overview.when(
-                  data: (o) => _BudgetBody(
-                    month: DateTime(_anchor.year, _anchor.month),
-                    statusAsync: ref.watch(
+              child: PullToRefresh(
+                onRefresh: () => Future.wait([
+                  ref.refresh(_overviewProvider(key).future),
+                  if (_topIndex == 1)
+                    ref.refresh(
                       _budgetStatusProvider(
                         DateTime(_anchor.year, _anchor.month),
-                      ),
+                      ).future,
                     ),
-                    slices: slices(o),
+                  if (_topIndex == 2)
+                    ref.refresh(_rangeTransactionsProvider(key).future),
+                ]),
+                child: switch (_topIndex) {
+                  0 => overview.when(
+                    data: (o) => _StatsBody(
+                      slices: slices(o),
+                      chartPalette: _chartPalette,
+                    ),
+                    loading: _loading,
+                    error: _error,
                   ),
-                  loading: _loading,
-                  error: _error,
-                ),
-                _ =>
-                  ref
-                      .watch(_rangeTransactionsProvider(key))
-                      .when(
-                        data: (range) => _NoteBody(
-                          partial: range.partial,
-                          rows: aggregateNotes(
-                            transactions: range.rows,
-                            incomeMode: _incomeMode,
-                            currency:
-                                ref
-                                    .watch(currentWorkspaceProvider)
-                                    .valueOrNull
-                                    ?.currencyCode ??
-                                '',
-                          ),
+                  1 => overview.when(
+                    data: (o) => _BudgetBody(
+                      month: DateTime(_anchor.year, _anchor.month),
+                      statusAsync: ref.watch(
+                        _budgetStatusProvider(
+                          DateTime(_anchor.year, _anchor.month),
                         ),
-                        loading: _loading,
-                        error: _error,
                       ),
-              },
+                      slices: slices(o),
+                    ),
+                    loading: _loading,
+                    error: _error,
+                  ),
+                  _ =>
+                    ref
+                        .watch(_rangeTransactionsProvider(key))
+                        .when(
+                          data: (range) => _NoteBody(
+                            partial: range.partial,
+                            rows: aggregateNotes(
+                              transactions: range.rows,
+                              incomeMode: _incomeMode,
+                              currency:
+                                  ref
+                                      .watch(currentWorkspaceProvider)
+                                      .valueOrNull
+                                      ?.currencyCode ??
+                                  '',
+                            ),
+                          ),
+                          loading: _loading,
+                          error: _error,
+                        ),
+                },
+              ),
             ),
           ],
         ),
@@ -740,203 +745,34 @@ class _BudgetBody extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        _BudgetHeader(month: month, totals: totals),
-        Container(height: 8, color: palette.muted),
-        for (var i = 0; i < slices.length; i++)
-          _BudgetSpendRow(slice: slices[i]),
-      ],
-    );
-  }
-}
-
-class _BudgetHeader extends StatelessWidget {
-  const _BudgetHeader({required this.month, required this.totals});
-  final DateTime month;
-  final BudgetTotals totals;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final remaining = totals.remaining;
-    final todayFrac = monthElapsed(month, DateTime.now());
-    // A bar length from the API's percent, not money.
-    final spentFrac = (totals.percent / 100).clamp(0.0, 1.0);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Remaining (Monthly)',
-                      style: OewangFonts.sans(
-                        color: palette.mutedForeground,
-                        fontSize: OewangFonts.footnote,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    MoneyText(
-                      amount: remaining,
-                      color: palette.foreground,
-                      fontSize: OewangFonts.displayLarge,
-                    ),
-                  ],
-                ),
-              ),
-              GestureDetector(
-                onTap: () => context.push(AppRoutes.budgetSettings),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  color: palette.muted,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Budget Setting',
-                        style: OewangFonts.sans(color: palette.foreground),
-                      ),
-                      Icon(
-                        CupertinoIcons.chevron_right,
-                        size: 18,
-                        color: palette.mutedForeground,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _MonthlyBar(
-            spentFrac: spentFrac,
-            todayFrac: todayFrac,
-            percent: totals.percent,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  AmountFormat.number(totals.totalBudget.amount, decimals: 2),
-                  style: OewangFonts.currency(color: palette.foreground),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  AmountFormat.number(totals.totalSpent.amount, decimals: 2),
-                  textAlign: TextAlign.center,
-                  style: OewangFonts.currency(color: OewangColors.blue),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  AmountFormat.number(remaining.amount, decimals: 2),
-                  textAlign: TextAlign.right,
-                  style: OewangFonts.currency(color: palette.foreground),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The grey track with a spent fill, a "Today" marker bubble, and the percent.
-class _MonthlyBar extends StatelessWidget {
-  const _MonthlyBar({
-    required this.spentFrac,
-    required this.todayFrac,
-    required this.percent,
-  });
-
-  final double spentFrac;
-
-  /// Null hides the "Today" marker (a month still to come).
-  final double? todayFrac;
-  final int percent;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Row(
-      children: [
-        SizedBox(
-          width: 60,
-          child: Text(
-            'Monthly',
-            style: OewangFonts.sans(
-              color: palette.mutedForeground,
-              fontSize: OewangFonts.footnote,
-            ),
-          ),
-        ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, c) => SizedBox(
-              height: 28,
-              child: Stack(
-                clipBehavior: Clip.none,
+        BudgetMonthHeader(
+          month: month,
+          totals: totals,
+          trailing: GestureDetector(
+            onTap: () => context.push(AppRoutes.budgetSettings),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              color: palette.muted,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Track + spent fill.
-                  Positioned.fill(
-                    top: 10,
-                    child: Container(
-                      color: palette.muted,
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: spentFrac,
-                        child: Container(color: OewangColors.coral),
-                      ),
-                    ),
+                  Text(
+                    'Budget Setting',
+                    style: OewangFonts.sans(color: palette.foreground),
                   ),
-                  // "Today" bubble pinned at the elapsed fraction.
-                  if (todayFrac case final frac?)
-                    Positioned(
-                      left: (c.maxWidth * frac - 22).clamp(
-                        0.0,
-                        c.maxWidth - 44,
-                      ),
-                      top: -2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        color: palette.mutedForeground,
-                        child: Text(
-                          'Today',
-                          style: OewangFonts.sans(
-                            color: palette.background,
-                            fontSize: OewangFonts.caption,
-                          ),
-                        ),
-                      ),
-                    ),
+                  Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 18,
+                    color: palette.mutedForeground,
+                  ),
                 ],
               ),
             ),
           ),
         ),
-        SizedBox(
-          width: 44,
-          child: Text(
-            '$percent%',
-            textAlign: TextAlign.right,
-            style: OewangFonts.sans(color: palette.foreground),
-          ),
-        ),
+        Container(height: 8, color: palette.muted),
+        for (var i = 0; i < slices.length; i++)
+          _BudgetSpendRow(slice: slices[i]),
       ],
     );
   }

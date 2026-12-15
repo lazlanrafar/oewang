@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
+import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/auth/auth_onboarding_view_model.dart';
 import 'package:oewang/components/organisms/settings/currency/settings_currency_picker_screen.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -58,87 +59,84 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final c = vm.currency;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: palette.background,
-        elevation: 0,
-        title: Text(
-          'Create workspace',
-          style: OewangFonts.sans(
-            color: palette.foreground,
-            fontSize: OewangFonts.title,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: const PageAppBar(title: 'Create workspace'),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(OewangSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Tell us about your workspace',
-                style: OewangFonts.sans(
-                  color: palette.mutedForeground,
-                  fontSize: OewangFonts.footnote,
+        // Scrolls when the keyboard leaves too little room (a small phone,
+        // an error line); otherwise Continue stays at the bottom.
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.all(OewangSpacing.xl),
+              sliver: SliverFillRemaining(
+                hasScrollBody: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Tell us about your workspace',
+                      style: OewangFonts.sans(
+                        color: palette.mutedForeground,
+                        fontSize: OewangFonts.footnote,
+                      ),
+                    ),
+                    const SizedBox(height: OewangSpacing.lg),
+                    Input(
+                      controller: _nameCtl,
+                      label: 'Workspace name',
+                      hintText: 'My Company',
+                      variant: InputVariant.outlined,
+                      onChanged: vm.setName,
+                    ),
+                    const SizedBox(height: OewangSpacing.lg),
+                    Text(
+                      'Base currency',
+                      style: OewangFonts.sans(
+                        color: palette.foreground,
+                        fontSize: OewangFonts.footnote,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: _openCurrencyPicker,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.background,
+                          border: Border.all(color: palette.border),
+                        ),
+                        child: Text(
+                          '${c.code} - ${c.country} (${c.symbol})',
+                          style: OewangFonts.sans(color: palette.foreground),
+                        ),
+                      ),
+                    ),
+                    if (vm.errorMessage != null) ...[
+                      const SizedBox(height: OewangSpacing.md),
+                      Text(
+                        vm.errorMessage!,
+                        textAlign: TextAlign.center,
+                        style: OewangFonts.sans(
+                          color: OewangColors.coral,
+                          fontSize: OewangFonts.footnote,
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    Button(
+                      label: 'Continue',
+                      loading: vm.submitting,
+                      onPressed: vm.canSubmit ? _submit : null,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: OewangSpacing.lg),
-              Input(
-                controller: _nameCtl,
-                label: 'Workspace name',
-                hintText: 'My Company',
-                variant: InputVariant.outlined,
-                onChanged: vm.setName,
-              ),
-              const SizedBox(height: OewangSpacing.lg),
-              Text(
-                'Base currency',
-                style: OewangFonts.sans(
-                  color: palette.foreground,
-                  fontSize: OewangFonts.footnote,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: _openCurrencyPicker,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.background,
-                    border: Border.all(color: palette.border),
-                  ),
-                  child: Text(
-                    '${c.code} - ${c.country} (${c.symbol})',
-                    style: OewangFonts.sans(color: palette.foreground),
-                  ),
-                ),
-              ),
-              if (vm.errorMessage != null) ...[
-                const SizedBox(height: OewangSpacing.md),
-                Text(
-                  vm.errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: OewangFonts.sans(
-                    color: OewangColors.coral,
-                    fontSize: OewangFonts.footnote,
-                  ),
-                ),
-              ],
-              const Spacer(),
-              Button(
-                label: 'Continue',
-                loading: vm.submitting,
-                onPressed: vm.canSubmit ? _submit : null,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

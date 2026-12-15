@@ -5,13 +5,16 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
+import 'package:oewang/components/molecules/totals_row.dart';
 import 'package:oewang/components/organisms/debts/debts_pay_view_model.dart';
 import 'package:oewang/components/organisms/transactions/transactions_sub_tab_bar.dart';
 import 'package:oewang/components/organisms/wallets/wallets_screen.dart'
@@ -189,47 +192,56 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             ),
             Divider(height: 1, color: palette.border),
             Expanded(
-              child: async.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) =>
-                    _LoadError(onRetry: () => ref.invalidate(_debtsProvider)),
-                data: (debts) {
-                  final visible = switch (_index) {
-                    1 => debts.where((d) => d.type == DebtType.payable),
-                    2 => debts.where((d) => d.type == DebtType.receivable),
-                    _ => debts,
-                  }.toList();
-                  return Column(
-                    children: [
-                      _SummaryHeader(
-                        summary: ref.watch(_summaryProvider).valueOrNull,
-                      ),
-                      Divider(height: 1, color: palette.border),
-                      Expanded(
-                        child: debts.isEmpty
-                            ? EmptyState(
-                                title: 'No debts yet',
-                                message:
-                                    'Track money you owe and money owed to you.',
-                                actionLabel: 'Add debt',
-                                onAction: canWrite ? _add : null,
-                              )
-                            : visible.isEmpty
-                            ? const EmptyState(message: 'No debts of this kind')
-                            : ListView(
-                                children: [
-                                  for (final d in visible)
-                                    _DebtRow(
-                                      key: ValueKey(d.id),
-                                      debt: d,
-                                      onTap: () => _openActions(d),
-                                    ),
-                                ],
-                              ),
-                      ),
-                    ],
-                  );
-                },
+              child: PullToRefresh(
+                onRefresh: () => Future.wait([
+                  ref.refresh(_debtsProvider.future),
+                  ref.refresh(_summaryProvider.future),
+                ]),
+                child: async.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) =>
+                      _LoadError(onRetry: () => ref.invalidate(_debtsProvider)),
+                  data: (debts) {
+                    final visible = switch (_index) {
+                      1 => debts.where((d) => d.type == DebtType.payable),
+                      2 => debts.where((d) => d.type == DebtType.receivable),
+                      _ => debts,
+                    }.toList();
+                    return Column(
+                      children: [
+                        _SummaryHeader(
+                          summary: ref.watch(_summaryProvider).valueOrNull,
+                        ),
+                        Divider(height: 1, color: palette.border),
+                        Expanded(
+                          child: debts.isEmpty
+                              ? EmptyState(
+                                  title: 'No debts yet',
+                                  message:
+                                      'Track money you owe and money owed to you.',
+                                  actionLabel: 'Add debt',
+                                  onAction: canWrite ? _add : null,
+                                )
+                              : visible.isEmpty
+                              ? const EmptyState(
+                                  message: 'No debts of this kind',
+                                )
+                              : ListView(
+                                  children: [
+                                    for (final d in visible)
+                                      _DebtRow(
+                                        key: ValueKey(d.id),
+                                        debt: d,
+                                        onTap: () => _openActions(d),
+                                      ),
+                                  ],
+                                ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -317,60 +329,16 @@ class _SummaryHeader extends StatelessWidget {
     );
   }
 
-  Widget _cells(DebtSummary? s, OewangPalette palette) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _cell(
-              'Owed to you',
-              s?.owedToYou,
-              OewangColors.blue,
-              palette,
-            ),
-          ),
-          VerticalDivider(width: 17, thickness: 1, color: palette.border),
-          Expanded(
-            child: _cell('You owe', s?.youOwe, OewangColors.coral, palette),
-          ),
-          VerticalDivider(width: 17, thickness: 1, color: palette.border),
-          Expanded(
-            child: _cell(
-              'Net',
-              s?.net,
-              (s?.net.isNegative ?? false)
-                  ? OewangColors.coral
-                  : palette.foreground,
-              palette,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cell(
-    String label,
-    Money? amount,
-    Color color,
-    OewangPalette palette,
-  ) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Text(
-        label,
-        style: OewangFonts.sans(
-          color: palette.mutedForeground,
-          fontSize: OewangFonts.small,
-        ),
-      ),
-      const SizedBox(height: 2),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: amount == null
-            ? Text('-', style: OewangFonts.sans(color: palette.mutedForeground))
-            : MoneyText(amount: amount, color: color),
+  Widget _cells(DebtSummary? s, OewangPalette palette) => TotalsRow(
+    cells: [
+      (label: 'Owed to you', amount: s?.owedToYou, color: OewangColors.blue),
+      (label: 'You owe', amount: s?.youOwe, color: OewangColors.coral),
+      (
+        label: 'Net',
+        amount: s?.net,
+        color: (s?.net.isNegative ?? false)
+            ? OewangColors.coral
+            : palette.foreground,
       ),
     ],
   );
@@ -485,8 +453,14 @@ class PayDebtScreen extends ConsumerWidget {
     final palette = context.palette;
     final walletAmount = vm.walletAmount;
     return Scaffold(
+      // FormDrawerHost keeps the form above the keyboard itself, so a panel
+      // that replaces the keyboard lands at the bottom at once.
+      resizeToAvoidBottomInset: false,
       appBar: const PageAppBar(title: 'Record payment', backLabel: 'Debts'),
+      // The host keeps the form clear of the home indicator itself, so an
+      // open panel runs to the screen's edge.
       body: SafeArea(
+        bottom: false,
         child: FormDrawerHost(
           child: Column(
             children: [
@@ -531,10 +505,9 @@ class PayDebtScreen extends ConsumerWidget {
                       ),
                     ),
                     if (vm.needsRate)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      FormFieldRow(
+                        label: 'Rate',
                         child: Input(
-                          label: 'Rate',
                           hintText:
                               '1 ${debt.currency} in ${vm.wallet!.currency}',
                           controller: vm.rateField,
@@ -634,36 +607,39 @@ class DebtPaymentsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: const PageAppBar(title: 'Payments', backLabel: 'Debts'),
       body: SafeArea(
-        child: async.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => _LoadError(
-            onRetry: () => ref.invalidate(_paymentsProvider(debt.id)),
+        child: PullToRefresh(
+          onRefresh: () => ref.refresh(_paymentsProvider(debt.id).future),
+          child: async.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => _LoadError(
+              onRetry: () => ref.invalidate(_paymentsProvider(debt.id)),
+            ),
+            data: (payments) => payments.isEmpty
+                ? const EmptyState(message: 'No payments yet')
+                : ListView(
+                    children: [
+                      for (final p in payments)
+                        ListRow(
+                          title: p.amount.format(),
+                          subtitle: [
+                            DateFormat('dd/MM/yyyy').format(p.date.toLocal()),
+                            p.walletName ??
+                                (p.walletId == null ? 'No account' : null),
+                          ].whereType<String>().join(' · '),
+                          trailing: canWrite
+                              ? IconButton(
+                                  tooltip: 'Cancel payment',
+                                  icon: const Icon(
+                                    CupertinoIcons.arrow_uturn_left,
+                                    color: OewangColors.coral,
+                                  ),
+                                  onPressed: () => _cancel(context, ref, p),
+                                )
+                              : null,
+                        ),
+                    ],
+                  ),
           ),
-          data: (payments) => payments.isEmpty
-              ? const EmptyState(message: 'No payments yet')
-              : ListView(
-                  children: [
-                    for (final p in payments)
-                      ListRow(
-                        title: p.amount.format(),
-                        subtitle: [
-                          DateFormat('dd/MM/yyyy').format(p.date.toLocal()),
-                          p.walletName ??
-                              (p.walletId == null ? 'No account' : null),
-                        ].whereType<String>().join(' · '),
-                        trailing: canWrite
-                            ? IconButton(
-                                tooltip: 'Cancel payment',
-                                icon: const Icon(
-                                  CupertinoIcons.arrow_uturn_left,
-                                  color: OewangColors.coral,
-                                ),
-                                onPressed: () => _cancel(context, ref, p),
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
         ),
       ),
     );

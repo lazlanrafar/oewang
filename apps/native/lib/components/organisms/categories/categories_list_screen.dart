@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -104,48 +105,52 @@ class _CategoryListScreenState extends ConsumerState<CategoryListScreen> {
         ],
       ),
       body: SafeArea(
-        child: async.when(
-          data: (items) {
-            final list = _items.isEmpty ? items : _items;
-            return ReorderableListView.builder(
-              // A member gets no long-press drag either (MOB-5).
-              buildDefaultDragHandles: canWrite,
-              itemCount: list.length,
-              onReorderItem: _reorder,
-              itemBuilder: (context, i) => SwipeActionRow(
-                key: ValueKey(list[i].id),
-                dragIndex: canWrite ? i : null,
-                title: list[i].name,
-                leading: list[i].emoji != null
-                    ? Text(
-                        list[i].emoji!,
-                        style: const TextStyle(
-                          fontSize: OewangFonts.titleLarge,
-                        ),
-                      )
-                    : null,
-                isOpen: _openId == list[i].id,
-                onToggleOpen: () => setState(
-                  () => _openId = _openId == list[i].id ? null : list[i].id,
+        child: PullToRefresh(
+          onRefresh: () =>
+              ref.refresh(categoriesByTypeProvider(widget.type).future),
+          child: async.when(
+            data: (items) {
+              final list = _items.isEmpty ? items : _items;
+              return ReorderableListView.builder(
+                // A member gets no long-press drag either (MOB-5).
+                buildDefaultDragHandles: canWrite,
+                itemCount: list.length,
+                onReorderItem: _reorder,
+                itemBuilder: (context, i) => SwipeActionRow(
+                  key: ValueKey(list[i].id),
+                  dragIndex: canWrite ? i : null,
+                  title: list[i].name,
+                  leading: list[i].emoji != null
+                      ? Text(
+                          list[i].emoji!,
+                          style: const TextStyle(
+                            fontSize: OewangFonts.titleLarge,
+                          ),
+                        )
+                      : null,
+                  isOpen: _openId == list[i].id,
+                  onToggleOpen: () => setState(
+                    () => _openId = _openId == list[i].id ? null : list[i].id,
+                  ),
+                  onDelete: canWrite ? () => _delete(list[i]) : null,
+                  onEdit: canWrite
+                      ? () async {
+                          final saved = await context.push<bool>(
+                            AppRoutes.categoryEditFor(list[i].id),
+                            extra: list[i],
+                          );
+                          if (saved ?? false) _bump();
+                        }
+                      : null,
                 ),
-                onDelete: canWrite ? () => _delete(list[i]) : null,
-                onEdit: canWrite
-                    ? () async {
-                        final saved = await context.push<bool>(
-                          AppRoutes.categoryEditFor(list[i].id),
-                          extra: list[i],
-                        );
-                        if (saved ?? false) _bump();
-                      }
-                    : null,
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(
+              child: Text(
+                e.toString(),
+                style: OewangFonts.sans(color: OewangColors.coral),
               ),
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Text(
-              e.toString(),
-              style: OewangFonts.sans(color: OewangColors.coral),
             ),
           ),
         ),

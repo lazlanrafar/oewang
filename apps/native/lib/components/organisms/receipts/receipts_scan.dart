@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/list_row.dart';
+import 'package:oewang/components/molecules/progress_dialog.dart';
 import 'package:oewang/components/organisms/receipts/receipts_scan_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/result.dart';
@@ -58,25 +59,7 @@ Future<void> scanReceipt(BuildContext context, WidgetRef ref) async {
   void say(String text) =>
       messenger.showSnackBar(SnackBar(content: Text(text)));
 
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      useRootNavigator: true,
-      builder: (_) => const PopScope(
-        canPop: false,
-        child: AlertDialog(
-          content: Row(
-            children: [
-              CircularProgressIndicator.adaptive(),
-              SizedBox(width: 16),
-              Text('Reading the receipt'),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
+  unawaited(showProgressDialog(context, 'Reading the receipt'));
   final outcome = await vm.scan(File(picked.path));
   navigator.pop();
   if (!context.mounted) return;

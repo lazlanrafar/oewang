@@ -7,6 +7,7 @@ import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -173,55 +174,61 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Input(
                 controller: _search,
+                variant: InputVariant.filled,
+                leadingIcon: CupertinoIcons.search,
                 hintText: 'Search name, email or phone',
                 onChanged: (_) => setState(() {}),
               ),
             ),
             Expanded(
-              child: async.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(
-                  child: Text(
-                    "Couldn't load contacts",
-                    style: OewangFonts.sans(color: palette.mutedForeground),
+              child: PullToRefresh(
+                onRefresh: () => ref.refresh(_contactsProvider.future),
+                child: async.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(
+                    child: Text(
+                      "Couldn't load contacts",
+                      style: OewangFonts.sans(color: palette.mutedForeground),
+                    ),
                   ),
-                ),
-                data: (all) {
-                  final q = _search.text.trim().toLowerCase();
-                  final visible = [
-                    for (final c in all)
-                      if (q.isEmpty ||
-                          [c.name, c.email, c.phone].any(
-                            (f) => f != null && f.toLowerCase().contains(q),
-                          ))
-                        c,
-                  ];
-                  if (visible.isEmpty) {
-                    return EmptyState(
-                      message: all.isEmpty
-                          ? 'No contacts yet'
-                          : 'No contacts match',
-                    );
-                  }
-                  return ListView.separated(
-                    itemCount: visible.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: palette.border),
-                    itemBuilder: (_, i) {
-                      final c = visible[i];
-                      final detail = [
-                        c.email,
-                        c.phone,
-                      ].whereType<String>().join(' · ');
-                      // An empty detail keeps the row to one line.
-                      return ListRow(
-                        title: c.name,
-                        subtitle: detail,
-                        onTap: canWrite ? () => _actions(c, all) : null,
+                  data: (all) {
+                    final q = _search.text.trim().toLowerCase();
+                    final visible = [
+                      for (final c in all)
+                        if (q.isEmpty ||
+                            [c.name, c.email, c.phone].any(
+                              (f) => f != null && f.toLowerCase().contains(q),
+                            ))
+                          c,
+                    ];
+                    if (visible.isEmpty) {
+                      return EmptyState(
+                        message: all.isEmpty
+                            ? 'No contacts yet'
+                            : 'No contacts match',
                       );
-                    },
-                  );
-                },
+                    }
+                    return ListView.separated(
+                      itemCount: visible.length,
+                      separatorBuilder: (_, _) =>
+                          Divider(height: 1, color: palette.border),
+                      itemBuilder: (_, i) {
+                        final c = visible[i];
+                        final detail = [
+                          c.email,
+                          c.phone,
+                        ].whereType<String>().join(' · ');
+                        // An empty detail keeps the row to one line.
+                        return ListRow(
+                          title: c.name,
+                          subtitle: detail,
+                          onTap: canWrite ? () => _actions(c, all) : null,
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
           ],

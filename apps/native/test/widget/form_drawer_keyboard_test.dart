@@ -2,7 +2,6 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_header.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
@@ -10,7 +9,7 @@ import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/core/theme/app_theme.dart';
 
 void main() {
-  testWidgets('the keyboard takes over from a panel under the same header', (
+  testWidgets('the keyboard takes over from a panel without a header', (
     tester,
   ) async {
     late BuildContext inner;
@@ -57,12 +56,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('OK'), findsNothing);
-    // The keyboard wears the panel header, titled by its row.
-    expect(find.byType(FormDrawerHeader), findsOneWidget);
-    expect(find.text('Note'), findsNWidgets(2));
-
-    await tester.tap(find.byTooltip('Close'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FormDrawerHeader), findsNothing);
+    // The keyboard wears no header: the row's label shows once, and no
+    // close button rides the keyboard.
+    expect(find.text('Note'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsNothing);
   });
 }

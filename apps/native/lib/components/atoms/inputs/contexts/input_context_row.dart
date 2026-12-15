@@ -35,7 +35,14 @@ Widget inputFieldLayout(
   final controller = FormDrawerScope.maybeOf(context);
   Widget box({required bool focused}) => DecoratedBox(
     decoration: _variantDecoration(widget.variant, palette, focused: focused),
-    child: Padding(padding: _variantPadding(widget.variant), child: content),
+    // 44pt in every variant, like a text field and a button.
+    child: SizedBox(
+      height: FormFieldRow.minRowHeight,
+      child: Padding(
+        padding: _variantPadding(widget.variant),
+        child: Align(alignment: Alignment.centerLeft, child: content),
+      ),
+    ),
   );
   final fieldBox = controller == null
       ? box(focused: false)
@@ -116,13 +123,12 @@ Widget inputSelectRow(
   );
 }
 
+/// Side padding only: the row box fixes the height.
 EdgeInsets _variantPadding(InputVariant variant) => switch (variant) {
-  InputVariant.none => const EdgeInsets.symmetric(vertical: 2),
-  InputVariant.underline => underlineValuePadding,
-  InputVariant.outlined || InputVariant.filled => const EdgeInsets.symmetric(
-    horizontal: 12,
-    vertical: 10,
-  ),
+  InputVariant.none => EdgeInsets.zero,
+  InputVariant.underline => EdgeInsets.only(left: underlineValuePadding.left),
+  InputVariant.outlined ||
+  InputVariant.filled => const EdgeInsets.symmetric(horizontal: 12),
 };
 
 BoxDecoration _variantDecoration(
@@ -141,6 +147,6 @@ BoxDecoration _variantDecoration(
       ),
     ),
     InputVariant.outlined => BoxDecoration(border: Border.all(color: color)),
-    InputVariant.filled => BoxDecoration(color: palette.muted),
+    InputVariant.filled => BoxDecoration(color: palette.inputFill),
   };
 }

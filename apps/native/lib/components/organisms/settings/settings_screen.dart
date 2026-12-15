@@ -183,6 +183,9 @@ class _AddPasskeyRow extends ConsumerWidget {
         final password = await showPasswordDialog(
           context,
           title: 'Add a passkey',
+          message:
+              'Enter your current password. Face ID or Touch ID '
+              'comes next.',
           confirmLabel: 'Continue',
         );
         if (password == null) return;

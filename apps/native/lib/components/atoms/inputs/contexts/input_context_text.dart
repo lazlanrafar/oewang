@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/extensions/input_decoration_extension.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/inputs/input_style.dart';
@@ -24,6 +25,8 @@ Widget buildTextContext(
   final Widget? suffixIcon = widget.obscureText
       ? IconButton(
           tooltip: obscured ? 'Show password' : 'Hide password',
+          // 40pt, inside the 44pt field (as the clear button is).
+          visualDensity: VisualDensity.compact,
           onPressed: onToggleObscure,
           icon: Icon(
             obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
@@ -55,14 +58,13 @@ Widget buildTextContext(
     onTap: widget.onTap,
     onChanged: widget.onChanged,
     onFieldSubmitted: widget.onSubmitted,
-    style: OewangFonts.sans(
-      color: palette.foreground,
-      fontSize: OewangFonts.callout,
-    ),
+    style: inputTextStyle(palette.foreground),
+    strutStyle: inputStrut,
     decoration: base.withVariant(
       widget.variant,
       palette,
       suffixIcon: suffixIcon,
+      leadingIcon: widget.leadingIcon,
     ),
   );
 

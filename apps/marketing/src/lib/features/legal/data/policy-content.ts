@@ -5,6 +5,8 @@ export interface PolicySection {
 	paragraphs?: string[];
 	bullets?: Array<{ lead?: string; text: string }>;
 	callout?: string;
+	/** A link the reader acts on, shown after the section's text. */
+	action?: { label: string; href: string };
 }
 
 export interface LegalDocument {
@@ -271,16 +273,28 @@ export const DELETE_ACCOUNT_DOC: LegalDocument = {
 			id: 'steps',
 			number: '01',
 			title: 'How to Delete Your Account',
+			paragraphs: [
+				'You can delete your account on the web without installing the app: open app.oewang.com/account/delete, sign in, and follow the steps there.'
+			],
 			bullets: [
-				{ text: '1. Sign in at app.oewang.com or in the Oewang mobile app (iOS or Android).' },
-				{ text: '2. Open Account → Security / Danger Zone and choose "Delete Account".' },
 				{
-					text: '3. If you own a shared workspace with other active members, choose whether to transfer ownership to another member or delete that workspace.'
+					lead: 'On the web:',
+					text: 'sign in at app.oewang.com/account/delete, or go to Account → Security and choose "Delete account".'
 				},
 				{
-					text: '4. Type DELETE to confirm and submit. No password prompt is required, so passkey-only accounts can delete cleanly.'
+					lead: 'In the mobile app (iOS or Android):',
+					text: 'open Settings and choose "Delete account".'
+				},
+				{
+					lead: 'Shared workspaces:',
+					text: 'if you own a workspace with other active members, choose for each one whether to hand ownership to another member or delete the workspace.'
+				},
+				{
+					lead: 'Confirm:',
+					text: 'type DELETE and submit. Deletion happens at once and cannot be undone.'
 				}
-			]
+			],
+			action: { label: 'Delete my account', href: 'https://app.oewang.com/account/delete' }
 		},
 		{
 			id: 'what-happens',

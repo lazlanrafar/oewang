@@ -1,8 +1,10 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
+import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/section_label.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
@@ -41,10 +43,16 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
   late final TextEditingController _notes = TextEditingController(
     text: widget.debt?.description ?? '',
   );
+  final _notesFocus = FocusNode();
+
+  // A new debt opens on its first field once, as the transaction form does;
+  // build() re-runs on every change, so this guards it.
+  bool _autoOpened = false;
 
   @override
   void dispose() {
     _notes.dispose();
+    _notesFocus.dispose();
     super.dispose();
   }
 
@@ -100,124 +108,176 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
     }
 
     return Scaffold(
+      // FormDrawerHost keeps the form above the keyboard itself, so a panel
+      // that replaces the keyboard lands at the bottom at once.
+      resizeToAvoidBottomInset: false,
       appBar: PageAppBar(
         title: vm.isEditing ? 'Edit' : 'Add',
         backLabel: 'Debts',
       ),
+      // The host keeps the form clear of the home indicator itself, so an
+      // open panel runs to the screen's edge.
       body: SafeArea(
+        bottom: false,
         child: FormDrawerHost(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    if (!vm.isEditing)
-                      OewangSegmentedTabs<DebtType>(
-                        selected: vm.state.type,
-                        onChanged: vm.setType,
-                        segments: const [
-                          SegmentItem(
-                            value: DebtType.receivable,
-                            label: 'Owed to you',
-                          ),
-                          SegmentItem(
-                            value: DebtType.payable,
-                            label: 'You owe',
-                          ),
-                        ],
-                      ),
-                    if (vm.isEditing)
-                      FormFieldRow(
-                        label: 'Contact',
-                        labelWidth: _labelWidth,
-                        underline: true,
-                        child: Text(
-                          vm.editingContactName,
-                          style: OewangFonts.sans(color: palette.foreground),
+          // Below the host, so this context reaches its panel controller.
+          child: Builder(
+            builder: (context) {
+              final currency =
+                  widget.debt?.currency ??
+                  ref
+                      .watch(currentWorkspaceProvider)
+                      .valueOrNull
+                      ?.currencyCode ??
+                  'IDR';
+
+              // Contact -> Amount -> Notes, each step opening the next only
+              // while it is still empty, as the transaction form does. The
+              // due date is optional, so the chain passes it by.
+              void focusNotes() {
+                if (vm.state.description.isNotEmpty) return;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _notesFocus.requestFocus();
+                });
+              }
+
+              void openAmount() {
+                if ((vm.state.amount ?? Decimal.zero) != Decimal.zero) {
+                  return focusNotes();
+                }
+                openAmountDrawer(
+                  context,
+                  id: 'Amount',
+                  initial: vm.state.amount ?? Decimal.zero,
+                  currency: currency,
+                  onChanged: vm.setAmount,
+                  onSubmitted: (_) => focusNotes(),
+                );
+              }
+
+              EntitySelect<Contact> contactEntity() => EntitySelect<Contact>(
+                value: selected,
+                items: vm.contactOptions,
+                labelOf: (c) => c.name,
+                idOf: (c) => c.id,
+                searchable: true,
+                onSelected: (c) {
+                  vm.setContact(c.id);
+                  openAmount();
+                },
+              );
+
+              // Once the contacts are in: a panel opened earlier would keep
+              // its empty list.
+              if (!_autoOpened && !vm.isEditing && !vm.loadingContacts) {
+                _autoOpened = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  if (vm.contactOptions.isEmpty) return openAmount();
+                  contactEntity().open(
+                    context,
+                    id: 'Contact',
+                    fallbackTitle: 'Contact',
+                  );
+                });
+              }
+
+              return ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  if (!vm.isEditing)
+                    OewangSegmentedTabs<DebtType>(
+                      selected: vm.state.type,
+                      onChanged: vm.setType,
+                      segments: const [
+                        SegmentItem(
+                          value: DebtType.receivable,
+                          label: 'Owed to you',
                         ),
-                      )
-                    else
-                      Input(
-                        context: InputContext.select,
-                        label: 'Contact',
-                        labelWidth: _labelWidth,
-                        placeholder: 'Choose a contact',
-                        trailing: TextButton(
-                          onPressed: () => _newContact(vm),
-                          child: Text('New', style: OewangFonts.sans()),
-                        ),
-                        entity: EntitySelect<Contact>(
-                          value: selected,
-                          items: vm.contactOptions,
-                          labelOf: (c) => c.name,
-                          idOf: (c) => c.id,
-                          searchable: true,
-                          onSelected: (c) => vm.setContact(c.id),
-                        ),
-                      ),
-                    Input(
-                      context: InputContext.amount,
-                      label: 'Amount',
-                      labelWidth: _labelWidth,
-                      currency:
-                          widget.debt?.currency ??
-                          ref
-                              .watch(currentWorkspaceProvider)
-                              .valueOrNull
-                              ?.currencyCode ??
-                          'IDR',
-                      amount: vm.state.amount,
-                      onAmountChanged: vm.setAmount,
+                        SegmentItem(value: DebtType.payable, label: 'You owe'),
+                      ],
                     ),
-                    Input(
-                      context: InputContext.date,
-                      label: 'Due date',
+                  if (vm.isEditing)
+                    FormFieldRow(
+                      label: 'Contact',
                       labelWidth: _labelWidth,
-                      placeholder: 'Optional',
-                      date: vm.state.dueDate,
-                      onDateChanged: vm.setDueDate,
+                      underline: true,
+                      child: Text(
+                        vm.editingContactName,
+                        style: OewangFonts.sans(color: palette.foreground),
+                      ),
+                    )
+                  else
+                    Input(
+                      context: InputContext.select,
+                      label: 'Contact',
+                      labelWidth: _labelWidth,
+                      placeholder: 'Choose a contact',
+                      trailing: TextButton(
+                        onPressed: () => _newContact(vm),
+                        child: Text('New', style: OewangFonts.sans()),
+                      ),
+                      entity: contactEntity(),
                     ),
-                    const SizedBox(height: 24),
-                    Container(height: 8, color: palette.muted),
-                    const SectionLabel('Notes'),
+                  Input(
+                    context: InputContext.amount,
+                    label: 'Amount',
+                    labelWidth: _labelWidth,
+                    currency: currency,
+                    amount: vm.state.amount,
+                    onAmountChanged: vm.setAmount,
+                    onAmountSubmitted: (_) => focusNotes(),
+                  ),
+                  Input(
+                    context: InputContext.date,
+                    label: 'Due date',
+                    labelWidth: _labelWidth,
+                    placeholder: 'Optional',
+                    date: vm.state.dueDate,
+                    onDateChanged: vm.setDueDate,
+                  ),
+                  const SizedBox(height: 24),
+                  Container(height: 8, color: palette.muted),
+                  const SectionLabel('Notes'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Input(
+                      controller: _notes,
+                      focusNode: _notesFocus,
+                      hintText: 'Optional note',
+                      maxLines: 5,
+                      minLines: 3,
+                      onChanged: vm.setDescription,
+                    ),
+                  ),
+                  if (vm.save.error != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
-                        vertical: 8,
+                        vertical: 12,
                       ),
-                      child: Input(
-                        controller: _notes,
-                        hintText: 'Optional note',
-                        maxLines: 5,
-                        minLines: 3,
-                        onChanged: vm.setDescription,
+                      child: Text(
+                        vm.save.error!.message,
+                        textAlign: TextAlign.center,
+                        style: OewangFonts.sans(color: OewangColors.coral),
                       ),
                     ),
-                    if (vm.save.error != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Text(
-                          vm.save.error!.message,
-                          textAlign: TextAlign.center,
-                          style: OewangFonts.sans(color: OewangColors.coral),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Button(
-                  label: 'Save',
-                  loading: vm.save.running,
-                  onPressed: vm.canSave ? _onSave : null,
-                ),
-              ),
-            ],
+                  // In the form, under the fields, as the transaction form
+                  // has it: not pinned above the keyboard.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                    child: Button(
+                      label: 'Save',
+                      loading: vm.save.running,
+                      onPressed: vm.canSave ? _onSave : null,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

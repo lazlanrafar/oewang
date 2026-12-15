@@ -35,6 +35,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:oewang/app.dart';
 import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
 import 'package:oewang/components/layouts/bottom_nav.dart';
+import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/components/organisms/auth/auth_login_screen.dart';
 import 'package:oewang/components/organisms/auth/auth_onboarding_screen.dart';
@@ -237,8 +238,14 @@ void main() {
       find.descendant(
         of: find.byType(OewangBottomNav),
         // The first tab is labelled with the month, so it goes by its icon.
+        // Outlined, or filled when it is already the active tab.
         matching: label == 'Trans'
-            ? find.byIcon(CupertinoIcons.book)
+            ? find.byWidgetPredicate(
+                (w) =>
+                    w is Icon &&
+                    (w.icon == CupertinoIcons.book ||
+                        w.icon == CupertinoIcons.book_fill),
+              )
             : find.text(label),
       ),
     );
@@ -248,7 +255,15 @@ void main() {
   Future<void> back(WidgetTester tester, String backLabel) async {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byTooltip(backLabel).last);
+    // PageAppBar's back is a CupertinoButton with no tooltip: its label.
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(PageAppBar),
+            matching: find.text(backLabel),
+          )
+          .last,
+    );
     await tester.pump(const Duration(milliseconds: 700));
   }
 

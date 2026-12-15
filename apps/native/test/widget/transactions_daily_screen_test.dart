@@ -6,6 +6,8 @@ import 'package:oewang/components/organisms/transactions/transactions_daily_scre
 import 'package:oewang/components/organisms/transactions/transactions_form_screen.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
 import 'package:oewang/config/dependencies.dart';
+import 'package:oewang/core/result/app_error.dart';
+import 'package:oewang/core/result/result.dart';
 import 'package:oewang/core/theme/app_theme.dart';
 import 'package:oewang/data/repositories/categories_repository.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
@@ -41,6 +43,21 @@ Transaction _tx(String id, String name, int amount, DateTime date) =>
       wallet: const NamedRef(id: 'w-cash', name: 'Cash'),
     );
 
+/// Counts the month's summary reads: one per load of the month.
+class _CountingRepo extends TransactionsRepositoryFake {
+  _CountingRepo({super.seed});
+  int summaries = 0;
+
+  @override
+  Future<Result<TransactionsSummary, AppError>> summary({
+    required DateTime from,
+    required DateTime to,
+  }) {
+    summaries++;
+    return super.summary(from: from, to: to);
+  }
+}
+
 Widget _app({
   required String role,
   required TransactionsRepositoryFake repo,
@@ -69,6 +86,35 @@ void main() {
   final monthStart = DateTime(now.year, now.month);
 
   group('MOB-4 TransactionsDailyScreen', () {
+    // A one-row list and an empty month are both too short to scroll, so
+    // the pull only works if the screen makes them scrollable.
+    for (final (label, seed) in [
+      ('a short list', [_tx('t1', 'Nasi', 5000, monthStart)]),
+      ('an empty month', <Transaction>[]),
+    ]) {
+      testWidgets('pulling $label down refetches the month', (tester) async {
+        final repo = _CountingRepo(seed: seed);
+        await tester.pumpWidget(
+          _app(
+            role: 'owner',
+            repo: repo,
+            home: Scaffold(body: TransactionsDailyScreen(month: monthStart)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(repo.summaries, 1);
+
+        await tester.fling(
+          find.byType(TransactionsDailyScreen),
+          const Offset(0, 400),
+          1000,
+        );
+        await tester.pumpAndSettle();
+
+        expect(repo.summaries, 2);
+      });
+    }
+
     testWidgets('renders day groups and the API day totals', (tester) async {
       final repo = TransactionsRepositoryFake(
         seed: [

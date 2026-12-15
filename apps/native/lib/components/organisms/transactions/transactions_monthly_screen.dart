@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/components/organisms/transactions/transactions_yearly_buckets.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
@@ -20,20 +21,24 @@ class TransactionsMonthlyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(monthTransactionsNotifierProvider(month));
-    return async.when(
-      data: (state) => _MonthlyList(
-        month: month,
-        transactions: state.items,
-        summary: state.summary,
-      ),
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            e.toString(),
-            textAlign: TextAlign.center,
-            style: OewangFonts.sans(color: OewangColors.coral),
+    return PullToRefresh(
+      onRefresh: () =>
+          ref.refresh(monthTransactionsNotifierProvider(month).future),
+      child: async.when(
+        data: (state) => _MonthlyList(
+          month: month,
+          transactions: state.items,
+          summary: state.summary,
+        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              e.toString(),
+              textAlign: TextAlign.center,
+              style: OewangFonts.sans(color: OewangColors.coral),
+            ),
           ),
         ),
       ),

@@ -3,10 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_header.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_metrics.dart';
-import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
-import 'package:oewang/components/atoms/inputs/input.dart';
 
 class FormDrawerController extends ChangeNotifier {
   String? _id;
@@ -88,11 +85,9 @@ class FormDrawerScope extends InheritedWidget {
 /// replacing the keyboard lands at the bottom at once rather than above the
 /// keyboard while it slides away.
 ///
-/// The system keyboard is dressed as one more panel: while a text field in
-/// the form has focus, the same black header (its row's label and a close
-/// button) rides on top of the keyboard. A panel that gives way to the
-/// keyboard stays on screen until the keyboard has risen over it, so the
-/// form never jumps down and back up in between.
+/// A panel that gives way to the system keyboard stays on screen until the
+/// keyboard has risen over it, so the form never jumps down and back up in
+/// between. The keyboard itself wears no header.
 class FormDrawerHost extends StatefulWidget {
   const FormDrawerHost({required this.child, super.key});
 
@@ -112,10 +107,8 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
   bool _leaving = false;
   Timer? _handoff;
 
-  // The focused text field's label while one has focus, and the last one so
-  // the header can ride the keyboard back down after the field lets go.
-  String? _typingTitle;
-  String? _lastTitle;
+  // A text field in this form has focus, so the keyboard is up or rising.
+  bool _typing = false;
 
   @override
   void initState() {
@@ -144,14 +137,14 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
     }
     if (_shownBuilder == null) return;
     setState(() => _leaving = true);
-    if (_typingTitle != null) return _startHandoff();
+    if (_typing) return _startHandoff();
     // A pick that moves on to a text field (account -> Note) closes the
     // panel first and focuses a frame later; wait that long before letting
     // the panel go, so the keyboard can take over from it.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       SchedulerBinding.instance
         ..addPostFrameCallback((_) {
-          if (mounted && _typingTitle == null) _endHandoff();
+          if (mounted && !_typing) _endHandoff();
         })
         // Nothing else may ask for that second frame.
         ..scheduleFrame();
@@ -159,13 +152,10 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
   }
 
   void _onFocus() {
-    final title = _focusedTextTitle();
-    if (title == _typingTitle) return;
-    setState(() {
-      _typingTitle = title;
-      if (title != null) _lastTitle = title;
-    });
-    if (title == null) return;
+    final typing = _textFieldFocused();
+    if (typing == _typing) return;
+    setState(() => _typing = typing);
+    if (!typing) return;
     if (_controller.isOpen) {
       _controller.close(); // -> _onPanel, which starts the hand-off
     } else if (_leaving) {
@@ -186,25 +176,23 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
     setState(() => _leaving = false);
   }
 
-  /// The label of the focused text field when it sits in this form, or null.
-  String? _focusedTextTitle() {
+  /// Whether the focused widget is a text field in this form.
+  bool _textFieldFocused() {
     final focused = FocusManager.instance.primaryFocus?.context;
-    if (focused == null || !focused.mounted) return null;
-    if (focused.findAncestorWidgetOfExactType<EditableText>() == null) {
-      return null;
-    }
-    if (focused.findAncestorStateOfType<_FormDrawerHostState>() != this) {
-      return null;
-    }
-    final input = focused.findAncestorWidgetOfExactType<Input>();
-    return focused.findAncestorWidgetOfExactType<FormFieldRow>()?.label ??
-        input?.label ??
-        input?.hintText ??
-        '';
+    if (focused == null || !focused.mounted) return false;
+    return focused.findAncestorWidgetOfExactType<EditableText>() != null &&
+        focused.findAncestorStateOfType<_FormDrawerHostState>() == this;
   }
 
   @override
   Widget build(BuildContext context) {
+    final scaffold = Scaffold.maybeOf(context);
+    assert(
+      scaffold == null || scaffold.widget.resizeToAvoidBottomInset == false,
+      'FormDrawerHost keeps the form above the keyboard itself: give its '
+      'Scaffold resizeToAvoidBottomInset: false (and the body '
+      'SafeArea(bottom: false)), or the keyboard squeezes the open panel.',
+    );
     final inset = MediaQuery.paddingOf(context).bottom;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return FormDrawerScope(
@@ -217,16 +205,11 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
           final height = open ? _controller.height : _shownHeight;
           // The keyboard has covered the panel it replaces: let it go now
           // rather than at the end of the fixed wait.
-          if (!open &&
-              _leaving &&
-              _typingTitle != null &&
-              keyboard + DrawerMetrics.headerHeight >= height + inset) {
+          if (!open && _leaving && _typing && keyboard >= height + inset) {
             SchedulerBinding.instance.addPostFrameCallback(
               (_) => _endHandoff(),
             );
           }
-          final title = _typingTitle ?? (keyboard > 0 ? _lastTitle : null);
-          final typing = panel == null && title != null;
           // A real split: the form occupies the top, the input panel the bottom.
           // Flat, square, full-width — no scrim, no rounded corners.
           final split = Column(
@@ -234,7 +217,7 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(
-                    bottom: panel != null || typing
+                    bottom: panel != null
                         ? 0
                         : (keyboard > inset ? keyboard : inset),
                   ),
@@ -257,14 +240,7 @@ class _FormDrawerHostState extends State<FormDrawerHost> {
                       ),
                     ),
                   ),
-                )
-              else if (typing) ...[
-                FormDrawerHeader(
-                  title: title,
-                  onClose: () => FocusManager.instance.primaryFocus?.unfocus(),
                 ),
-                SizedBox(height: keyboard),
-              ],
             ],
           );
           // Android's back key closes an open panel before the form: the

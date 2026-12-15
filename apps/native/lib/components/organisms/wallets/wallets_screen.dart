@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/list_row.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
+import 'package:oewang/components/molecules/sticky_section_list.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
+import 'package:oewang/components/molecules/totals_row.dart';
 import 'package:oewang/components/organisms/wallets/wallets_accounts_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -98,28 +101,31 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             ),
             Divider(height: 1, color: palette.border),
             Expanded(
-              child: vm.loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : vm.error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          vm.error!.message,
-                          textAlign: TextAlign.center,
-                          style: OewangFonts.sans(color: OewangColors.coral),
+              child: PullToRefresh(
+                onRefresh: vm.load,
+                child: vm.loading && vm.sections.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : vm.error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            vm.error!.message,
+                            textAlign: TextAlign.center,
+                            style: OewangFonts.sans(color: OewangColors.coral),
+                          ),
                         ),
+                      )
+                    : _AccountsList(
+                        sections: vm.sections,
+                        canWrite: canWrite,
+                        editing: _editing && canWrite,
+                        openId: _openId,
+                        onToggleOpen: (id) =>
+                            setState(() => _openId = _openId == id ? null : id),
+                        onDelete: (w) => _delete(vm, w),
                       ),
-                    )
-                  : _AccountsList(
-                      sections: vm.sections,
-                      canWrite: canWrite,
-                      editing: _editing && canWrite,
-                      openId: _openId,
-                      onToggleOpen: (id) =>
-                          setState(() => _openId = _openId == id ? null : id),
-                      onDelete: (w) => _delete(vm, w),
-                    ),
+              ),
             ),
           ],
         ),
@@ -159,25 +165,11 @@ class _SummaryRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _Cell(label: 'Assets', value: assets, color: tx.income),
-              ),
-              Expanded(
-                child: _Cell(
-                  label: 'Liabilities',
-                  value: liabilities,
-                  color: tx.expense,
-                ),
-              ),
-              Expanded(
-                child: _Cell(
-                  label: 'Total',
-                  value: total,
-                  color: palette.foreground,
-                ),
-              ),
+          TotalsRow(
+            cells: [
+              (label: 'Assets', amount: assets, color: tx.income),
+              (label: 'Liabilities', amount: liabilities, color: tx.expense),
+              (label: 'Total', amount: total, color: palette.foreground),
             ],
           ),
           if (note != null) ...[
@@ -192,30 +184,6 @@ class _SummaryRow extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class _Cell extends StatelessWidget {
-  const _Cell({required this.label, required this.value, required this.color});
-  final String label;
-  final Money value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: OewangFonts.sans(
-            color: context.palette.mutedForeground,
-            fontSize: OewangFonts.small,
-          ),
-        ),
-        const SizedBox(height: 2),
-        MoneyText(amount: value, color: color),
-      ],
     );
   }
 }
@@ -244,77 +212,54 @@ class _AccountsList extends StatelessWidget {
       return const EmptyState(message: 'No accounts yet');
     }
 
-    return ListView.builder(
-      itemCount: sections.length,
-      itemBuilder: (context, index) {
-        final s = sections[index];
-        return Column(
-          children: [
-            _GroupHeader(name: s.group.name, subtotal: s.subtotal),
-            Divider(height: 1, color: palette.border),
-            for (final w in s.wallets)
-              if (editing)
-                SwipeActionRow(
+    return StickySectionList(
+      sections: [
+        for (final s in sections)
+          (
+            header: SectionHeader(
+              s.group.name,
+              trailing: MoneyText(
+                amount: s.subtotal,
+                color: palette.mutedForeground,
+                fontSize: OewangFonts.small,
+              ),
+            ),
+            headerHeight: SectionHeader.height,
+            itemCount: s.wallets.length,
+            itemBuilder: (context, i) {
+              final w = s.wallets[i];
+              if (editing) {
+                return SwipeActionRow(
                   key: ValueKey(w.id),
                   title: w.name,
                   isOpen: openId == w.id,
                   onToggleOpen: () => onToggleOpen(w.id),
                   onDelete: () => onDelete(w),
-                )
-              else ...[
-                ListRow(
-                  dense: true,
-                  onTap: canWrite
-                      ? () => context.push(
-                          AppRoutes.accountEditFor(w.id),
-                          extra: w,
-                        )
-                      : null,
-                  title: w.name,
-                  // Queued writes not yet on the API (MOB-6).
-                  subtitle: w.balanceIsEstimate ? 'Estimate, syncing' : null,
-                  trailing: MoneyText(
-                    amount: Money(amount: w.balance, currency: w.currency),
+                );
+              }
+              return Column(
+                children: [
+                  ListRow(
+                    dense: true,
+                    onTap: canWrite
+                        ? () => context.push(
+                            AppRoutes.accountEditFor(w.id),
+                            extra: w,
+                          )
+                        : null,
+                    title: w.name,
+                    // Queued writes not yet on the API (MOB-6).
+                    subtitle: w.balanceIsEstimate ? 'Estimate, syncing' : null,
+                    trailing: MoneyText(
+                      amount: Money(amount: w.balance, currency: w.currency),
+                    ),
                   ),
-                ),
-                Divider(height: 1, color: palette.border),
-              ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({required this.name, required this.subtotal});
-  final String name;
-  final Money subtotal;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      color: palette.muted,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              name,
-              style: OewangFonts.sans(
-                color: palette.mutedForeground,
-                fontSize: OewangFonts.small,
-              ),
-            ),
+                  Divider(height: 1, color: palette.border),
+                ],
+              );
+            },
           ),
-          MoneyText(
-            amount: subtotal,
-            color: palette.mutedForeground,
-            fontSize: OewangFonts.footnote,
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

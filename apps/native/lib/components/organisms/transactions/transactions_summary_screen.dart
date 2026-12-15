@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/money_text.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
@@ -24,18 +25,26 @@ class TransactionsSummaryScreen extends ConsumerWidget {
     final wallets = ref.watch(_walletsSummaryProvider);
     final budgets = ref.watch(_budgetTotalsProvider(month));
 
-    return async.when(
-      data: (txs) => wallets.when(
-        data: (ws) => budgets.when(
-          data: (b) => _SummaryBody(transactions: txs, wallets: ws, budgets: b),
+    return PullToRefresh(
+      onRefresh: () => Future.wait([
+        ref.refresh(monthTransactionsNotifierProvider(month).future),
+        ref.refresh(_walletsSummaryProvider.future),
+        ref.refresh(_budgetTotalsProvider(month).future),
+      ]),
+      child: async.when(
+        data: (txs) => wallets.when(
+          data: (ws) => budgets.when(
+            data: (b) =>
+                _SummaryBody(transactions: txs, wallets: ws, budgets: b),
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: _ErrorText(message: e.toString())),
+          ),
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: _ErrorText(message: e.toString())),
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: _ErrorText(message: e.toString())),
       ),
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: _ErrorText(message: e.toString())),
     );
   }
 }

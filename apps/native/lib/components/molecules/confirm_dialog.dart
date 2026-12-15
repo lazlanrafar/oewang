@@ -20,12 +20,12 @@ Future<bool> showConfirmDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        _adaptiveAction(
+        adaptiveDialogAction(
           context: ctx,
           onPressed: () => Navigator.of(ctx).pop(false),
           child: Text(cancelLabel),
         ),
-        _adaptiveAction(
+        adaptiveDialogAction(
           context: ctx,
           onPressed: () => Navigator.of(ctx).pop(true),
           isDestructive: isDestructive,
@@ -37,11 +37,14 @@ Future<bool> showConfirmDialog(
   return result ?? false;
 }
 
-Widget _adaptiveAction({
+/// A dialog button in the platform's style: `CupertinoDialogAction` on iOS
+/// and macOS ([isDefault] in bold), a `TextButton` elsewhere.
+Widget adaptiveDialogAction({
   required BuildContext context,
   required VoidCallback onPressed,
   required Widget child,
   bool isDestructive = false,
+  bool isDefault = false,
 }) {
   switch (Theme.of(context).platform) {
     case TargetPlatform.iOS:
@@ -49,6 +52,7 @@ Widget _adaptiveAction({
       return CupertinoDialogAction(
         onPressed: onPressed,
         isDestructiveAction: isDestructive,
+        isDefaultAction: isDefault,
         child: child,
       );
     case TargetPlatform.android:

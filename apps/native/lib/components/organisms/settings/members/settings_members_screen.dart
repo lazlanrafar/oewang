@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
@@ -30,24 +31,27 @@ class MembersScreen extends ConsumerWidget {
     return Scaffold(
       appBar: const PageAppBar(title: 'Members', backLabel: 'Settings'),
       body: SafeArea(
-        child: ref
-            .watch(_membersProvider)
-            .when(
-              data: (members) => ListView(
-                children: [for (final m in members) _MemberRow(member: m)],
-              ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    e.toString(),
-                    textAlign: TextAlign.center,
-                    style: OewangFonts.sans(color: OewangColors.coral),
+        child: PullToRefresh(
+          onRefresh: () => ref.refresh(_membersProvider.future),
+          child: ref
+              .watch(_membersProvider)
+              .when(
+                data: (members) => ListView(
+                  children: [for (final m in members) _MemberRow(member: m)],
+                ),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      e.toString(),
+                      textAlign: TextAlign.center,
+                      style: OewangFonts.sans(color: OewangColors.coral),
+                    ),
                   ),
                 ),
               ),
-            ),
+        ),
       ),
     );
   }
