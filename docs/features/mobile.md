@@ -59,7 +59,7 @@ Set at build time with `--dart-define-from-file=env/<name>.json`, never from a b
 |---|---|
 | `API_URL` | `https://api.oewang.com` in release, `http://10.0.2.2:3002` (Android emulator) or `http://localhost:3002` (iOS simulator) in dev |
 | `OWE1_SIGNING_KEYS` | The API's pinned Ed25519 public keys, `kid:base64,...`, same format as the web app's `CRYPTO_SIGNING_PUBLIC_KEYS` |
-| `APP_URL` | `https://app.oewang.com`, for links that open the web (legal pages, invitations) |
+| `APP_URL` | `https://app.oewang.com`, for links that open the web app (invitations). The legal pages are on the marketing site, `oewang.com/en/policy` and `oewang.com/en/terms`, fixed in `lib/core/constants/legal_links.dart` |
 | `SENTRY_DSN` | Empty disables Sentry |
 | `PASSKEYS_ANDROID` | `true` shows the passkey buttons on Android. Absent or `false` (the default) hides them. Set it in `env/prod.json` only once `ANDROID_CERT_SHA256` holds the release signing key (D119, [Deployment, Mobile](../deployment.md#mobile)) |
 

@@ -158,7 +158,7 @@ class SettingsScreen extends ConsumerWidget {
                       icon: CupertinoIcons.shield,
                       title: 'Privacy Policy',
                       onTap: () async => launchUrl(
-                        Uri.parse(privacyPolicyUrl(ref.read(envProvider))),
+                        Uri.parse(privacyPolicyUrl),
                         mode: LaunchMode.externalApplication,
                       ),
                     ),
