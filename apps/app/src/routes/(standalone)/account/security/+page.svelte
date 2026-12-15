@@ -31,6 +31,8 @@
 	let { data, form } = $props();
 
 	let adding = $state(false);
+	let passkeyPassword = $state('');
+	let passkeyPasswordError = $state<string | undefined>(undefined);
 	let removing = $state<{ id: string; name: string } | null>(null);
 	let confirmRemove = $state(false);
 	let removeForm = $state<HTMLFormElement | null>(null);
@@ -42,12 +44,16 @@
 			return;
 		}
 		adding = true;
-		const outcome = await addPasskey(device(navigator.userAgent));
+		passkeyPasswordError = undefined;
+		const outcome = await addPasskey(device(navigator.userAgent), passkeyPassword);
 		adding = false;
 
 		if (outcome.status === 'ok') {
+			passkeyPassword = '';
 			toast.success(t('account.security.passkey_added'));
 			await invalidateAll();
+		} else if (outcome.status === 'failed' && outcome.fields?.current_password) {
+			passkeyPasswordError = outcome.fields.current_password;
 		} else if (outcome.status === 'failed') {
 			toast.error(
 				outcome.code && outcome.code !== 'VALIDATION_FAILED'
@@ -219,14 +225,40 @@
 			<input type="hidden" name="id" value={removing?.id ?? ''} />
 		</form>
 
-		<Button variant="outline" class="h-8 text-xs" disabled={adding} onclick={add}>
-			{#if adding}
-				<Loader2 class="mr-2 h-4 w-4 animate-spin" />
-			{:else}
-				<Plus class="mr-2 h-4 w-4" />
-			{/if}
-			{t('account.security.add_passkey')}
-		</Button>
+		<form
+			class="space-y-4"
+			onsubmit={(event) => {
+				event.preventDefault();
+				add();
+			}}
+		>
+			<div class="space-y-2">
+				<Label for="passkey-password">{t('account.security.passkey_password_label')}</Label>
+				<PasswordInput
+					id="passkey-password"
+					autocomplete="current-password"
+					class="max-w-md"
+					bind:value={passkeyPassword}
+					aria-invalid={passkeyPasswordError ? true : undefined}
+					required
+				/>
+				<p class="text-muted-foreground text-xs">{t('account.security.passkey_password_hint')}</p>
+				<FieldError message={passkeyPasswordError} />
+			</div>
+			<Button
+				type="submit"
+				variant="outline"
+				class="h-8 text-xs"
+				disabled={adding || !passkeyPassword}
+			>
+				{#if adding}
+					<Loader2 class="mr-2 h-4 w-4 animate-spin" />
+				{:else}
+					<Plus class="mr-2 h-4 w-4" />
+				{/if}
+				{t('account.security.add_passkey')}
+			</Button>
+		</form>
 	</section>
 
 	<Separator />

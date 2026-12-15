@@ -17,13 +17,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			{
 				ceremony_id: body.ceremony_id,
 				name: typeof body.name === 'string' ? body.name : null,
-				credential: body.credential
+				credential: body.credential,
+				current_password: typeof body.current_password === 'string' ? body.current_password : ''
 			},
 			locals.accessToken
 		);
 		return json(created.data, { status: 201 });
 	} catch (error) {
-		if (error instanceof ApiError) return json({ code: error.code }, { status: error.status });
+		if (error instanceof ApiError) {
+			return json({ code: error.code, fields: error.fields }, { status: error.status });
+		}
 		throw error;
 	}
 };

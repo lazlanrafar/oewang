@@ -48,6 +48,7 @@ const CODE_TO_KEY: Record<string, TranslationKey> = {
 	DESTINATION_NOT_ALLOWED: 'errors.destination_not_allowed',
 	TRANSFER_AMOUNT_REQUIRED: 'errors.transfer_amount_required',
 	AMOUNT_NOT_POSITIVE: 'errors.amount_not_positive',
+	AMOUNT_TOO_LARGE: 'errors.amount_too_large',
 	FX_RATE_UNAVAILABLE: 'errors.fx_rate_unavailable',
 	STREAM_FAILED: 'errors.stream_failed',
 	AI_UNAVAILABLE: 'errors.ai_unavailable',

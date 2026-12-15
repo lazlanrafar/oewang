@@ -213,7 +213,7 @@ export function startPasskeyRegistration(token?: string) {
 }
 
 export function finishPasskeyRegistration(
-	body: { ceremony_id: string; name: string | null; credential: unknown },
+	body: { ceremony_id: string; name: string | null; credential: unknown; current_password: string },
 	token?: string
 ) {
 	return api<PasskeyItem>({
