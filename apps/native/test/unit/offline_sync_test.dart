@@ -404,6 +404,43 @@ void main() {
     );
   });
 
+  test('MOB-7: an edit the API committed before its answer was lost '
+      'lands on replay, not as a conflict', () async {
+    h.server.seed('wallets', {
+      'id': 'wcash000000000000000000000',
+      'name': 'Cash',
+      'balance': '100',
+      'currency_code': 'IDR',
+    });
+    await h.wallets.list();
+    final t = (await h.transactions.create(
+      draft('wcash000000000000000000000', '30'),
+    )).ok;
+    h.server
+      ..loseNextResponse = true
+      ..afterRequest = () {
+        // The API answers its own scale and offset.
+        final row = h.server.rows['transactions']![t.id]!;
+        row['amount'] = '12.0000';
+        row['date'] = (row['date'] as String).replaceFirst('.000Z', '+00:00');
+        h.server.afterRequest = null;
+      };
+
+    await h.transactions.update(
+      t.id,
+      draft('wcash000000000000000000000', '12'),
+    );
+    await h.sync.drain();
+
+    expect(h.server.log.where((l) => l.startsWith('PATCH')), hasLength(2));
+    expect(h.server.ifMatches.last, isNotNull);
+    expect(await h.queue(), isEmpty);
+    expect(
+      (await h.wallet('wcash000000000000000000000')).balance,
+      Decimal.parse('88'),
+    );
+  });
+
   test('MOB-6: a network error keeps the entry queued, stops the replay, '
       'and the next pass sends in order', () async {
     h.server.seed('wallets', {
