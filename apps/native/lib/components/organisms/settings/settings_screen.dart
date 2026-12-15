@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/section_label.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
 import 'package:oewang/components/molecules/list_row.dart';
+import 'package:oewang/components/molecules/password_dialog.dart';
 import 'package:oewang/components/molecules/tab_header.dart';
 import 'package:oewang/components/organisms/auth/auth_passkey_view_model.dart';
 import 'package:oewang/components/organisms/settings/profile/settings_user_profile_header.dart';
@@ -178,7 +179,14 @@ class _AddPasskeyRow extends ConsumerWidget {
       subtitle: 'Sign in with Face ID or Touch ID',
       onTap: () async {
         if (vm.running) return;
-        final added = await vm.add();
+        // Asked before the ceremony starts: a refused password uses it up.
+        final password = await showPasswordDialog(
+          context,
+          title: 'Add a passkey',
+          confirmLabel: 'Continue',
+        );
+        if (password == null) return;
+        final added = await vm.add(password);
         if (!context.mounted) return;
         final message = added ? 'Passkey added.' : vm.error;
         if (message == null) return;

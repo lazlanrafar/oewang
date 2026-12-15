@@ -61,7 +61,8 @@ class PasskeyViewModel extends ChangeNotifier {
   });
 
   /// True once a passkey for this account is on the device and the API.
-  Future<bool> add() async =>
+  /// Each call starts a fresh ceremony: a refused password uses one up (D142).
+  Future<bool> add(String currentPassword) async =>
       await _run(() async {
         final (:ceremonyId, :options) = _opened(
           await _passkeys.registerStart(),
@@ -69,6 +70,7 @@ class PasskeyViewModel extends ChangeNotifier {
         final finished = await _passkeys.registerFinish(
           ceremonyId,
           await _device.create(options),
+          currentPassword,
         );
         return finished.fold((_) => true, (e) => throw _Refused(e.message));
       }) ??

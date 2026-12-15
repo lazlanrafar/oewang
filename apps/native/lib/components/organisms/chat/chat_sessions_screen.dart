@@ -16,7 +16,7 @@ import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/domain/models/chat.dart';
 
 /// Every conversation, newest activity first. Rename and delete are on a
-/// long press; delete asks first (UI-4).
+/// long press for writers only; delete asks first (UI-4, MOB-5).
 final chatSessionsProvider =
     FutureProvider.autoDispose<List<ChatSessionSummary>>((ref) async {
       final res = await ref.watch(chatRepositoryProvider).listSessions();
@@ -37,6 +37,8 @@ class ChatSessionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sessions = ref.watch(chatSessionsProvider);
+    // Rename and delete need write access; a member gets a 403 (MOB-5).
+    final canWrite = ref.watch(canWriteProvider);
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
@@ -73,7 +75,9 @@ class ChatSessionsScreen extends ConsumerWidget {
                       subtitle: s.lastMessage,
                       value: DateFormat('d MMM').format(s.updatedAt.toLocal()),
                       onTap: () => _open(context, ref, AppRoutes.chatFor(s.id)),
-                      onLongPress: () => _actions(context, ref, s),
+                      onLongPress: canWrite
+                          ? () => _actions(context, ref, s)
+                          : null,
                     );
                   },
                 ),

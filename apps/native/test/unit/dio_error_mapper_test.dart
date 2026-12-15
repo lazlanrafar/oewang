@@ -78,4 +78,12 @@ void main() {
     );
     expect(other.message, 'insufficient role');
   });
+
+  test('an amount past numeric(19,4) reads as plain words', () {
+    final big = mapDioError(
+      _refused('AMOUNT_TOO_LARGE', 'Enter less than 1,000,000,000,000,000.'),
+    );
+    expect(big.code, 'AMOUNT_TOO_LARGE');
+    expect(big.message, 'That amount is too large.');
+  });
 }

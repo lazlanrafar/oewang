@@ -19,6 +19,9 @@ const _shutOut = {
   'QUOTA_STORAGE_EXCEEDED':
       "This workspace's storage is full. Delete files in the vault, or "
       'contact Oewang support to change the plan.',
+  // Not a shut-out, but the API's own words ("Enter less than 1,000,...")
+  // read oddly on a phone keypad.
+  'AMOUNT_TOO_LARGE': 'That amount is too large.',
 };
 
 /// What each plan feature is called in a refusal (`details.feature`).

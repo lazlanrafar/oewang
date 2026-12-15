@@ -38,6 +38,7 @@ class PasskeysRepositoryRemote implements PasskeysRepository {
   Future<Result<void, AppError>> registerFinish(
     String ceremonyId,
     Map<String, dynamic> credential,
+    String currentPassword,
   ) async {
     try {
       await api.post(
@@ -46,6 +47,7 @@ class PasskeysRepositoryRemote implements PasskeysRepository {
           'ceremony_id': ceremonyId,
           'name': null,
           'credential': credential,
+          'current_password': currentPassword,
         },
       );
       return const Success(null);

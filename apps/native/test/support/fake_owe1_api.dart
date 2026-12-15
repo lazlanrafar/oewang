@@ -99,6 +99,7 @@ class FakeOwe1Api implements HttpClientAdapter {
     Object? data, {
     int status = 200,
     String? code,
+    Map<String, String>? fields,
     Map<String, Object?>? meta,
   }) async {
     final sealed = await seal(
@@ -107,7 +108,13 @@ class FakeOwe1Api implements HttpClientAdapter {
       utf8.encode(
         jsonEncode({
           'data': data,
-          'error': code == null ? null : {'code': code, 'message': code},
+          'error': code == null
+              ? null
+              : {
+                  'code': code,
+                  'message': code,
+                  if (fields != null) 'fields': fields,
+                },
           'meta': meta,
         }),
       ),
