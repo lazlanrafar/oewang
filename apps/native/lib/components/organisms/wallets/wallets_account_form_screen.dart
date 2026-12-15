@@ -1,10 +1,13 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
+import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/organisms/settings/currency/settings_currency_picker_screen.dart';
 import 'package:oewang/components/organisms/wallets/wallets_account_form_view_model.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
@@ -23,19 +26,6 @@ final accountFormVmProvider = ChangeNotifierProvider.autoDispose
         editing: editing,
       ),
     );
-
-/// The workspace currency first, then the wallet's own when it differs.
-// shortcut: no other currency is offered (sub-currencies went with their
-// API), so a foreign wallet is made on the web; a picker over
-// `/v1/fx/currencies` would lift that.
-List<CurrencyInfo> _currencyOptionsFrom(List<String> codes) {
-  final options = <CurrencyInfo>[];
-  for (final code in codes.toSet()) {
-    final info = _firstOrNull(CurrencyCatalog.all, (c) => c.code == code);
-    if (info != null) options.add(info);
-  }
-  return options;
-}
 
 /// Returns the first element matching [test], or `null`.
 T? _firstOrNull<T>(Iterable<T> items, bool Function(T) test) {
@@ -62,6 +52,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   static const _labelWidth = 100.0;
 
   late final TextEditingController _nameCtl;
+  final _nameFocus = FocusNode();
+
+  // A new account opens on its first field once, as the transaction form
+  // does; build() re-runs on every change, so this guards it.
+  bool _autoOpened = false;
 
   @override
   void initState() {
@@ -73,6 +68,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   @override
   void dispose() {
     _nameCtl.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -97,10 +93,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final base =
         ref.watch(currentWorkspaceProvider).valueOrNull?.currencyCode ?? '';
     final currency = vm.state.currencyCode ?? base;
-    final currencyOptions = _currencyOptionsFrom([
-      if (base.isNotEmpty) base,
-      ?widget.wallet?.currency,
-    ]);
+    final currencyInfo = _firstOrNull(
+      CurrencyCatalog.all,
+      (c) => c.code == currency,
+    );
+    final currencyLabel = currencyInfo?.displayLabel ?? currency;
 
     return Scaffold(
       // FormDrawerHost keeps the form above the keyboard itself, so a panel
@@ -115,144 +112,154 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       body: SafeArea(
         bottom: false,
         child: FormDrawerHost(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    Input(
-                      context: InputContext.select,
-                      label: 'Group',
+          // Below the host, so this context reaches its panel controller.
+          child: Builder(
+            builder: (context) {
+              // Group -> Name -> Amount, each step opening the next only
+              // while it is still empty, as the transaction form does.
+              void openAmount() {
+                if ((vm.state.balance ?? Decimal.zero) != Decimal.zero) return;
+                openAmountDrawer(
+                  context,
+                  id: 'Amount',
+                  initial: vm.state.balance ?? Decimal.zero,
+                  currency: currency,
+                  onChanged: vm.setBalance,
+                );
+              }
+
+              void focusName() {
+                if (vm.state.name.isNotEmpty) return openAmount();
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _nameFocus.requestFocus();
+                });
+              }
+
+              EntitySelect<WalletGroup> groupEntity() =>
+                  EntitySelect<WalletGroup>(
+                    gridColumns: 3,
+                    value: _firstOrNull(
+                      vm.groupOptions,
+                      (g) => g.id == vm.state.groupId,
+                    ),
+                    items: vm.groupOptions,
+                    labelOf: (g) => g.name,
+                    idOf: (g) => g.id,
+                    onSelected: (g) {
+                      vm.setGroup(g.id);
+                      focusName();
+                    },
+                  );
+
+              // Once the groups are in: a panel opened earlier would keep
+              // its empty grid.
+              if (!_autoOpened && !vm.isEditing && !vm.loadingGroups) {
+                _autoOpened = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  if (vm.groupOptions.isEmpty) return focusName();
+                  groupEntity().open(
+                    context,
+                    id: 'Group',
+                    fallbackTitle: 'Group',
+                  );
+                });
+              }
+
+              return ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  Input(
+                    context: InputContext.select,
+                    label: 'Group',
+                    variant: InputVariant.underline,
+                    labelWidth: _labelWidth,
+                    placeholder: 'Choose a group',
+                    entity: groupEntity(),
+                  ),
+                  FormFieldRow(
+                    label: 'Name',
+                    labelWidth: _labelWidth,
+                    child: Input(
+                      controller: _nameCtl,
+                      focusNode: _nameFocus,
                       variant: InputVariant.underline,
-                      labelWidth: _labelWidth,
-                      placeholder: 'Choose a group',
-                      entity: EntitySelect<WalletGroup>(
-                        gridColumns: 3,
-                        value: _firstOrNull(
-                          vm.groupOptions,
-                          (g) => g.id == vm.state.groupId,
-                        ),
-                        items: vm.groupOptions,
-                        labelOf: (g) => g.name,
-                        idOf: (g) => g.id,
-                        onSelected: (g) => vm.setGroup(g.id),
-                      ),
+                      onChanged: vm.setName,
+                      onSubmitted: (_) => openAmount(),
                     ),
-                    FormFieldRow(
-                      label: 'Name',
-                      labelWidth: _labelWidth,
-                      child: Input(
-                        controller: _nameCtl,
-                        variant: InputVariant.underline,
-                        onChanged: vm.setName,
-                      ),
-                    ),
-                    Input(
-                      context: InputContext.amount,
-                      label: 'Amount',
-                      variant: InputVariant.underline,
-                      labelWidth: _labelWidth,
-                      amount: vm.state.balance,
-                      onAmountChanged: vm.setBalance,
-                      currency: currency,
-                    ),
+                  ),
+                  Input(
+                    context: InputContext.amount,
+                    label: 'Amount',
+                    variant: InputVariant.underline,
+                    labelWidth: _labelWidth,
+                    amount: vm.state.balance,
+                    onAmountChanged: vm.setBalance,
+                    currency: currency,
+                  ),
+                  // Any currency for a new account; the API keeps one with no rate out of
+                  // the totals. An existing account's is shown only: it locks once the
+                  // account has transactions (WAL-6), which this list does not know.
+                  if (vm.isEditing)
                     FormFieldRow(
                       label: 'Currency',
                       labelWidth: _labelWidth,
                       underline: true,
-                      child: _CurrencyPicker(
-                        options: currencyOptions,
-                        selectedCode: currency,
-                        onSelect: vm.setCurrency,
+                      child: Text(
+                        currencyLabel,
+                        style: OewangFonts.sans(
+                          color: context.palette.foreground,
+                          fontSize: OewangFonts.callout,
+                        ),
+                      ),
+                    )
+                  else
+                    Input(
+                      context: InputContext.select,
+                      label: 'Currency',
+                      variant: InputVariant.underline,
+                      labelWidth: _labelWidth,
+                      displayValue: currencyLabel,
+                      onTap: () async {
+                        FormDrawerScope.maybeOf(context)?.close();
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        final picked = await Navigator.of(context)
+                            .push<CurrencyInfo>(
+                              MaterialPageRoute(
+                                builder: (_) => const CurrencyPickerScreen(),
+                              ),
+                            );
+                        if (picked != null) vm.setCurrency(picked.code);
+                      },
+                    ),
+                  if (vm.save.error != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Text(
+                        vm.save.error!.message,
+                        textAlign: TextAlign.center,
+                        style: OewangFonts.sans(color: OewangColors.coral),
                       ),
                     ),
-                    if (vm.save.error != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Text(
-                          vm.save.error!.message,
-                          textAlign: TextAlign.center,
-                          style: OewangFonts.sans(color: OewangColors.coral),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Button(
-                  label: 'Save',
-                  loading: vm.save.running,
-                  onPressed: vm.canSave ? _onSave : null,
-                ),
-              ),
-            ],
+                  // In the form, under the fields, as the transaction form
+                  // has it: not pinned above the keyboard.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                    child: Button(
+                      label: 'Save',
+                      loading: vm.save.running,
+                      onPressed: vm.canSave ? _onSave : null,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Main + sub currency toggle (main selected by default). Flat square chips
-/// in the foreground colour — no rounded corners, no accent red.
-class _CurrencyPicker extends StatelessWidget {
-  const _CurrencyPicker({
-    required this.options,
-    required this.selectedCode,
-    required this.onSelect,
-  });
-  final List<CurrencyInfo> options;
-  final String selectedCode;
-  final void Function(String code) onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Row(
-      children: [
-        for (final c in options)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                FormDrawerScope.maybeOf(context)?.close();
-                onSelect(c.code);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: selectedCode == c.code
-                      ? palette.foreground.withValues(alpha: 0.06)
-                      : null,
-                  border: Border.all(
-                    color: selectedCode == c.code
-                        ? palette.foreground
-                        : palette.border,
-                  ),
-                ),
-                child: Text(
-                  c.code,
-                  style: OewangFonts.sans(
-                    color: palette.foreground,
-                    fontSize: OewangFonts.footnote,
-                    fontWeight: selectedCode == c.code
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

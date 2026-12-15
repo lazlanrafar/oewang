@@ -76,11 +76,15 @@ class DebtFormViewModel extends ChangeNotifier {
 
   DebtFormState _state = const DebtFormState();
   List<Contact> _contactOptions = const [];
+  late bool _loadingContacts = !isEditing;
 
   late final Command<void, void> save;
 
   DebtFormState get state => _state;
   List<Contact> get contactOptions => _contactOptions;
+
+  /// True until a new debt's contacts are in; editing loads none.
+  bool get loadingContacts => _loadingContacts;
   bool get canSave => _state.isValid && !save.running;
 
   void setType(DebtType type) {
@@ -150,6 +154,7 @@ class DebtFormViewModel extends ChangeNotifier {
   Future<void> _loadContacts() async {
     final res = await _contacts.list();
     res.fold((cs) => _contactOptions = cs, (_) => _contactOptions = const []);
+    _loadingContacts = false;
     notifyListeners();
   }
 
