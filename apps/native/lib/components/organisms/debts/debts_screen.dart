@@ -495,8 +495,14 @@ class PayDebtScreen extends ConsumerWidget {
     final palette = context.palette;
     final walletAmount = vm.walletAmount;
     return Scaffold(
+      // FormDrawerHost keeps the form above the keyboard itself, so a panel
+      // that replaces the keyboard lands at the bottom at once.
+      resizeToAvoidBottomInset: false,
       appBar: const PageAppBar(title: 'Record payment', backLabel: 'Debts'),
+      // The host keeps the form clear of the home indicator itself, so an
+      // open panel runs to the screen's edge.
       body: SafeArea(
+        bottom: false,
         child: FormDrawerHost(
           child: Column(
             children: [
