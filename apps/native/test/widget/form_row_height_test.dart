@@ -33,6 +33,26 @@ void main() {
                       onSelected: (_) {},
                     ),
                   ),
+                  // A select row with a trailing button (the debt form's
+                  // Contact, with "New"), whose 48pt minimum used to grow it.
+                  Input(
+                    key: const Key('trailing'),
+                    context: InputContext.select,
+                    label: 'Contact',
+                    variant: InputVariant.underline,
+                    placeholder: 'Choose',
+                    trailing: TextButton(
+                      onPressed: () {},
+                      child: const Text('New'),
+                    ),
+                    entity: EntitySelect<String>(
+                      value: null,
+                      items: const ['Budi'],
+                      labelOf: (s) => s,
+                      idOf: (s) => s,
+                      onSelected: (_) {},
+                    ),
+                  ),
                   // A text row (Name, Note).
                   const FormFieldRow(
                     key: Key('text'),
@@ -69,7 +89,7 @@ void main() {
       ),
     );
 
-    for (final key in ['select', 'text', 'amount', 'chips']) {
+    for (final key in ['select', 'trailing', 'text', 'amount', 'chips']) {
       expect(
         tester.getSize(find.byKey(Key(key))).height,
         FormFieldRow.minRowHeight,

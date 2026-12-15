@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/bases/input_base_drawer_host.dart';
+import 'package:oewang/components/atoms/inputs/bases/input_base_field_row.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/confirm_dialog.dart';
@@ -547,10 +548,9 @@ class PayDebtScreen extends ConsumerWidget {
                       ),
                     ),
                     if (vm.needsRate)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      FormFieldRow(
+                        label: 'Rate',
                         child: Input(
-                          label: 'Rate',
                           hintText:
                               '1 ${debt.currency} in ${vm.wallet!.currency}',
                           controller: vm.rateField,
