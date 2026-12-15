@@ -7,7 +7,9 @@ use sqlx::PgPool;
 
 use crate::audit::{log, snapshot, Actor};
 
-pub const KINDS: [&str; 3] = ["bug", "feature", "other"];
+/// `report` flags an AI answer from the chat (FB-2): the message carries the
+/// reason and the session and message ids.
+pub const KINDS: [&str; 4] = ["bug", "feature", "other", "report"];
 pub const MAX_MESSAGE_CHARS: usize = 5000;
 
 pub async fn send(
@@ -19,7 +21,7 @@ pub async fn send(
     if !KINDS.contains(&kind) {
         return Err(AppError::validation([(
             "type",
-            "Use bug, feature or other.",
+            "Use bug, feature, other or report.",
         )]));
     }
     let message = message.trim();

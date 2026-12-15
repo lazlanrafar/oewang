@@ -220,6 +220,31 @@ pub async fn set_profile_picture(
     .map(|_| ())
 }
 
+/// Overwrite what identified the person and mark the row deleted (AUTH-15,
+/// D140). `false` when there is no live row, as after a second attempt.
+pub async fn anonymize_user(
+    executor: impl PgExecutor<'_>,
+    user_id: &str,
+    email: &str,
+    name: &str,
+    password_hash: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query!(
+        r#"UPDATE users
+           SET email = $2, name = $3, password_hash = $4, profile_picture = NULL,
+               income_color = NULL, expense_color = NULL,
+               deleted_at = now(), updated_at = now()
+           WHERE id = $1 AND deleted_at IS NULL"#,
+        user_id,
+        email,
+        name,
+        password_hash
+    )
+    .execute(executor)
+    .await
+    .map(|result| result.rows_affected() == 1)
+}
+
 /// How many live workspaces this user owns (WS-6).
 pub async fn count_owned_workspaces(
     executor: impl PgExecutor<'_>,
@@ -633,22 +658,34 @@ pub async fn soft_delete_membership(
     .map(|result| result.rows_affected())
 }
 
-/// Whether an operator has shut this user, or this workspace, out
-/// (CSL-5, CSL-7): `(user disabled, workspace suspended)`. An unknown user
-/// reads as not disabled; the token check that follows catches it.
+/// Whether this user, or this workspace, is shut out: an operator disabled
+/// the user or suspended the workspace (CSL-5, CSL-7), or the user deleted
+/// their account (AUTH-15). An unknown user reads as neither; the token
+/// check that follows catches it.
+pub struct AccessState {
+    pub disabled: bool,
+    pub deleted: bool,
+    pub suspended: bool,
+}
+
 pub async fn access_state(
     executor: impl PgExecutor<'_>,
     user_id: &str,
     workspace_id: Option<&str>,
-) -> Result<(bool, bool), sqlx::Error> {
+) -> Result<AccessState, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT
              EXISTS (SELECT 1 FROM users WHERE id = $1 AND disabled_at IS NOT NULL) AS "disabled!",
+             EXISTS (SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NOT NULL) AS "deleted!",
              EXISTS (SELECT 1 FROM workspaces WHERE id = $2 AND suspended_at IS NOT NULL) AS "suspended!""#,
         user_id,
         workspace_id
     )
     .fetch_one(executor)
     .await?;
-    Ok((row.disabled, row.suspended))
+    Ok(AccessState {
+        disabled: row.disabled,
+        deleted: row.deleted,
+        suspended: row.suspended,
+    })
 }

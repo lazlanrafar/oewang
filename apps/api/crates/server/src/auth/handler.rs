@@ -16,7 +16,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 
 use crate::{
     auth::{
-        account,
+        account, deletion,
         extractor::{Auth, AuthUser},
         service::{self, SessionContext},
     },
@@ -141,6 +141,20 @@ pub struct AvatarView {
 #[derive(Debug, Serialize)]
 pub struct AvatarVersion {
     pub profile_picture: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DeletionPlan {
+    pub workspaces: Vec<deletion::SharedWorkspace>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DeleteAccountRequest {
+    /// Missing reads as wrong, so the answer names the confirmation.
+    #[serde(default)]
+    pub confirm: String,
+    #[serde(default)]
+    pub workspaces: Vec<deletion::Decision>,
 }
 
 #[derive(Debug, Serialize)]
@@ -403,6 +417,43 @@ pub async fn delete_avatar(
         .await
         .map(|_| StatusCode::NO_CONTENT)
         .map_err(|error| ApiError::new(error, request_id.0))
+}
+
+/// The shared workspaces the caller owns, each needing a decision before
+/// the account can be deleted (AUTH-15).
+pub async fn deletion_plan(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    request_id: RequestId,
+) -> std::result::Result<Json<Envelope<DeletionPlan>>, ApiError> {
+    deletion::shared_workspaces(&state.db, &auth.user_id)
+        .await
+        .map(|workspaces| {
+            Json(Envelope::data(
+                DeletionPlan { workspaces },
+                request_id.0.clone(),
+            ))
+        })
+        .map_err(|error| ApiError::new(error, request_id.0))
+}
+
+/// Delete the caller's account at once (AUTH-15, D140).
+pub async fn delete_account(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    request_id: RequestId,
+    Json(body): Json<DeleteAccountRequest>,
+) -> std::result::Result<StatusCode, ApiError> {
+    deletion::delete_account(
+        &state.db,
+        &state.files,
+        &auth.user_id,
+        &body.confirm,
+        &body.workspaces,
+    )
+    .await
+    .map(|_| StatusCode::NO_CONTENT)
+    .map_err(|error| ApiError::new(error, request_id.0))
 }
 
 pub async fn switch_workspace(

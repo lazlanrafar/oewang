@@ -73,6 +73,21 @@ pub async fn soft_delete_for_user(
     .await
 }
 
+/// Retire every token a person holds, as deleting the account does.
+pub async fn soft_delete_all_for_user(
+    executor: impl PgExecutor<'_>,
+    user_id: &str,
+) -> Result<u64, sqlx::Error> {
+    sqlx::query!(
+        r#"UPDATE device_tokens SET deleted_at = now(), updated_at = now()
+           WHERE user_id = $1 AND deleted_at IS NULL"#,
+        user_id
+    )
+    .execute(executor)
+    .await
+    .map(|result| result.rows_affected())
+}
+
 /// Retire a token FCM reported dead. By id, because the sender only holds
 /// the devices it was handed.
 pub async fn soft_delete_device(

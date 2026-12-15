@@ -69,3 +69,26 @@ async fn should_refuse_an_empty_long_or_unknown_feedback(pool: PgPool) {
         );
     }
 }
+
+/// FB-2: a report on an AI answer is one more type, stored as it was sent.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_store_a_report_on_an_ai_answer(pool: PgPool) {
+    fixture(&pool).await;
+    let actor = Actor::web(WORKSPACE, USER);
+
+    let row = service::send(
+        &pool,
+        actor,
+        "report",
+        "Wrong total. session ses_1, message msg_2",
+    )
+    .await
+    .unwrap();
+
+    let kind: String = sqlx::query_scalar("SELECT type FROM feedback WHERE id = $1")
+        .bind(&row.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kind, "report");
+}

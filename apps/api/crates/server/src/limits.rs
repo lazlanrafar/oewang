@@ -240,6 +240,8 @@ fn is_credential_route(path: &str) -> bool {
             | "/v1/auth/passkey/sign-in/start"
             | "/v1/auth/passkey/sign-in/finish"
             | "/v1/workspaces/accept-invite"
+            // Not guessable, but irreversible: the same tight budget.
+            | "/v1/auth/me/delete"
     )
 }
 

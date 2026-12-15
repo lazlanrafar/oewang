@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE device_tokens SET deleted_at = now(), updated_at = now()\n           WHERE user_id = $1 AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4699a5d41adb5a1393f052ee69a52194650d2ee28ed0e439e2c55ef3f3ff779d"
+}
