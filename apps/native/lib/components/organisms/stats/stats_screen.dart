@@ -402,17 +402,22 @@ class _ModeToggle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
+        // Keeps the underlines level when one label shrinks.
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: GestureDetector(
               onTap: () => onChanged(true),
               child: Column(
                 children: [
-                  Text(
-                    incomeMode ? 'Income ${totalMoney.format()}' : 'Income',
-                    style: OewangFonts.sans(
-                      color: incomeMode ? tx.income : palette.mutedForeground,
-                      fontWeight: FontWeight.w500,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      incomeMode ? 'Income ${totalMoney.format()}' : 'Income',
+                      style: OewangFonts.sans(
+                        color: incomeMode ? tx.income : palette.mutedForeground,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -429,11 +434,16 @@ class _ModeToggle extends StatelessWidget {
               onTap: () => onChanged(false),
               child: Column(
                 children: [
-                  Text(
-                    incomeMode ? 'Exp.' : 'Exp. ${totalMoney.format()}',
-                    style: OewangFonts.sans(
-                      color: incomeMode ? palette.mutedForeground : tx.expense,
-                      fontWeight: FontWeight.w500,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      incomeMode ? 'Exp.' : 'Exp. ${totalMoney.format()}',
+                      style: OewangFonts.sans(
+                        color: incomeMode
+                            ? palette.mutedForeground
+                            : tx.expense,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),

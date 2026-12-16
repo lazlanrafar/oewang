@@ -65,9 +65,7 @@ void main() {
     expect(find.byType(TextButton), findsOneWidget); // only the opener
   });
 
-  testWidgets('Android: Material dialog with the filled input', (
-    tester,
-  ) async {
+  testWidgets('Android: Material dialog with the filled input', (tester) async {
     final result = await _open(tester, TargetPlatform.android);
     expect(result, ' secret ');
   });

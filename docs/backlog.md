@@ -1148,3 +1148,12 @@ Requirements: AUTH-15, FB-2
 - [ ] Web: delete the account from Account, report an answer in the chat
 - [ ] Mobile: delete the account, report an answer in the chat
 - [ ] Verify in browser
+
+### US-091: Notification settings and the daily reminder
+Requirements: PUSH-6, PUSH-7
+
+- [x] `device_tokens.muted`, sent with the registration and honoured by every push (D143, Rust tests)
+- [x] Settings, Notifications: three push switches, the daily reminder and its time, on at 19:00 by default
+- [x] `FCM_SERVICE_ACCOUNT_JSON` set in production
+- [ ] APNs key `Q74S3NSUA5` uploaded to Firebase for `com.oewang.app` (production only, so a build run from Xcode gets no push)
+- [ ] Verify the reminder and a push on a real iPhone

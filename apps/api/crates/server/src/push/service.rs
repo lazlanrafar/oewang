@@ -35,18 +35,26 @@ const MAX_TOKEN_CHARS: usize = 4096;
 
 pub const PLATFORMS: [&str; 2] = ["ios", "android"];
 
+/// The kinds of push a device can mute (PUSH-6). Also in the table's check.
+const RECEIPTS: &str = "receipts";
+const BUDGETS: &str = "budgets";
+const INVITATIONS: &str = "invitations";
+const KINDS: [&str; 3] = [RECEIPTS, BUDGETS, INVITATIONS];
+
 /// The thresholds announced, in order. Reaching the limit is announced at
 /// exactly 100%, where the budget page starts calling it spent.
 const THRESHOLDS: [i64; 2] = [WARNING_PERCENT, OVER_PERCENT];
 
 // ------------------------------------------------------------------ devices
 
-/// Register the caller's device, or move a live token to them (PUSH-1).
+/// Register the caller's device, or move a live token to them (PUSH-1), with
+/// the kinds of push switched off on it (PUSH-6).
 pub async fn register(
     pool: &PgPool,
     actor: Actor<'_>,
     token: &str,
     platform: &str,
+    muted: &[String],
 ) -> Result<DeviceRow> {
     let token = token.trim();
     if token.is_empty() || token.len() > MAX_TOKEN_CHARS {
@@ -54,6 +62,12 @@ pub async fn register(
     }
     if !PLATFORMS.contains(&platform) {
         return Err(AppError::validation([("platform", "Use ios or android.")]));
+    }
+    if !muted.iter().all(|kind| KINDS.contains(&kind.as_str())) {
+        return Err(AppError::validation([(
+            "muted",
+            "Use receipts, budgets or invitations.",
+        )]));
     }
 
     let mut tx = pool.begin().await.map_err(internal)?;
@@ -63,6 +77,7 @@ pub async fn register(
         actor.user_id,
         platform,
         token,
+        muted,
     )
     .await
     .map_err(internal)?;
@@ -108,22 +123,28 @@ pub async fn remove(pool: &PgPool, actor: Actor<'_>, token: &str) -> Result<()> 
 // ----------------------------------------------------------------- sending
 
 /// Push to every live device of one person, after the caller's commit.
-pub async fn notify_user(pool: &PgPool, user_id: &str, message: PushMessage) {
+pub async fn notify_user(pool: &PgPool, user_id: &str, kind: &'static str, message: PushMessage) {
     let Some(sender) = super::sender() else {
         return;
     };
     let (pool, user_id) = (pool.clone(), user_id.to_string());
-    super::dispatch(async move { to_user(&pool, sender.as_ref(), &user_id, &message).await }).await;
+    super::dispatch(async move { to_user(&pool, sender.as_ref(), &user_id, kind, &message).await })
+        .await;
 }
 
 /// Push to every live device of every member of a workspace.
-pub async fn notify_workspace_members(pool: &PgPool, workspace_id: &str, message: PushMessage) {
+pub async fn notify_workspace_members(
+    pool: &PgPool,
+    workspace_id: &str,
+    kind: &'static str,
+    message: PushMessage,
+) {
     let Some(sender) = super::sender() else {
         return;
     };
     let (pool, workspace_id) = (pool.clone(), workspace_id.to_string());
     super::dispatch(async move {
-        match repo::targets_for_workspace(&pool, &workspace_id).await {
+        match repo::targets_for_workspace(&pool, &workspace_id, kind).await {
             Ok(devices) => deliver(&pool, sender.as_ref(), devices, &message).await,
             Err(error) => tracing::warn!(%error, "push devices not read"),
         }
@@ -131,8 +152,14 @@ pub async fn notify_workspace_members(pool: &PgPool, workspace_id: &str, message
     .await;
 }
 
-async fn to_user(pool: &PgPool, sender: &dyn PushSender, user_id: &str, message: &PushMessage) {
-    match repo::targets_for_user(pool, user_id).await {
+async fn to_user(
+    pool: &PgPool,
+    sender: &dyn PushSender,
+    user_id: &str,
+    kind: &str,
+    message: &PushMessage,
+) {
+    match repo::targets_for_user(pool, user_id, kind).await {
         Ok(devices) => deliver(pool, sender, devices, message).await,
         Err(error) => tracing::warn!(%error, "push devices not read"),
     }
@@ -183,7 +210,7 @@ pub async fn receipt_finished(pool: &PgPool, job: &ReceiptJobRow, transaction_id
             route: format!("/vault?file={}", job.vault_file_id),
         },
     };
-    notify_user(pool, &job.user_id, message).await;
+    notify_user(pool, &job.user_id, RECEIPTS, message).await;
 }
 
 /// A statement import has finished (PUSH-2). `imported` is `None` when it
@@ -204,7 +231,7 @@ pub async fn import_finished(pool: &PgPool, user_id: &str, imported: Option<i32>
             route: "/transactions".into(),
         },
     };
-    notify_user(pool, user_id, message).await;
+    notify_user(pool, user_id, RECEIPTS, message).await;
 }
 
 /// After transactions dated `dates` were written: announce each budget in
@@ -264,8 +291,13 @@ async fn check_month(pool: &PgPool, workspace_id: &str, month: Month) -> Result<
         }
 
         if let Some(threshold) = announce {
-            notify_workspace_members(pool, workspace_id, budget_message(line, month, threshold))
-                .await;
+            notify_workspace_members(
+                pool,
+                workspace_id,
+                BUDGETS,
+                budget_message(line, month, threshold),
+            )
+            .await;
         }
     }
     Ok(())
@@ -316,7 +348,7 @@ pub async fn invited(pool: &PgPool, workspace_id: &str, email: &str) {
                     ),
                     route: "/workspaces".into(),
                 };
-                to_user(&pool, sender.as_ref(), &user_id, &message).await;
+                to_user(&pool, sender.as_ref(), &user_id, INVITATIONS, &message).await;
             }
             // No account at that address: the email is the whole invitation.
             Ok(None) => {}

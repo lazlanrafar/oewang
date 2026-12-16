@@ -88,6 +88,15 @@ class _NoPush implements PushMessaging {
   Stream<String?> get tapped => const Stream.empty();
   @override
   Future<String?> launchedFrom() async => null;
+  @override
+  Future<void> scheduleDaily({
+    required int minute,
+    required String title,
+    required String body,
+    required String route,
+  }) async {}
+  @override
+  Future<void> cancelDaily() async {}
 }
 
 T _ok<T>(Result<T, AppError> r) => switch (r) {
@@ -421,7 +430,7 @@ void main() {
     await snap(tester, '01-accounts-before');
 
     // 2. Account group: create, then rename (`/v1/wallet-groups`).
-    await openMore(tester, 'Accounts Setting');
+    await openMore(tester, 'Accounts');
     await waitFor(tester, find.text('Account Group'));
     await tester.tap(find.text('Account Group'));
     await waitFor(tester, find.byType(AccountGroupScreen));
@@ -532,7 +541,7 @@ void main() {
 
     // 4. Include in totals: untick the account, the totals drop by its
     // balance; tick it again, they come back.
-    await openMore(tester, 'Accounts Setting');
+    await openMore(tester, 'Accounts');
     await waitFor(tester, find.text('Include in totals'));
     await tester.tap(find.text('Include in totals'));
     await waitFor(tester, find.byType(IncludeInTotalsScreen));
@@ -555,7 +564,7 @@ void main() {
     await tab(tester, 'Accounts');
     await waitFor(tester, walletsTotal(totalExcluded));
     await snap(tester, '07-accounts-excluded');
-    await openMore(tester, 'Accounts Setting');
+    await openMore(tester, 'Accounts');
     await waitFor(tester, find.text('Include in totals'));
     await tester.tap(find.text('Include in totals'));
     await waitFor(tester, find.byType(IncludeInTotalsScreen));
@@ -606,15 +615,15 @@ void main() {
       );
     }
 
-    await category('Expenses Category Setting', expenseCat, expenseCatRenamed);
+    await category('Expense Categories', expenseCat, expenseCatRenamed);
     await snap(tester, '08-expense-category');
     await back(tester, 'Settings');
-    await category('Income Category Setting', incomeCat, incomeCatRenamed);
+    await category('Income Categories', incomeCat, incomeCatRenamed);
     await snap(tester, '09-income-category');
     await back(tester, 'Settings');
 
     // 6. Budget of 200.000 for the new expense category.
-    await openMore(tester, 'Budget Setting');
+    await openMore(tester, 'Budget');
     await waitFor(tester, find.byType(BudgetSettingScreen));
     await tester.pump(const Duration(seconds: 1)); // empty state or the list
     final createBudget = inScreen(
@@ -724,7 +733,7 @@ void main() {
     await snap(tester, '14-stats');
 
     // Budget Setting lists the same figures.
-    await openMore(tester, 'Budget Setting');
+    await openMore(tester, 'Budget');
     final budgetRow = find.ancestor(
       of: find.text(expenseCatRenamed),
       matching: find.byType(InkWell),
@@ -866,7 +875,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(AccountFormScreen), findsNothing);
     await snap(tester, '21-viewer-accounts');
-    await openMore(tester, 'Budget Setting');
+    await openMore(tester, 'Budget');
     await waitFor(tester, find.byType(BudgetSettingScreen));
     await tester.pump(const Duration(seconds: 1));
     expect(

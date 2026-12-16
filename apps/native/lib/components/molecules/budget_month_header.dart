@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:oewang/components/atoms/money_text.dart';
-import 'package:oewang/core/format/amount_format.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -59,15 +58,24 @@ class BudgetMonthHeader extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    MoneyText(
-                      amount: remaining,
-                      color: palette.foreground,
-                      fontSize: OewangFonts.displayLarge,
+                    // Shrinks to one line: wrapping split "-Rp" from a long
+                    // amount.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: MoneyText(
+                        amount: remaining,
+                        color: palette.foreground,
+                        fontSize: OewangFonts.displayLarge,
+                      ),
                     ),
                   ],
                 ),
               ),
-              ?trailing,
+              if (trailing case final trailing?) ...[
+                const SizedBox(width: 12),
+                trailing,
+              ],
             ],
           ),
           const SizedBox(height: 20),
@@ -79,27 +87,25 @@ class BudgetMonthHeader extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Row(
+            spacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  AmountFormat.number(totals.totalBudget.amount, decimals: 2),
-                  style: OewangFonts.currency(color: palette.foreground),
+              for (final (money, color, alignment) in [
+                (totals.totalBudget, palette.foreground, Alignment.centerLeft),
+                (totals.totalSpent, OewangColors.blue, Alignment.center),
+                (remaining, palette.foreground, Alignment.centerRight),
+              ])
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: alignment,
+                    child: MoneyText(
+                      amount: money,
+                      color: color,
+                      fontSize: OewangFonts.body,
+                      showSymbol: false,
+                    ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Text(
-                  AmountFormat.number(totals.totalSpent.amount, decimals: 2),
-                  textAlign: TextAlign.center,
-                  style: OewangFonts.currency(color: OewangColors.blue),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  AmountFormat.number(remaining.amount, decimals: 2),
-                  textAlign: TextAlign.right,
-                  style: OewangFonts.currency(color: palette.foreground),
-                ),
-              ),
             ],
           ),
         ],
@@ -192,10 +198,13 @@ class BudgetBar extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(
-          width: 44,
+        // Grows past 44pt when far over budget ("12359%").
+        Container(
+          constraints: const BoxConstraints(minWidth: 44),
+          padding: const EdgeInsets.only(left: 8),
           child: Text(
             '$percent%',
+            maxLines: 1,
             textAlign: TextAlign.right,
             style: OewangFonts.sans(color: palette.foreground),
           ),

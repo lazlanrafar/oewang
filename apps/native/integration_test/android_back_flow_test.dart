@@ -53,6 +53,15 @@ class _NoPush implements PushMessaging {
   Stream<String?> get tapped => const Stream.empty();
   @override
   Future<String?> launchedFrom() async => null;
+  @override
+  Future<void> scheduleDaily({
+    required int minute,
+    required String title,
+    required String body,
+    required String route,
+  }) async {}
+  @override
+  Future<void> cancelDaily() async {}
 }
 
 void main() {

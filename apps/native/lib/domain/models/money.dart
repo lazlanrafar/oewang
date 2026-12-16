@@ -33,10 +33,11 @@ class Money extends Equatable {
 
   /// Locale-aware string ("Rp 1.952.500,00" for IDR + id_ID). A negative
   /// amount puts the sign before the symbol ("-Rp 1.000,00"), as the old
-  /// `NumberFormat.currency` did.
-  String format({String locale = 'id_ID'}) {
+  /// `NumberFormat.currency` did. [symbol] false leaves the currency out.
+  String format({String locale = 'id_ID', bool symbol = true}) {
     final body = AmountFormat.number(amount.abs(), locale: locale, decimals: 2);
-    return '${isNegative ? '-' : ''}${AmountFormat.symbolFor(currency)}$body';
+    final prefix = symbol ? AmountFormat.symbolFor(currency) : '';
+    return '${isNegative ? '-' : ''}$prefix$body';
   }
 
   @override
