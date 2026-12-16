@@ -30,5 +30,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('Total'), findsOneWidget);
+    // No currency symbol, and the sign stays.
+    expect(find.text('-8.623.190.000,00'), findsOneWidget);
   });
 }

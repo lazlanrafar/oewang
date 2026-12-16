@@ -8,8 +8,9 @@ import 'package:oewang/domain/models/money.dart';
 typedef TotalsCell = ({String label, Money? amount, Color color});
 
 /// Money Manager's totals line (Income / Exp. / Total, Assets /
-/// Liabilities / Total, Owed / Owe / Net): equal columns, no dividers, and
-/// an amount that shrinks to fit its column rather than wrapping.
+/// Liabilities / Total, Owed / Owe / Net): equal columns, no dividers, no
+/// currency symbol (totals are always in the workspace currency), and an
+/// amount that shrinks to fit its column rather than wrapping.
 class TotalsRow extends StatelessWidget {
   const TotalsRow({required this.cells, super.key});
 
@@ -44,7 +45,11 @@ class TotalsRow extends StatelessWidget {
                               color: palette.mutedForeground,
                             ),
                           )
-                        : MoneyText(amount: c.amount!, color: c.color),
+                        : MoneyText(
+                            amount: c.amount!,
+                            color: c.color,
+                            showSymbol: false,
+                          ),
                   ),
                 ],
               ),

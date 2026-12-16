@@ -13,6 +13,7 @@ class MoneyText extends StatelessWidget {
     this.fontSize = OewangFonts.callout,
     this.fontWeight = FontWeight.w400,
     this.textAlign,
+    this.showSymbol = true,
     super.key,
   });
 
@@ -22,11 +23,14 @@ class MoneyText extends StatelessWidget {
   final FontWeight fontWeight;
   final TextAlign? textAlign;
 
+  /// False where the currency is plain from the context (the totals row).
+  final bool showSymbol;
+
   @override
   Widget build(BuildContext context) {
     final resolved = color ?? context.palette.foreground;
     return Text(
-      amount.format(),
+      amount.format(symbol: showSymbol),
       textAlign: textAlign,
       style: OewangFonts.currency(
         color: resolved,
