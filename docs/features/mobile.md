@@ -109,6 +109,8 @@ Public keys are not secrets. The FCM config files (`google-services.json`, `Goog
 
 Dropped from the old app with their API: sub-currencies, the separate transaction settings screen, Google and Apple sign-in (OAuth is a non-goal, so the email form shows without the old "Show other options" step), three locales (D15).
 
+Settings is grouped by what a row acts on, most used first: Money (accounts, categories, budget), Tools (chat, vault, Telegram), Workspace (members, main currency), Your account (style, passkey), Support, then Log out. A row is named as the screen it opens, without "Setting". Delete Account sits apart at the very end and is the only red row (`ListRow(destructive: true)`): red means it cannot be undone, so Log out stays neutral.
+
 Settings shows no placeholder rows: the old app's Repeat, Copy-Paste, Backup, Passcode, Alarm, Application Icon and Language rows, and the summary tab's Export to Excel card, only said "coming soon". They are gone rather than greyed out, because store review rejects features that do nothing (Apple guideline 2.1). One comes back with the screen that does its job.
 
 What the transaction screens read, and where they differ from the old app:

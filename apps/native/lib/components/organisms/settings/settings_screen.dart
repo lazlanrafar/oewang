@@ -40,7 +40,29 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     const UserProfileHeader(),
                     const WorkspaceCard(),
-                    const SectionLabel('Assistant'),
+                    const SectionLabel('Money'),
+                    ListRow(
+                      icon: CupertinoIcons.creditcard,
+                      title: 'Accounts',
+                      subtitle: 'Groups, accounts, include in totals',
+                      onTap: () => context.push(AppRoutes.accountsSettings),
+                    ),
+                    ListRow(
+                      icon: CupertinoIcons.minus_circle,
+                      title: 'Expense Categories',
+                      onTap: () => context.push(AppRoutes.categoriesExpense),
+                    ),
+                    ListRow(
+                      icon: CupertinoIcons.add_circled,
+                      title: 'Income Categories',
+                      onTap: () => context.push(AppRoutes.categoriesIncome),
+                    ),
+                    ListRow(
+                      icon: CupertinoIcons.chart_pie,
+                      title: 'Budget',
+                      onTap: () => context.push(AppRoutes.budgetSettings),
+                    ),
+                    const SectionLabel('Tools'),
                     ListRow(
                       icon: CupertinoIcons.chat_bubble,
                       title: 'Chat',
@@ -52,34 +74,21 @@ class SettingsScreen extends ConsumerWidget {
                       subtitle: 'Receipts, statements and attachments',
                       onTap: () => context.push(AppRoutes.vault),
                     ),
-                    const SectionLabel('Category/Accounts'),
                     ListRow(
-                      icon: CupertinoIcons.add_circled,
-                      title: 'Income Category Setting',
-                      onTap: () => context.push(AppRoutes.categoriesIncome),
+                      icon: CupertinoIcons.paperplane,
+                      title: 'Telegram',
+                      onTap: () => context.push(AppRoutes.telegram),
                     ),
+                    const SectionLabel('Workspace'),
                     ListRow(
-                      icon: CupertinoIcons.minus_circle,
-                      title: 'Expenses Category Setting',
-                      onTap: () => context.push(AppRoutes.categoriesExpense),
+                      icon: CupertinoIcons.person_3,
+                      title: 'Members',
+                      onTap: () => context.push(AppRoutes.members),
                     ),
-                    ListRow(
-                      icon: CupertinoIcons.creditcard,
-                      title: 'Accounts Setting',
-                      subtitle:
-                          'Account Group, Accounts, Include in totals, Transfer',
-                      onTap: () => context.push(AppRoutes.accountsSettings),
-                    ),
-                    ListRow(
-                      icon: CupertinoIcons.chart_pie,
-                      title: 'Budget Setting',
-                      onTap: () => context.push(AppRoutes.budgetSettings),
-                    ),
-                    const SectionLabel('Settings'),
                     ListRow(
                       icon: CupertinoIcons.money_dollar_circle,
-                      title: 'Main Currency Setting',
-                      subtitle: _currencyLabel(
+                      title: 'Main Currency',
+                      value: _currencyLabel(
                         ref
                             .watch(currentWorkspaceProvider)
                             .valueOrNull
@@ -87,34 +96,32 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       onTap: () => context.push(AppRoutes.mainCurrency),
                     ),
-                    ListRow(
-                      icon: CupertinoIcons.person_3,
-                      title: 'Members',
-                      onTap: () => context.push(AppRoutes.members),
-                    ),
+                    const SectionLabel('Your account'),
                     ListRow(
                       icon: CupertinoIcons.paintbrush,
                       title: 'Style',
                       onTap: () => context.push(AppRoutes.style),
                     ),
-                    ListRow(
-                      icon: CupertinoIcons.paperplane,
-                      title: 'Telegram',
-                      onTap: () => context.push(AppRoutes.telegram),
-                    ),
                     const _AddPasskeyRow(),
-                    ListRow(
-                      icon: CupertinoIcons.shield,
-                      title: 'Privacy Policy',
-                      onTap: () async => launchUrl(
-                        Uri.parse(privacyPolicyUrl),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                    ),
+                    const SectionLabel('Support'),
                     ListRow(
                       icon: CupertinoIcons.chat_bubble_text,
                       title: 'Send Feedback',
                       onTap: () => context.push(AppRoutes.feedbackForm),
+                    ),
+                    ListRow(
+                      icon: CupertinoIcons.doc_text,
+                      title: 'Privacy Policy',
+                      trailing: Icon(
+                        CupertinoIcons.arrow_up_right,
+                        size: 16,
+                        color: palette.mutedForeground,
+                      ),
+                      trailingLabel: 'Opens in the browser',
+                      onTap: () async => launchUrl(
+                        Uri.parse(privacyPolicyUrl),
+                        mode: LaunchMode.externalApplication,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     ListRow(
@@ -122,9 +129,12 @@ class SettingsScreen extends ConsumerWidget {
                       title: 'Log out',
                       onTap: () async => _confirmLogout(context, ref),
                     ),
+                    // Set apart, and the only red row: it cannot be undone.
+                    const SizedBox(height: 24),
                     ListRow(
-                      icon: CupertinoIcons.trash_fill,
+                      icon: CupertinoIcons.trash,
                       title: 'Delete Account',
+                      destructive: true,
                       onTap: () => context.push(AppRoutes.deleteAccount),
                     ),
                     const SizedBox(height: 24),
@@ -138,11 +148,11 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  /// "IDR(Rp)", as the old row read.
+  /// "IDR (Rp)".
   static String? _currencyLabel(String? code) {
     if (code == null || code.isEmpty) return null;
     final info = CurrencyCatalog.all.where((c) => c.code == code).firstOrNull;
-    return info == null ? code : '$code(${info.symbol})';
+    return info == null ? code : '$code (${info.symbol})';
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {

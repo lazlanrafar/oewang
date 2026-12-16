@@ -97,7 +97,7 @@ class _MainCurrencyScreenState extends ConsumerState<MainCurrencyScreen> {
 
     return Scaffold(
       appBar: PageAppBar(
-        title: 'Main Currency Setting',
+        title: 'Main Currency',
         backLabel: 'Settings',
         actions: [
           if (isOwner && workspace != null)
