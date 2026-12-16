@@ -69,7 +69,7 @@ Set at build time with `--dart-define-from-file=env/<name>.json`, never from a b
 
 Plain HTTP to the local stack is allowed in debug builds only: `android/app/src/debug/` holds a network security config that permits cleartext to `10.0.2.2` and `localhost`, so a release build keeps Android's HTTPS-only default. Dart's own `HttpClient` does not consult that policy (the API calls worked without it); it covers anything going through the platform's network stack. `apps/native/env/prod.json` is committed too and is what the store builds use; the release workflow checks it against production ([Deployment, Mobile](../deployment.md#mobile)). Other environments' files are gitignored and made where the app is built.
 
-Public keys are not secrets. The FCM config files (`google-services.json`, `GoogleService-Info.plist`) are committed as the old app did; they identify the Firebase project and grant nothing.
+Public keys are not secrets. The FCM config files (`google-services.json`, `GoogleService-Info.plist`) are committed as the old app did; they identify the Firebase project and grant nothing. Both must come from the project `oewang`, the one `FCM_SERVICE_ACCOUNT_JSON` belongs to: a phone registered with another project gets no push and no error says so (`test/unit/firebase_config_test.dart`).
 
 ## Transport (D113)
 
@@ -260,7 +260,7 @@ fvm flutter drive -d emulator-5554 \
 
 ## Release
 
-Version `2.0.0+9` in `pubspec.yaml`. Store builds come only from `.github/workflows/mobile-release.yml`, run by hand; its secrets, the build number rule and the owner's manual steps are in [Deployment, Mobile](../deployment.md#mobile).
+Version `2.0.0+10` in `pubspec.yaml`. Store builds come only from `.github/workflows/mobile-release.yml`, run by hand; its secrets, the build number rule and the owner's manual steps are in [Deployment, Mobile](../deployment.md#mobile).
 
 - **Permissions.** Android declares `POST_NOTIFICATIONS` itself; iOS carries purpose strings for the camera and the photo library only. Nothing reads the phone's contacts (debt contacts are the workspace's own, `/v1/contacts*`), so neither platform asks for them: a store reviewer flags a permission the app never uses.
 - **iOS privacy manifest.** `ios/Runner/PrivacyInfo.xcprivacy` (a Runner resource) says the app does no tracking and lists what it collects, all linked to the user and used only to run the app: email address, name, photos (receipts, avatar), financial info (transactions), user content (chat), crash data (Sentry) and a device ID (the push token). Its required-reason APIs are user defaults (`CA92.1`, `shared_preferences`) and, for `sqlite3.framework`, which `drift` builds through native assets without a manifest of its own, file timestamps (`C617.1`) and disk space (`E174.1`). Flutter, Sentry, Firebase and the other plugins ship their own manifests. A new plugin or native asset without one adds its APIs here.

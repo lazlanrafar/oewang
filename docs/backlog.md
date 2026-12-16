@@ -920,7 +920,7 @@ Requirements: MOB-9, PUSH-1, PUSH-2, PUSH-3, PUSH-4, PUSH-5
 - [x] Native passkey, Telegram deep link, `/accept-invite` opening the app
 - [x] `device_tokens`, `POST/DELETE /v1/device-tokens`, FCM sender after commit (D116, Rust tests)
 - [x] The four triggers, with `budget_alerts` holding each threshold once per month
-- [ ] Verify on a real Android device: an FCM token (needs a fresh `google-services.json`, Firebase answers `API_KEY_INVALID` for the current key) and a passkey (needs `ANDROID_CERT_SHA256` and `PASSKEYS_ANDROID`, D119)
+- [ ] Verify on a real Android device: an FCM token (`google-services.json` is fresh since build 10; the Play signing fingerprint must be on the Android key) and a passkey (needs `ANDROID_CERT_SHA256` and `PASSKEYS_ANDROID`, D119)
 - [ ] Verify a push on a real iPhone
 
 ### US-068: Mobile store release (OEW-090)
