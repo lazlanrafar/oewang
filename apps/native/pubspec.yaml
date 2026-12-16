@@ -3,7 +3,7 @@ description: "Oewang mobile — Financial OS"
 publish_to: 'none'
 # The store build number is +N plus the release workflow's run number
 # (docs/deployment.md#mobile). Raise the name for a new version; never lower +N.
-version: 2.0.0+8
+version: 2.0.0+9
 
 environment:
   sdk: ^3.11.0
