@@ -1155,5 +1155,5 @@ Requirements: PUSH-6, PUSH-7
 - [x] `device_tokens.muted`, sent with the registration and honoured by every push (D143, Rust tests)
 - [x] Settings, Notifications: three push switches, the daily reminder and its time, on at 19:00 by default
 - [x] `FCM_SERVICE_ACCOUNT_JSON` set in production
-- [ ] APNs key `Q74S3NSUA5` uploaded to Firebase for `com.oewang.app` (production only, so a build run from Xcode gets no push)
+- [x] APNs key `Q74S3NSUA5` uploaded to Firebase for `com.oewang.app` (production only, so a build run from Xcode gets no push)
 - [ ] Verify the reminder and a push on a real iPhone
