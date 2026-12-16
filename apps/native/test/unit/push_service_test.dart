@@ -13,12 +13,15 @@ import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/data/services/db/app_database.dart';
 import 'package:oewang/data/services/push/push_messaging.dart';
 import 'package:oewang/data/services/push/push_service.dart';
+import 'package:oewang/data/services/storage/preferences_service.dart';
+import 'package:oewang/domain/models/push_kind.dart';
 import 'package:oewang/domain/models/session.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeMessaging implements PushMessaging {
   _FakeMessaging({this.allow = true, this.launched});
 
-  final bool allow;
+  bool allow;
   final String? launched;
   int asked = 0;
   final refresh = StreamController<String>.broadcast();
@@ -44,6 +47,20 @@ class _FakeMessaging implements PushMessaging {
 
   @override
   Future<String?> launchedFrom() async => launched;
+
+  /// The minute the daily reminder is set for, or null.
+  int? daily;
+
+  @override
+  Future<void> scheduleDaily({
+    required int minute,
+    required String title,
+    required String body,
+    required String route,
+  }) async => daily = minute;
+
+  @override
+  Future<void> cancelDaily() async => daily = null;
 }
 
 /// Logs `logout` where the tokens are cleared, into the shared call log.
@@ -60,6 +77,13 @@ class _LoggingAuth extends AuthRepositoryFake {
 }
 
 void main() {
+  late PreferencesService prefs;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await PreferencesService.open();
+  });
+
   group('PUSH-1 the device token follows the session', () {
     late List<String> log;
     late _LoggingAuth auth;
@@ -84,6 +108,7 @@ void main() {
             DeviceTokensRepositoryFake(log),
           ),
           pushMessagingProvider.overrideWithValue(messaging),
+          preferencesServiceProvider.overrideWithValue(prefs),
           appDatabaseProvider.overrideWithValue(
             db = AppDatabase(NativeDatabase.memory()),
           ),
@@ -211,6 +236,7 @@ void main() {
       final service = PushService(
         messaging: messaging,
         deviceTokens: DeviceTokensRepositoryFake(),
+        preferences: prefs,
         open: opened.add,
       );
       await service.start();
@@ -225,6 +251,79 @@ void main() {
         AppRoutes.trans,
       ]);
       await service.dispose();
+    });
+  });
+
+  group('PUSH-6, PUSH-7 this phone chooses', () {
+    const session = Session(userId: 'u1', workspaceId: 'ws-1');
+    late _FakeMessaging messaging;
+    late DeviceTokensRepositoryFake tokens;
+    late PushService service;
+
+    void build({bool allow = true}) {
+      messaging = _FakeMessaging(allow: allow);
+      tokens = DeviceTokensRepositoryFake();
+      service = PushService(
+        messaging: messaging,
+        deviceTokens: tokens,
+        preferences: prefs,
+        open: (_) {},
+      );
+    }
+
+    test('the reminder is on at 19:00 until signing out', () async {
+      build();
+      expect(messaging.daily, isNull);
+      await service.sessionChanged(session);
+      expect(messaging.daily, 19 * 60);
+      await service.signingOut();
+      expect(messaging.daily, isNull);
+    });
+
+    test('a session that ends by itself stops the reminder too', () async {
+      build();
+      await service.sessionChanged(session);
+      await service.sessionChanged(null);
+      expect(messaging.daily, isNull);
+    });
+
+    test('the reminder moves, stops, and is remembered', () async {
+      build();
+      await service.sessionChanged(session);
+      await service.setReminder(on: true, minute: 8 * 60 + 30);
+      expect(messaging.daily, 8 * 60 + 30);
+      await service.setReminder(on: false, minute: 8 * 60 + 30);
+      expect(messaging.daily, isNull);
+
+      build();
+      await service.sessionChanged(session);
+      expect(messaging.daily, isNull, reason: 'still off after a restart');
+    });
+
+    test('allowing notifications later starts everything', () async {
+      build(allow: false);
+      await service.sessionChanged(session);
+      expect(messaging.daily, isNull);
+      expect(tokens.log, isEmpty);
+
+      messaging.allow = true;
+      expect(await service.checkAllowed(), isTrue);
+      expect(messaging.daily, 19 * 60);
+      expect(tokens.log, ['register tok-1 ios']);
+    });
+
+    test('a muted kind goes to the API; a refusal keeps the old', () async {
+      build();
+      await service.sessionChanged(session);
+      expect(tokens.muted, isEmpty);
+
+      expect(await service.setMuted({PushKind.budgets}), isNull);
+      expect(tokens.muted, {PushKind.budgets});
+      expect(prefs.mutedPushes, {PushKind.budgets});
+
+      tokens.error = const UnknownError('no');
+      expect(await service.setMuted({}), isNotNull);
+      expect(prefs.mutedPushes, {PushKind.budgets});
     });
   });
 }

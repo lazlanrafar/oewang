@@ -46,7 +46,7 @@ Each of these exists in the old app and is deliberately left out. Adding any of 
 - Application-layer payload encryption (D9).
 - Web search in chat. Canvas artifacts and chat charts were on this list until D88 brought the analysis canvas back for spending, income and burn rate, and D103 added the budget canvas; the debt canvas stays out with its feature.
 - Anomaly detection and transaction classification.
-- Notifications: in-app centre and email alerts. Push to the mobile app came back with D116 (PUSH-1 to PUSH-5, section 6.19), for four events only.
+- Notifications: in-app centre and email alerts. Push to the mobile app came back with D116 (PUSH-1 to PUSH-5, section 6.19), for four events only; D143 added a setting per phone and a daily reminder the phone makes itself (PUSH-6, PUSH-7).
 - A second UI locale. The i18n layer ships, `en.json` is the only dictionary (D15).
 - Realtime multi-client sync. A client refetches after its own mutation.
 - Application-layer encryption of the browser-to-web-app hop, for v1 (D26). The two service hops are encrypted (D22); see [which hops are protected](api/encryption.md#which-hops-are-protected) for why the browser hop is different, and [Q8](#10-open-questions).
@@ -436,6 +436,8 @@ Added by D116. Specified in [features/mobile.md](features/mobile.md#push).
 | PUSH-3 | A budget whose month's spending first reaches 80%, and then 100%, of its limit pushes once per threshold per month to every member with a registered device. A transaction that jumps past both sends only the 100% push. |
 | PUSH-4 | An invitation to a workspace pushes to the invited address when it belongs to an account with a registered device. The email is sent either way. |
 | PUSH-5 | A push is sent after the transaction that caused it commits and never delays or fails it. A push carries a title, a body and the screen to open; never an amount the API did not format, a token or file contents. |
+| PUSH-6 | Each phone can switch off receipts and imports, budget alerts and invitations separately. Everything is on until then. |
+| PUSH-7 | A daily reminder to record transactions shows on the phone while someone is signed in, on by default at 19:00 on the phone's clock. It can be switched off and its time changed. |
 
 ### 6.20 Debts (DEBT)
 

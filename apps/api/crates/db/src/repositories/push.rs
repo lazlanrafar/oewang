@@ -12,6 +12,8 @@ use sqlx::PgExecutor;
 pub struct DeviceRow {
     pub id: String,
     pub platform: String,
+    /// The kinds of push switched off on this device (PUSH-6).
+    pub muted: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub last_seen_at: DateTime<Utc>,
 }
@@ -34,21 +36,24 @@ pub async fn upsert_device(
     user_id: &str,
     platform: &str,
     token: &str,
+    muted: &[String],
 ) -> Result<DeviceRow, sqlx::Error> {
     sqlx::query_as!(
         DeviceRow,
-        r#"INSERT INTO device_tokens (id, user_id, platform, token)
-           VALUES ($1, $2, $3, $4)
+        r#"INSERT INTO device_tokens (id, user_id, platform, token, muted)
+           VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (token) WHERE deleted_at IS NULL DO UPDATE
            SET user_id = EXCLUDED.user_id,
                platform = EXCLUDED.platform,
+               muted = EXCLUDED.muted,
                updated_at = now(),
                last_seen_at = now()
-           RETURNING id, platform, created_at, last_seen_at"#,
+           RETURNING id, platform, muted, created_at, last_seen_at"#,
         id,
         user_id,
         platform,
-        token
+        token,
+        muted
     )
     .fetch_one(executor)
     .await
@@ -65,7 +70,7 @@ pub async fn soft_delete_for_user(
         DeviceRow,
         r#"UPDATE device_tokens SET deleted_at = now(), updated_at = now()
            WHERE user_id = $1 AND token = $2 AND deleted_at IS NULL
-           RETURNING id, platform, created_at, last_seen_at"#,
+           RETURNING id, platform, muted, created_at, last_seen_at"#,
         user_id,
         token
     )
@@ -104,26 +109,31 @@ pub async fn soft_delete_device(
     .map(|result| result.rows_affected())
 }
 
+/// This person's live devices that have not muted `kind`.
 pub async fn targets_for_user(
     executor: impl PgExecutor<'_>,
     user_id: &str,
+    kind: &str,
 ) -> Result<Vec<DeviceTarget>, sqlx::Error> {
     sqlx::query_as!(
         DeviceTarget,
         r#"SELECT d.id, d.token FROM device_tokens d
            JOIN users u ON u.id = d.user_id AND u.disabled_at IS NULL
-           WHERE d.user_id = $1 AND d.deleted_at IS NULL
+           WHERE d.user_id = $1 AND d.deleted_at IS NULL AND NOT ($2 = ANY(d.muted))
            ORDER BY d.created_at, d.id"#,
-        user_id
+        user_id,
+        kind
     )
     .fetch_all(executor)
     .await
 }
 
-/// Every live device of every live, enabled member of a workspace.
+/// Every live device of every live, enabled member of a workspace that has
+/// not muted `kind`.
 pub async fn targets_for_workspace(
     executor: impl PgExecutor<'_>,
     workspace_id: &str,
+    kind: &str,
 ) -> Result<Vec<DeviceTarget>, sqlx::Error> {
     sqlx::query_as!(
         DeviceTarget,
@@ -133,9 +143,10 @@ pub async fn targets_for_workspace(
              ON m.user_id = d.user_id AND m.workspace_id = $1 AND m.deleted_at IS NULL
            -- A disabled person is told nothing (CSL-7).
            JOIN users u ON u.id = d.user_id AND u.disabled_at IS NULL
-           WHERE d.deleted_at IS NULL
+           WHERE d.deleted_at IS NULL AND NOT ($2 = ANY(d.muted))
            ORDER BY d.created_at, d.id"#,
-        workspace_id
+        workspace_id,
+        kind
     )
     .fetch_all(executor)
     .await

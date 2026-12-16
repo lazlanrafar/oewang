@@ -98,6 +98,11 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const SectionLabel('Your account'),
                     ListRow(
+                      icon: CupertinoIcons.bell,
+                      title: 'Notifications',
+                      onTap: () => context.push(AppRoutes.notifications),
+                    ),
+                    ListRow(
                       icon: CupertinoIcons.paintbrush,
                       title: 'Style',
                       onTap: () => context.push(AppRoutes.style),

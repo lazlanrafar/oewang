@@ -35,7 +35,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +65,7 @@ import 'package:oewang/data/services/push/push_messaging.dart';
 import 'package:oewang/data/services/storage/preferences_service.dart';
 import 'package:oewang/data/services/storage/secure_storage_service.dart';
 import 'package:oewang/domain/models/new_transaction_draft.dart';
+import 'package:oewang/domain/models/push_kind.dart';
 import 'package:oewang/domain/models/transaction.dart';
 
 const _users = String.fromEnvironment('M5_USERS');
@@ -102,6 +102,15 @@ class _FakeMessaging implements PushMessaging {
 
   @override
   Future<String?> launchedFrom() async => null;
+  @override
+  Future<void> scheduleDaily({
+    required int minute,
+    required String title,
+    required String body,
+    required String route,
+  }) async {}
+  @override
+  Future<void> cancelDaily() async {}
 }
 
 /// The real repository, noting each call's outcome and the workspace the
@@ -117,9 +126,14 @@ class _RecordingDeviceTokens implements DeviceTokensRepository {
   Future<Result<void, AppError>> register({
     required String token,
     required String platform,
+    required Set<PushKind> muted,
   }) async {
     final ws = _workspace();
-    final res = await _inner.register(token: token, platform: platform);
+    final res = await _inner.register(
+      token: token,
+      platform: platform,
+      muted: muted,
+    );
     calls.add('register:${res.isOk ? 'ok' : 'err'}:$ws');
     return res;
   }

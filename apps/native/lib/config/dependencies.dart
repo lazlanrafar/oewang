@@ -308,6 +308,7 @@ final pushServiceProvider = Provider<PushService>((ref) {
   final service = PushService(
     messaging: ref.watch(pushMessagingProvider),
     deviceTokens: ref.watch(deviceTokensRepositoryProvider),
+    preferences: ref.watch(preferencesServiceProvider),
     open: (location) => ref.read(appRouterProvider).go(location),
   );
   ref.onDispose(service.dispose);

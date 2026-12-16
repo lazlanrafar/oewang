@@ -168,6 +168,7 @@ Migration `0019`, D116, PUSH-1. A phone the API can push to through FCM. Belongs
 | `user_id` | text | FK users, cascade |
 | `platform` | text | `ios` or `android` |
 | `token` | text | The FCM registration token. A credential for pushing to the device: never logged, never in an audit row or a response |
+| `muted` | text[] | Kinds of push switched off on this device, of `receipts`, `budgets`, `invitations`; `{}` by default (migration `0030`, D143, PUSH-6). Replaced by every registration |
 | `created_at`, `updated_at` | timestamptz | |
 | `last_seen_at` | timestamptz | Refreshed on every registration, which the app repeats at sign-in |
 | `deleted_at` | timestamptz | Soft delete: on sign-out, or when FCM answers `UNREGISTERED` or an `INVALID_ARGUMENT` naming the token |

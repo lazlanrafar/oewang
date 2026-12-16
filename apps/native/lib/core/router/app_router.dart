@@ -21,6 +21,7 @@ import 'package:oewang/components/organisms/settings/currency/settings_main_curr
 import 'package:oewang/components/organisms/settings/delete_account/settings_delete_account_screen.dart';
 import 'package:oewang/components/organisms/settings/feedback/feedback_form_screen.dart';
 import 'package:oewang/components/organisms/settings/members/settings_members_screen.dart';
+import 'package:oewang/components/organisms/settings/notifications/settings_notifications_screen.dart';
 import 'package:oewang/components/organisms/settings/settings_screen.dart';
 import 'package:oewang/components/organisms/settings/style/settings_style_screen.dart';
 import 'package:oewang/components/organisms/settings/telegram/settings_telegram_screen.dart';
@@ -67,6 +68,7 @@ class AppRoutes {
   static const String categoryAdd = '/settings/categories/add';
   static const String mainCurrency = '/settings/currency/main';
   static const String style = '/settings/style';
+  static const String notifications = '/settings/notifications';
   static const String accountsSettings = '/settings/accounts';
   static const String accountGroup = '/settings/accounts/group';
   static const String accountGroupAdd = '/settings/accounts/group/add';
@@ -366,6 +368,10 @@ GoRouter buildAppRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.style,
         builder: (context, state) => const StyleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: AppRoutes.feedbackForm,

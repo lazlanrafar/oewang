@@ -7,7 +7,9 @@ import 'package:oewang/data/repositories_fake/device_tokens_repository_fake.dart
 import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/data/services/db/app_database.dart';
 import 'package:oewang/data/services/push/push_messaging.dart';
+import 'package:oewang/data/services/storage/preferences_service.dart';
 import 'package:oewang/domain/models/session.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _NoPush implements PushMessaging {
   @override
@@ -22,13 +24,24 @@ class _NoPush implements PushMessaging {
   Stream<String?> get tapped => const Stream.empty();
   @override
   Future<String?> launchedFrom() async => null;
+  @override
+  Future<void> scheduleDaily({
+    required int minute,
+    required String title,
+    required String body,
+    required String route,
+  }) async {}
+  @override
+  Future<void> cancelDaily() async {}
 }
 
 void main() {
   late AppDatabase db;
   late ProviderContainer container;
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await PreferencesService.open();
     db = AppDatabase(NativeDatabase.memory());
     container = ProviderContainer(
       overrides: [
@@ -40,6 +53,7 @@ void main() {
           DeviceTokensRepositoryFake([]),
         ),
         pushMessagingProvider.overrideWithValue(_NoPush()),
+        preferencesServiceProvider.overrideWithValue(prefs),
         appDatabaseProvider.overrideWithValue(db),
       ],
     );

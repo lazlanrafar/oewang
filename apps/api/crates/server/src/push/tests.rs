@@ -158,7 +158,7 @@ async fn category(pool: &PgPool, id: &str) {
 
 async fn device(pool: &PgPool, user: &str) -> String {
     let token = token();
-    service::register(pool, Actor::web(WORKSPACE, user), &token, "android")
+    service::register(pool, Actor::web(WORKSPACE, user), &token, "android", &[])
         .await
         .unwrap();
     token
@@ -244,7 +244,7 @@ async fn should_register_a_device_and_audit_it_without_the_token(pool: PgPool) {
     fixture(&pool).await;
     let token = token();
 
-    let row = service::register(&pool, actor(), &token, "ios")
+    let row = service::register(&pool, actor(), &token, "ios", &[])
         .await
         .unwrap();
 
@@ -267,10 +267,10 @@ async fn should_move_a_token_registered_again_to_the_new_person(pool: PgPool) {
     fixture(&pool).await;
     let token = token();
 
-    let first = service::register(&pool, actor(), &token, "android")
+    let first = service::register(&pool, actor(), &token, "android", &[])
         .await
         .unwrap();
-    let again = service::register(&pool, Actor::web(WORKSPACE, MEMBER), &token, "android")
+    let again = service::register(&pool, Actor::web(WORKSPACE, MEMBER), &token, "android", &[])
         .await
         .unwrap();
 
@@ -305,7 +305,7 @@ async fn should_remove_only_the_callers_own_token(pool: PgPool) {
 async fn should_refuse_an_unknown_platform_or_an_empty_token(pool: PgPool) {
     fixture(&pool).await;
     for (token, platform) in [("abc", "windows"), ("  ", "ios")] {
-        let error = service::register(&pool, actor(), token, platform)
+        let error = service::register(&pool, actor(), token, platform, &[])
             .await
             .unwrap_err();
         assert_eq!(error.code(), "VALIDATION_FAILED");
@@ -326,16 +326,59 @@ async fn should_retire_a_device_fcm_reports_unregistered(pool: PgPool) {
         body: "b".into(),
         route: "/transactions".into(),
     };
-    service::notify_user(&pool, USER, message.clone()).await;
+    service::notify_user(&pool, USER, "receipts", message.clone()).await;
 
     assert_eq!(recorder.sent_to(&dead), vec![message.clone()]);
     assert!(live_devices(&pool, &dead).await.is_empty());
     assert_eq!(live_devices(&pool, &alive).await, vec![USER.to_string()]);
 
     // The next push does not try it again.
-    service::notify_user(&pool, USER, message).await;
+    service::notify_user(&pool, USER, "receipts", message).await;
     assert_eq!(recorder.sent_to(&dead).len(), 1);
     assert_eq!(recorder.sent_to(&alive).len(), 2);
+}
+
+/// PUSH-6: a kind muted on one device skips that device only, and the other
+/// kinds still reach it. Registering again replaces the choice.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_skip_a_device_that_muted_the_kind(pool: PgPool) {
+    let recorder = recorder();
+    fixture(&pool).await;
+    let quiet = token();
+    let muted = ["budgets".to_string()];
+    let row = service::register(&pool, actor(), &quiet, "ios", &muted)
+        .await
+        .unwrap();
+    assert_eq!(row.muted, muted);
+    let loud = device(&pool, USER).await;
+
+    let message = PushMessage {
+        title: "t".into(),
+        body: "b".into(),
+        route: "/transactions".into(),
+    };
+    service::notify_user(&pool, USER, "budgets", message.clone()).await;
+    service::notify_workspace_members(&pool, WORKSPACE, "budgets", message.clone()).await;
+    assert!(recorder.sent_to(&quiet).is_empty());
+    assert_eq!(recorder.sent_to(&loud).len(), 2);
+
+    service::notify_user(&pool, USER, "receipts", message.clone()).await;
+    assert_eq!(recorder.sent_to(&quiet).len(), 1);
+
+    service::register(&pool, actor(), &quiet, "ios", &[])
+        .await
+        .unwrap();
+    service::notify_user(&pool, USER, "budgets", message).await;
+    assert_eq!(recorder.sent_to(&quiet).len(), 2);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_to_mute_an_unknown_kind(pool: PgPool) {
+    fixture(&pool).await;
+    let error = service::register(&pool, actor(), &token(), "ios", &["chat".to_string()])
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "VALIDATION_FAILED");
 }
 
 // ----------------------------------------------------------------- receipts

@@ -19,6 +19,10 @@ use crate::{
 pub struct RegisterRequest {
     pub token: String,
     pub platform: String,
+    /// Kinds of push switched off on this device (PUSH-6). Builds from before
+    /// the setting send none, which means every kind.
+    #[serde(default)]
+    pub muted: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -30,6 +34,7 @@ pub struct RemoveRequest {
 pub struct DeviceView {
     pub id: String,
     pub platform: String,
+    pub muted: Vec<String>,
     pub created_at: String,
     pub last_seen_at: String,
 }
@@ -39,6 +44,7 @@ impl From<DeviceRow> for DeviceView {
         Self {
             id: row.id,
             platform: row.platform,
+            muted: row.muted,
             created_at: row.created_at.to_rfc3339(),
             last_seen_at: row.last_seen_at.to_rfc3339(),
         }
@@ -51,15 +57,21 @@ pub async fn register(
     request_id: RequestId,
     Json(body): Json<RegisterRequest>,
 ) -> Result<(StatusCode, Json<Envelope<DeviceView>>), ApiError> {
-    service::register(&state.db, auth.actor(), &body.token, &body.platform)
-        .await
-        .map(|row| {
-            (
-                StatusCode::CREATED,
-                Json(Envelope::data(row.into(), request_id.0.clone())),
-            )
-        })
-        .map_err(|error| ApiError::new(error, request_id.0))
+    service::register(
+        &state.db,
+        auth.actor(),
+        &body.token,
+        &body.platform,
+        &body.muted,
+    )
+    .await
+    .map(|row| {
+        (
+            StatusCode::CREATED,
+            Json(Envelope::data(row.into(), request_id.0.clone())),
+        )
+    })
+    .map_err(|error| ApiError::new(error, request_id.0))
 }
 
 pub async fn remove(

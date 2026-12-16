@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT d.id, d.token\n           FROM device_tokens d\n           JOIN user_workspaces m\n             ON m.user_id = d.user_id AND m.workspace_id = $1 AND m.deleted_at IS NULL\n           -- A disabled person is told nothing (CSL-7).\n           JOIN users u ON u.id = d.user_id AND u.disabled_at IS NULL\n           WHERE d.deleted_at IS NULL\n           ORDER BY d.created_at, d.id",
+  "query": "SELECT d.id, d.token FROM device_tokens d\n           JOIN users u ON u.id = d.user_id AND u.disabled_at IS NULL\n           WHERE d.user_id = $1 AND d.deleted_at IS NULL AND NOT ($2 = ANY(d.muted))\n           ORDER BY d.created_at, d.id",
   "describe": {
     "columns": [
       {
@@ -28,6 +28,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -36,5 +37,5 @@
       false
     ]
   },
-  "hash": "b4a5108641b219c3a0fa1a20db9265742004a584b677661ba51536d75e8efee8"
+  "hash": "0a7e8a43e2c791563e3c1e74e95c22544c27aa8f708c9b7e83d26ab6c9de9ca9"
 }

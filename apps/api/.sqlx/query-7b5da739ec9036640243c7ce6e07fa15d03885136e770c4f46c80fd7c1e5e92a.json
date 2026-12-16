@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO device_tokens (id, user_id, platform, token)\n           VALUES ($1, $2, $3, $4)\n           ON CONFLICT (token) WHERE deleted_at IS NULL DO UPDATE\n           SET user_id = EXCLUDED.user_id,\n               platform = EXCLUDED.platform,\n               updated_at = now(),\n               last_seen_at = now()\n           RETURNING id, platform, created_at, last_seen_at",
+  "query": "UPDATE device_tokens SET deleted_at = now(), updated_at = now()\n           WHERE user_id = $1 AND token = $2 AND deleted_at IS NULL\n           RETURNING id, platform, muted, created_at, last_seen_at",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,17 @@
       },
       {
         "ordinal": 2,
+        "name": "muted",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "device_tokens",
+            "name": "muted"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "last_seen_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -51,8 +62,6 @@
     "parameters": {
       "Left": [
         "Text",
-        "Text",
-        "Text",
         "Text"
       ]
     },
@@ -60,8 +69,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "5113a0c55e7e9aba63fb882854a38b84be928a5fec4d3f6f5a2fbf634f61a621"
+  "hash": "7b5da739ec9036640243c7ce6e07fa15d03885136e770c4f46c80fd7c1e5e92a"
 }

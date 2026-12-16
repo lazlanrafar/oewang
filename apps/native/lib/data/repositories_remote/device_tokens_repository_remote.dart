@@ -4,6 +4,7 @@ import 'package:oewang/core/result/result.dart';
 import 'package:oewang/data/repositories/device_tokens_repository.dart';
 import 'package:oewang/data/repositories_remote/dio_error_mapper.dart';
 import 'package:oewang/data/services/api/api_client.dart';
+import 'package:oewang/domain/models/push_kind.dart';
 
 class DeviceTokensRepositoryRemote implements DeviceTokensRepository {
   DeviceTokensRepositoryRemote(this._api);
@@ -14,10 +15,15 @@ class DeviceTokensRepositoryRemote implements DeviceTokensRepository {
   Future<Result<void, AppError>> register({
     required String token,
     required String platform,
+    required Set<PushKind> muted,
   }) => _send(
     () => _api.post(
       '/device-tokens',
-      data: {'token': token, 'platform': platform},
+      data: {
+        'token': token,
+        'platform': platform,
+        'muted': [for (final kind in muted) kind.name],
+      },
     ),
   );
 
