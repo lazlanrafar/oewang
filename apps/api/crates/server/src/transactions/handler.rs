@@ -246,6 +246,9 @@ pub struct TransactionDetailView {
 
 #[derive(Debug, Deserialize)]
 pub struct ItemBody {
+    /// A client-made CUID2, so a repeated create is answered rather than
+    /// added twice (D114). Only `POST /v1/transactions/{id}/items` reads it.
+    pub id: Option<String>,
     pub name: String,
     pub brand: Option<String>,
     pub quantity: Option<String>,
@@ -714,13 +717,25 @@ pub async fn add_item(
 ) -> std::result::Result<(StatusCode, Json<Envelope<ItemView>>), ApiError> {
     let id = request_id.0;
 
-    let result =
-        async { service::add_item(&state.db, auth.actor(), &transaction_id, body.input()?).await }
-            .await;
+    let result = async {
+        service::add_item_with_id(
+            &state.db,
+            auth.actor(),
+            body.id.as_deref(),
+            &transaction_id,
+            body.input()?,
+        )
+        .await
+    }
+    .await;
 
     match result {
-        Ok(item) => Ok((
-            StatusCode::CREATED,
+        Ok((item, created)) => Ok((
+            if created {
+                StatusCode::CREATED
+            } else {
+                StatusCode::OK
+            },
             Json(Envelope::data(ItemView::from(item), id)),
         )),
         Err(error) => Err(ApiError::new(error, id)),

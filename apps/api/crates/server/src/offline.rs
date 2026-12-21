@@ -25,6 +25,7 @@ pub const CATEGORY: &str = "category";
 pub const CONTACT: &str = "contact";
 pub const DEBT: &str = "debt";
 pub const DEBT_PAYMENT: &str = "debt_payment";
+pub const TRANSACTION_ITEM: &str = "transaction_item";
 
 // ------------------------------------------------------------- client ids
 

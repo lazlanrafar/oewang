@@ -2372,6 +2372,65 @@ mod offline_writes {
         assert_eq!(balance(&pool, &cash).await, Decimal::ZERO);
     }
 
+    /// MOB-6: a queued line item replayed under its client id is added once,
+    /// also after a race, and the replay answers the item the first call made.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn should_add_an_item_once_under_a_client_id(pool: PgPool) {
+        fixture(&pool, "IDR").await;
+        let cash = wallet(&pool, "w_cash", "IDR").await;
+        let row = service::create(&pool, actor(), expense(&cash, "50000"))
+            .await
+            .unwrap();
+        let item = || service::ItemInput {
+            name: "Teh botol",
+            brand: None,
+            quantity: None,
+            unit: None,
+            unit_price: None,
+            amount: decimal("5000"),
+            category_id: None,
+            notes: None,
+        };
+
+        let mut handles = Vec::new();
+        for _ in 0..4 {
+            let pool = pool.clone();
+            let transaction_id = row.id.clone();
+            handles.push(tokio::spawn(async move {
+                service::add_item_with_id(&pool, actor(), Some(ID), &transaction_id, item())
+                    .await
+                    .unwrap()
+            }));
+        }
+        let mut created = 0;
+        for handle in handles {
+            let (again, made) = handle.await.unwrap();
+            assert_eq!(again.id, ID);
+            created += usize::from(made);
+        }
+        assert_eq!(created, 1, "one call made it, the others answered it");
+
+        let (again, made) = service::add_item_with_id(&pool, actor(), Some(ID), &row.id, item())
+            .await
+            .unwrap();
+        assert_eq!((again.id.as_str(), made), (ID, false));
+
+        let count: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM transaction_items WHERE transaction_id = $1")
+                .bind(&row.id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(count, 1);
+        assert_eq!(audit_actions(&pool, ID).await, vec!["transaction_item.created"]);
+
+        // An id another kind of row holds is refused, never answered.
+        let error = service::add_item_with_id(&pool, actor(), Some(&row.id), &row.id, item())
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AppError::IdTaken));
+    }
+
     /// MOB-6: the primary key settles a race, so eight concurrent replays of
     /// one create make one row and move the balance once.
     #[sqlx::test(migrations = "../../migrations")]

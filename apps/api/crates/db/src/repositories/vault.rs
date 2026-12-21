@@ -589,6 +589,26 @@ pub async fn list_items(
     .await
 }
 
+/// The item a repeated create names, live or deleted (D114). The one item
+/// read that does not filter `deleted_at`: a replay answers the row the
+/// first call made, even when it was deleted since.
+pub async fn find_item_for_replay(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    item_id: &str,
+) -> Result<Option<ItemRow>, sqlx::Error> {
+    sqlx::query_as!(
+        ItemRow,
+        r#"SELECT id, name, brand, quantity, unit, unit_price, amount, category_id, notes
+           FROM transaction_items
+           WHERE workspace_id = $1 AND id = $2"#,
+        workspace_id,
+        item_id
+    )
+    .fetch_optional(executor)
+    .await
+}
+
 #[derive(Debug)]
 pub struct NewItem<'a> {
     pub id: &'a str,
