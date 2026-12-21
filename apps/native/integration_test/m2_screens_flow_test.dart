@@ -35,6 +35,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:oewang/app.dart';
 import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
 import 'package:oewang/components/layouts/bottom_nav.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/swipe_action_row.dart';
 import 'package:oewang/components/organisms/auth/auth_login_screen.dart';
@@ -420,7 +421,7 @@ void main() {
 
     Finder walletsTotal(Money m) => find.descendant(
       of: find.byType(WalletsScreen),
-      matching: find.text(m.format()),
+      matching: find.text(m.format(symbol: false)),
     );
 
     // The Accounts tab opens before anything changes, as a person would see
@@ -487,7 +488,7 @@ void main() {
     await saveAndClose(tester, AccountFormScreen);
     final accountRow = find.ancestor(
       of: find.text(account),
-      matching: find.byType(ListTile),
+      matching: find.byType(ListRow),
     );
     await reveal(
       tester,
@@ -507,7 +508,8 @@ void main() {
     await waitFor(tester, walletsTotal(await apiTotal()));
     await snap(tester, '04-account-created');
 
-    // Edit: rename and move the balance to 1.500.000 (one more 0).
+    // Edit: rename and move the balance to 1.500.000. The first digit over an
+    // existing amount starts a new one (Money Manager), so type it whole.
     await tester.tap(inScreen(WalletsScreen, find.text(account)));
     await waitFor(tester, find.byType(AccountFormScreen));
     await tester.enterText(
@@ -517,7 +519,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump(const Duration(milliseconds: 300));
     await tapRow(tester, AccountFormScreen, 'Amount');
-    await keypad(tester, '0');
+    await keypad(tester, '1500000');
     await saveAndClose(tester, AccountFormScreen);
     await reveal(
       tester,
@@ -526,7 +528,7 @@ void main() {
     );
     final renamedRow = find.ancestor(
       of: find.text(accountRenamed),
-      matching: find.byType(ListTile),
+      matching: find.byType(ListRow),
     );
     expect(
       find.descendant(
@@ -554,7 +556,10 @@ void main() {
     final totalExcluded = totalIncluded - money('1500000');
     await waitFor(
       tester,
-      inScreen(IncludeInTotalsScreen, find.text(totalExcluded.format())),
+      inScreen(
+        IncludeInTotalsScreen,
+        find.text(totalExcluded.format(symbol: false)),
+      ),
     );
     await tester.pump(const Duration(seconds: 1)); // the PATCH lands
     await snap(tester, '06-include-unticked');
@@ -572,7 +577,10 @@ void main() {
     await tester.tap(includeRow);
     await waitFor(
       tester,
-      inScreen(IncludeInTotalsScreen, find.text(totalIncluded.format())),
+      inScreen(
+        IncludeInTotalsScreen,
+        find.text(totalIncluded.format(symbol: false)),
+      ),
     );
     await tester.pump(const Duration(seconds: 1));
     expect(await apiTotal(), totalIncluded);
@@ -722,7 +730,10 @@ void main() {
     await tab(tester, 'Stats');
     await waitFor(
       tester,
-      inScreen(StatsScreen, find.text(month.totals.remaining.format())),
+      inScreen(
+        StatsScreen,
+        find.text(month.totals.remaining.format(symbol: false)),
+      ),
     );
     await snap(tester, '13-stats-budget');
     await tester.tap(inScreen(StatsScreen, find.text('Stats')));
@@ -746,20 +757,21 @@ void main() {
     expect(
       find.descendant(
         of: budgetRow,
-        matching: find.text(budget.spent.format()),
+        matching: find.text(budget.spent.format(symbol: false)),
       ),
       findsWidgets,
     );
     expect(
       find.descendant(
         of: budgetRow,
-        matching: find.text(budget.remaining.format()),
+        matching: find.text(budget.remaining.format(symbol: false)),
       ),
       findsWidgets,
     );
     expect(
       inScreen(BudgetSettingScreen, find.text('${month.totals.percent}%')),
-      findsOneWidget,
+      // The month header, and the row too when it is the only budget.
+      findsWidgets,
     );
     await snap(tester, '15-budget-setting');
     await back(tester, 'Settings');
