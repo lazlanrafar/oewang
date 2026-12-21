@@ -409,6 +409,8 @@ Each of these needs the repository owner's decision. None of them is a value thi
 
 `console.oewang.com` is a second domain on the Coolify `app` application (D124), with its own DNS record proxied through Cloudflare like `app`. In front of it, the Cloudflare Zero Trust organisation `latoe.cloudflareaccess.com` holds the Access application "Oewang Console" (self-hosted, one-time PIN by email, 24 hour session) whose only policy admits the owner's email. Adding an operator means adding their email to that policy as well as giving them a role in the console.
 
+Access answers every path of the host with its login page, including the two that must reach the server without a person: Temuku's domain check and the Let's Encrypt HTTP-01 challenge the proxy uses to issue and renew the console's certificate. Two narrower Access applications bypass Access for those paths only, for everyone: "Oewang Console, Temuku domain check" (`console.oewang.com/.well-known/temuku`) and "Oewang Console, ACME challenge" (`console.oewang.com/.well-known/acme-challenge`, added 2026-12-21). Access picks the most specific path, so the rest of the host still asks for the login. Without the second one the certificate, issued before Access was in front, would fail to renew and the console would answer Cloudflare's 526 once it expired (2027-01-30).
+
 The first owner is set once, after the release that runs migration 0022, on the production database:
 
 ```sql
