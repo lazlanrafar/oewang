@@ -92,6 +92,7 @@ group_native() {
 step "secret scan" docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.24.3 \
 	detect --config .github/gitleaks.toml --redact --log-opts="origin/main..HEAD"
 step "docs: env vars" python3 scripts/env-vars.py --check
+step "docs: migrations expand only" python3 scripts/migrations.py
 step "docs: coverage" python3 scripts/coverage.py
 
 groups=(api ai app native)

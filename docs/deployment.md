@@ -221,6 +221,7 @@ A migration the binary does not know is ignored rather than refused, so rolling 
 - Add first, remove later. A new column is nullable or has a default, so the previous release can still insert without it.
 - **A column drop ships one release after the code stops reading it.** Release N stops reading and writing the column; release N+1 drops it. Rolling back from N+1 lands on N, which does not need it.
 - The same holds for a renamed column or table: add the new one, move the code, drop the old one a release later.
+- `scripts/migrations.py` (run by `scripts/ci-local.sh` and `ci.yml`) holds every migration after 0030 to this. A `DROP COLUMN`, `DROP TABLE`, `RENAME` or `ALTER COLUMN … TYPE`/`SET NOT NULL` fails it unless the file carries a `-- contract: <why>` line naming the release that stopped using the thing, and an `ADD COLUMN … NOT NULL` without a `DEFAULT` always fails it. Earlier migrations are never edited, since sqlx refuses a changed checksum.
 
 Both URLs sit in the `api` container's environment. The split therefore does not protect against someone who controls that container, who holds the data either way. It protects against SQL that reaches the application pool: an injected statement runs as a role that cannot drop or alter anything.
 
@@ -379,12 +380,18 @@ Invitation links on Android become verified app links at step 2 as well; until t
 
 ## Backups
 
-Configured in Coolify on the shared PostgreSQL instance (project `infrastructure`), not in this repository:
+Configured outside this repository. What is recorded here was set on the Coolify instance before the database moved:
 
 - **Daily, `oewang_v2` only**, at 18:00 UTC (01:00 WIB), to the R2 storage Coolify already uses. Seven dumps kept on the server, thirty days in R2. Added on 2026-11-25; the first run succeeded.
 - **Weekly, every database** (`pg-dump-all`), to the same storage, from the instance's own schedule.
 
-The daily schedule that existed before covers only another project's database, so until 2026-11-25 `oewang_v2` was in the weekly dump alone. Uploaded files live in R2 and are not part of either dump.
+Since 2026-12-20 the live `oewang_v2` is on Temuku's `infra-postgres` ([above](#production-on-coolify)). The Coolify schedules above dump the copy left behind on the old instance, which no longer changes, so they do not back up production any more. A schedule on the Temuku instance is not recorded here yet (see [Open questions](#open-questions)). Uploaded files live in R2 and are not part of any dump.
+
+### Restore rehearsal
+
+`scripts/restore-test.sh <dump>` restores one dump into a throwaway PostgreSQL 18 + pgvector container on the machine that runs it, then checks that every migration recorded in it succeeded and that it is at the newest migration of the checkout, and prints row counts of the main tables to compare with production. It never connects to a server; the dump is fetched by hand first. It reads the custom format (`pg_dump -Fc`, also gzipped) and plain SQL, gzipped or not; a plain dump must name the production roles `oewang_migrator` and `oewang_app`, which the script creates. The container has no port and no volume and is removed on exit, and the dump file is the owner's to delete afterwards.
+
+Rehearse after each change of backup target, and at least once a quarter. Record the date and the dump it used here.
 
 ## Open questions
 
@@ -392,7 +399,7 @@ Each of these needs the repository owner's decision. None of them is a value thi
 
 - **A private R2 bucket.** Production uses the old app's bucket `oewang` and its access key, because no other key exists yet. That bucket has a public custom domain (`cdn.oewang.com`), which breaks [the rule above](#object-storage-cloudflare-r2): an object's bytes are reachable by anyone who learns its key. The fix is a new bucket with no custom domain and a token scoped to it, created in the Cloudflare dashboard.
 - **A second copy of the signing keys.** The only copy outside Coolify is on the owner's laptop. A password manager entry would survive losing it.
-- **A tested restore.** Backups run in Coolify on the shared instance (see [Backups](#backups)); no restore has been rehearsed yet. A finance app without a tested restore is an open risk, not a detail.
+- **A backup of the live database, and a tested restore.** Since the move to Temuku on 2026-12-20 no recorded schedule dumps the live `oewang_v2` (see [Backups](#backups)). Then `scripts/restore-test.sh` on one of its dumps; no restore has been rehearsed yet. A finance app without a tested restore is an open risk, not a detail.
 - **`bun audit` is gated at `--audit-level=high` in CI**, not at any advisory. [Hardening](security/hardening.md#dependencies) says a known vulnerability fails the build. Today the tree carries one low-severity advisory, `GHSA-gcqx-w48m-w2h4` in `deepmerge`, reached through `@sveltejs/vite-plugin-svelte`, a build-time dependency. Either the threshold stays and hardening is amended to say so, or the threshold comes off and that advisory gets resolved first.
 - **`cargo audit` ignores RUSTSEC-2023-0071** (Marvin attack, `rsa`, medium). Since sqlx 0.9 the only path left is `rsa` 0.10.0-rc.19 through `webauthn-rs` -> `crypto-glue`, which is compiled and used to verify passkey RS256 signatures with public keys. The attack needs an RSA private key to time, and the API holds none. The fix is `rsa` 0.10.0, which `crypto-glue` 0.2.2 cannot resolve to; the ignore is written into `.github/workflows/ci.yml` with its reason and should come off when webauthn-rs moves to `rsa` 0.10.0. (`libsqlite3-sys`, RUSTSEC-2026-0459, was fixed by the same sqlx upgrade: it is 0.40 in `Cargo.lock` and never compiled, since sqlx 0.9 no longer pulls the SQLite or MySQL drivers into a PostgreSQL-only build.)
 - **Log destination and retention.** The API emits structured JSON in production. Nothing says where it goes or how long it is kept, and [hardening](security/hardening.md#logging) sets rules about what must never appear in it.
