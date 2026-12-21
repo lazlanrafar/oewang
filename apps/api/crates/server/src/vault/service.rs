@@ -62,14 +62,13 @@ pub async fn begin(
         });
     }
 
-    crate::usage::ensure_storage_left(pool, actor.workspace_id, size_bytes).await?;
-
     let id = cuid2::create_id();
     // Generated from ids, never from the filename (SEC-13). The filename
     // is stored as data and used for nothing else.
     let key = storage_key(actor.workspace_id, &id);
 
     let mut tx = pool.begin().await.map_err(internal)?;
+    crate::usage::ensure_storage_left(&mut tx, actor.workspace_id, size_bytes, None).await?;
 
     let file = vault::insert_file(
         &mut *tx,
@@ -201,6 +200,17 @@ pub async fn complete(
         drop(tx);
         discard(pool, store, actor, &file, total).await?;
         return Err(AppError::UnsupportedFileType);
+    }
+
+    // Again at the finish: a limit lowered meanwhile, or an upload that
+    // took longer than its day of held room, must still fit (OEW-141).
+    // A refusal takes the file with it, as a wrong type does.
+    if let Err(error) =
+        crate::usage::ensure_storage_left(&mut tx, actor.workspace_id, 0, Some(file_id)).await
+    {
+        drop(tx);
+        discard(pool, store, actor, &file, total).await?;
+        return Err(error);
     }
 
     let digest = hex(&hasher.finalize());

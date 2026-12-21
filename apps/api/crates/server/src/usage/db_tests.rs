@@ -221,15 +221,23 @@ async fn should_refuse_a_model_call_at_or_past_the_monthly_tokens(pool: PgPool) 
     assert!(quota_tokens(meter.check().await), "150 of 100 is past");
 }
 
-/// PLN-5: stored bytes are ready, live files, as the usage page sums them;
-/// the new file's declared size is added. Reaching the limit exactly is
-/// allowed, one byte past is not, and the refusal reserves nothing.
+/// PLN-5: held bytes are ready, live files plus uploads in flight (begun
+/// in the last day); the new file's declared size is added. Reaching the
+/// limit exactly is allowed, one byte past is not, and the refusal
+/// reserves nothing.
 #[sqlx::test(migrations = "../../migrations")]
 async fn should_refuse_an_upload_that_would_pass_the_storage_limit(pool: PgPool) {
     fixture(&pool).await;
     plan(&pool, None, Some(1_000)).await;
     file(&pool, "f_ready", WORKSPACE, 600, "ready").await;
+    // Abandoned two days ago: it no longer holds room.
     file(&pool, "f_pending", WORKSPACE, 4_000, "pending").await;
+    sqlx::query(
+        "UPDATE vault_files SET created_at = now() - interval '2 days' WHERE id = 'f_pending'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     file(&pool, "f_theirs", "ws_other", 9_000, "ready").await;
     let actor = crate::audit::Actor::web(WORKSPACE, USER);
     let begin = |size| {
@@ -248,12 +256,66 @@ async fn should_refuse_an_upload_that_would_pass_the_storage_limit(pool: PgPool)
         .unwrap();
     assert_eq!(files, 2, "nothing reserved, nothing stored touched");
 
-    assert!(super::ensure_storage_left(&pool, WORKSPACE, 399)
+    let mut conn = pool.acquire().await.unwrap();
+    assert!(super::ensure_storage_left(&mut conn, WORKSPACE, 399, None)
         .await
         .is_ok());
+    drop(conn);
     begin(400)
         .await
         .expect("exactly at the limit is not past it");
+
+    // The upload just begun is in flight and holds its 400: nothing more fits.
+    let error = begin(1).await.unwrap_err();
+    assert!(
+        matches!(error, oewang_domain::AppError::QuotaStorageExceeded),
+        "an upload in flight holds its room (OEW-141): {error:?}"
+    );
+}
+
+/// OEW-141: the finish checks again, so an upload that no longer fits (the
+/// limit was lowered meanwhile) is refused and leaves nothing behind.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_to_finish_an_upload_that_no_longer_fits(pool: PgPool) {
+    fixture(&pool).await;
+    plan(&pool, None, Some(1_000)).await;
+    let state = crate::test_support::state(pool.clone(), crate::test_support::NOWHERE);
+    let actor = crate::audit::Actor::web(WORKSPACE, USER);
+    let bytes = b"%PDF-1.4 a small file";
+    let begun = crate::vault::service::begin(
+        &pool,
+        actor,
+        "a.pdf",
+        "application/pdf",
+        bytes.len() as i64,
+        0,
+        10_000_000,
+    )
+    .await
+    .unwrap();
+    crate::vault::service::put_chunk(&pool, &state.files, WORKSPACE, &begun.file.id, 0, bytes)
+        .await
+        .unwrap();
+
+    sqlx::query("UPDATE plans SET max_storage_bytes = 10 WHERE id = 'p_small'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let error = crate::vault::service::complete(&pool, &state.files, actor, &begun.file.id)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, oewang_domain::AppError::QuotaStorageExceeded),
+        "{error:?}"
+    );
+    let live: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM vault_files WHERE workspace_id = $1 AND deleted_at IS NULL",
+    )
+    .bind(WORKSPACE)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(live, 0, "the refused upload is discarded");
 }
 
 /// PLN-4, PLN-5: null limits are unlimited, and the seeded Free plan has
@@ -268,9 +330,12 @@ async fn should_block_nothing_on_the_free_plan(pool: PgPool) {
         .await;
 
     assert!(meter.check().await.is_ok());
-    assert!(super::ensure_storage_left(&pool, WORKSPACE, i64::MAX)
-        .await
-        .is_ok());
+    let mut conn = pool.acquire().await.unwrap();
+    assert!(
+        super::ensure_storage_left(&mut conn, WORKSPACE, i64::MAX, None)
+            .await
+            .is_ok()
+    );
 }
 
 static RECEIPT_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);

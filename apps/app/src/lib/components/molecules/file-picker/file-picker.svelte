@@ -82,7 +82,8 @@
 		formatBytes,
 		accept,
 		pageSize,
-		labels
+		labels,
+		uploadOff = null
 	}: {
 		open?: boolean;
 		/** What is already attached, ticked when the dialog opens. */
@@ -103,6 +104,8 @@
 		accept: string[];
 		pageSize: number;
 		labels: Labels;
+		/** Why uploading is off (a plan without the vault), or null. Picking stays. */
+		uploadOff?: string | null;
 	} = $props();
 
 	const SORTS: PickerSort[] = ['newest', 'name_asc', 'name_desc', 'size_desc', 'size_asc'];
@@ -178,6 +181,10 @@
 	}
 
 	async function uploadFiles(list: FileList | null | undefined) {
+		if (uploadOff) {
+			toast.error(uploadOff);
+			return;
+		}
 		const chosen = Array.from(list ?? []).filter((file) => accept.includes(file.type));
 		if (chosen.length === 0) return;
 
@@ -354,11 +361,16 @@
 						(event.currentTarget as HTMLInputElement).value = '';
 					}}
 				/>
-				<Button variant="outline" onclick={() => input?.click()} disabled={uploading}>
+				<Button
+					variant="outline"
+					title={uploadOff ?? undefined}
+					onclick={() => input?.click()}
+					disabled={uploading || uploadOff !== null}
+				>
 					{labels.addMedia}
 					<ChevronDown class="ml-2 h-4 w-4" />
 				</Button>
-				<p class="text-muted-foreground text-sm">{labels.drop}</p>
+				<p class="text-muted-foreground text-sm">{uploadOff ?? labels.drop}</p>
 			</div>
 		</div>
 

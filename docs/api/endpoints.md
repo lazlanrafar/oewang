@@ -15,7 +15,7 @@ The full route catalog, grouped by module. This doc is the source of truth for r
 - The workspace is never in the path. It comes from the JWT (AUTH-4). A `workspace_id` at the top level of a body, or in the query string, is refused with `WORKSPACE_ID_NOT_ALLOWED`, except on `POST /v1/auth/switch-workspace` and `POST /v1/internal/tools/execute`, whose job is to name one ([conventions](conventions.md#resources-and-urls)).
 - Role column values: `public` (no token), `any` (any member), `admin+` (`owner` or `admin`), `owner`, `service` (service key only).
 - Role rules are in [auth](../security/auth.md#permission-matrix).
-- Routes marked *plan: `<feature>`* also answer `403 FEATURE_NOT_IN_PLAN` when the workspace's plan leaves that feature out, checked on every request (PLN-6, [plans](../features/plans.md#features)): `POST /v1/ai/chat/stream` (`chat`), `POST /v1/ai/receipt/parse` and `POST /v1/receipts/pending` (`receipt_scan`), `POST /v1/transactions/import` (`statement_import`), `POST /v1/vault/files` (`vault`), `POST /v1/integrations/telegram/link-token` (`telegram`), and each `tools/call` on `POST /v1/mcp` (`mcp`, as a tool result with `isError` and the code, like every tool refusal). No read route answers it.
+- Routes marked *plan: `<feature>`* also answer `403 FEATURE_NOT_IN_PLAN` when the workspace's plan leaves that feature out, checked on every request (PLN-6, [plans](../features/plans.md#features)): `POST /v1/ai/chat/stream`, `POST /v1/ai/sessions/{id}/files` and `/cards` (`chat`), `PATCH /v1/ai/settings` (`chat` or `telegram`), `POST /v1/ai/receipt/parse` and `POST /v1/receipts/pending` (`receipt_scan`), `POST /v1/transactions/import` (`statement_import`), `POST /v1/vault/files` (`vault`), `POST /v1/integrations/telegram/link-token` (`telegram`), and each `tools/call` on `POST /v1/mcp` (`mcp`, as a tool result with `isError` and the code, like every tool refusal). No read route answers it.
 
 ## Health and transport
 
@@ -283,7 +283,7 @@ Either `{ "transaction_id" }`, a live `expense` (otherwise `SPLIT_SOURCE_NOT_EXP
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/v1/transactions` | any | Paginated list (TXN-8). Each row carries `other_category_count`, the categories other than its own that its items span (TXN-26), and under a `category_id` filter `matched_amount`, the part of `amount` in those categories, null when that is all of it (TXN-25) |
-| GET | `/v1/transactions/summary` | any | Totals by category, wallet and type for a date range |
+| GET | `/v1/transactions/summary` | any | Totals by type, category, wallet and note for the list's filters. See below |
 | GET | `/v1/overview` | any | The overview's figures for `?from&to` (both required, days, at most 60 months): income, expense and net with the previous equal-length period, zero-filled months, monthly averages, top categories per type. Built by the same report module as the analysis canvases (D87, D88) |
 | GET | `/v1/transactions/export` | any | CSV download honouring the active filters (TXN-10) |
 | POST | `/v1/transactions` | admin+ | Create. Adjusts wallet balances (TXN-3). Optional client `id` (D114); `/bulk` ignores it |
@@ -318,6 +318,23 @@ Either `{ "transaction_id" }`, a live `expense` (otherwise `SPLIT_SOURCE_NOT_EXP
 | `sort` | enum | `date` (default), `amount`, `name`, `created_at`. `amount` sorts on the base amount. `name` puts a row with no name last in both directions, so blanks do not jump to the top when the order flips |
 | `order` | enum | `desc` (default), `asc` |
 | `page`, `limit` | integer | `limit` capped at 100 |
+
+### `GET /v1/transactions/summary` response
+
+Takes the list's filters (above). Every figure is a decimal string, summed in SQL (D12, D27); `total` is in the workspace `currency_code`, read from `base_amount` (TXN-19). Under a `category_id` filter each total counts only the matched shares (TXN-25).
+
+```json
+{
+  "currency_code": "IDR",
+  "by_type": [{ "type": "expense", "total": "75000", "count": 3 }],
+  "by_category": [{ "category_id": "clx…", "category_name": "Food", "type": "expense", "total": "50000" }],
+  "by_wallet": [{ "wallet_id": "clx…", "wallet_name": "Cash", "currency_code": "IDR", "type": "expense", "total": "55000", "amount": "55000", "count": 2 }],
+  "by_note": [{ "note": "Lunch", "type": "expense", "total": "70000", "count": 2 }]
+}
+```
+
+- `by_wallet` groups by the row's own `wallet_id` (a transfer counts under its source wallet). `amount` is the same rows in the wallet's own `currency_code`. Sorted by `total`, largest first.
+- `by_note` groups by the transaction `name`, trimmed; rows without one share `note: ""`. Sorted by `count`, then `total`, largest first.
 
 ### `POST /v1/transactions` body
 
@@ -530,7 +547,7 @@ Soft-deletes the file and its live `transaction_attachments` rows in one databas
 | POST | `/v1/ai/sessions/{id}/cards` | admin+ | `{transaction_id}`. Appends an assistant message carrying the [saved card](../features/chat.md#saved-transaction-cards) for a transaction confirmed beside the conversation, stored as one `create_transaction` call with the card as its artifact. No model call. A session still titled `New chat` or `Receipt` takes the saved transaction's name. 404 for a session or a transaction outside the workspace (OEW-135). 201 with the message |
 | POST | `/v1/ai/chat/stream` | any | Server-sent events. Persists both messages (CHAT-2). *plan: `chat`* |
 | POST | `/v1/ai/receipt/parse` | admin+ | Image to receipt draft. Persists nothing (AI-1, AI-2). *plan: `receipt_scan`* |
-| POST | `/v1/receipts/pending` | admin+ | `{vault_file_id, session_id?, immediate?}`. Queue a receipt for background auto-save; `immediate: true` checks token quota up front, schedules now and wakes the worker (D131). 202 with `{id, vault_file_id, status, code, transaction_id, next_attempt_at}`. Queuing a pending/done file twice returns the same job; a failed job resets to pending (AI-12, D95). *plan: `receipt_scan`* |
+| POST | `/v1/receipts/pending` | admin+ | `{vault_file_id, session_id?, immediate?}`. Queue a receipt for background auto-save. Token quota is checked up front (`QUOTA_TOKENS_EXCEEDED`, OEW-141); `immediate: true` schedules now and wakes the worker (D131). 202 with `{id, vault_file_id, status, code, transaction_id, next_attempt_at}`. Queuing a pending/done file twice returns the same job; a failed job resets to pending (AI-12, D95). *plan: `receipt_scan`* |
 | GET | `/v1/receipts/jobs` | any | `?files=id1,id2`. Current receipt job rows for up to 50 vault files in the workspace (D131) |
 | GET | `/v1/receipts/notices` | any | The caller's queued web receipts that ended and were not told yet: `{id, status, code, file_name, transaction_id, transaction_name, amount, currency_code}` |
 | POST | `/v1/receipts/notices/seen` | any | `{ids}`. Mark them told |

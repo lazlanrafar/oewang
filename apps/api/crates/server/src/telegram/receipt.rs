@@ -102,6 +102,9 @@ pub async fn handle(
         }
         Err(error) => return Err(error),
     }
+    // Tokens too, so a photo the read would refuse is not left in the vault
+    // (OEW-141). The caller says the quota line.
+    crate::usage::ensure_tokens_left(&state.db, &link.workspace_id).await?;
 
     bot.client.send_typing(chat_id).await.ok();
 

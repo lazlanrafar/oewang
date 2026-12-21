@@ -384,3 +384,178 @@ async fn should_keep_what_was_made_readable_on_a_plan_without_features(pool: PgP
             .is_ok()
     );
 }
+
+// ------------------------------------------------------ OEW-141 gaps
+
+/// Put the workspace on a plan with no tokens left this month.
+async fn no_tokens(pool: &PgPool) {
+    for sql in [
+        "INSERT INTO plans (id, name, max_tokens_month) VALUES ('p_none', 'None', 0)",
+        "INSERT INTO plan_features (plan_id, feature) SELECT 'p_none', feature FROM plan_features WHERE plan_id = 'free'",
+        "UPDATE workspaces SET plan_id = 'p_none' WHERE id = 'ws_pl'",
+    ] {
+        sqlx::query(sql).execute(pool).await.unwrap();
+    }
+}
+
+fn quota_http<T>(result: &Result<T, ApiError>) -> bool {
+    matches!(result, Err(refusal)
+        if matches!(refusal.error, AppError::QuotaTokensExceeded) && refusal.error.status() == 403)
+}
+
+/// OEW-141: asking for item categories past the tokens says so, rather than
+/// answering 200 with nothing proposed.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_item_categorize_past_the_tokens(pool: PgPool) {
+    use crate::transactions::{handler, service};
+    use oewang_domain::ledger::TransactionType;
+
+    fixture(&pool).await;
+    let state = test_support::state(pool.clone(), NOWHERE);
+    let row = service::create_with_items(
+        &pool,
+        Actor::web(WORKSPACE, USER),
+        service::TransactionInput {
+            kind: TransactionType::Expense,
+            wallet_id: "w_cash",
+            to_wallet_id: None,
+            category_id: None,
+            amount: "5000".parse().unwrap(),
+            to_amount: None,
+            original_amount: None,
+            original_currency_code: None,
+            exchange_rate: None,
+            requested_base_rate: None,
+            date: chrono::Utc::now(),
+            name: Some("Warung"),
+            description: None,
+            attachment_ids: None,
+        },
+        &[service::ItemInput {
+            name: "Mystery",
+            brand: None,
+            quantity: None,
+            unit: None,
+            unit_price: None,
+            amount: "5000".parse().unwrap(),
+            category_id: None,
+            notes: None,
+        }],
+    )
+    .await
+    .unwrap();
+
+    no_tokens(&pool).await;
+    let result = handler::categorize_items(
+        State(state.clone()),
+        auth_write(),
+        Path(row.id.clone()),
+        rid(),
+    )
+    .await;
+    assert!(quota_http(&result));
+}
+
+/// OEW-141: a statement import past the tokens is refused before the 202,
+/// so no job is written that could only fail.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_a_statement_import_past_the_tokens(pool: PgPool) {
+    fixture(&pool).await;
+    let state = test_support::state(pool.clone(), NOWHERE);
+    let file = ready_file(&state).await;
+    no_tokens(&pool).await;
+
+    let result = statement::start(
+        &state.db,
+        &state.files,
+        &state.ai,
+        statement::StatementImport {
+            actor: Actor::web(WORKSPACE, USER),
+            request_id: "req_pl",
+            wallet_id: "w_cash",
+            vault_file_id: &file,
+            row_limit: 100,
+        },
+    )
+    .await;
+    assert!(matches!(result, Err(AppError::QuotaTokensExceeded)));
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM transaction_import_jobs").await,
+        0
+    );
+}
+
+/// OEW-141: queueing a receipt past the tokens is refused, immediate or not.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_queueing_a_receipt_past_the_tokens(pool: PgPool) {
+    fixture(&pool).await;
+    let state = test_support::state(pool.clone(), NOWHERE);
+    let file = ready_file(&state).await;
+    no_tokens(&pool).await;
+
+    let result = receipts::handler::queue_receipt(
+        State(state.clone()),
+        auth_write(),
+        rid(),
+        Json(receipts::handler::QueueRequest {
+            vault_file_id: file,
+            session_id: None,
+            immediate: false,
+        }),
+    )
+    .await;
+    assert!(quota_http(&result));
+    assert_eq!(count(&pool, "SELECT count(*) FROM receipt_jobs").await, 0);
+}
+
+/// OEW-141: a file message and a saved card belong to the chat, so a plan
+/// without `chat` refuses them; the assistant settings need `chat` or
+/// `telegram`, because both kinds of turn read them.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_gate_chat_files_cards_and_settings(pool: PgPool) {
+    fixture(&pool).await;
+    let state = test_support::state(pool.clone(), NOWHERE);
+    let session = ai::service::create(&pool, Actor::web(WORKSPACE, USER), None)
+        .await
+        .unwrap();
+    let settings = || {
+        Json(ai::handler::SettingsBody {
+            custom_instructions: Some("Short answers.".into()),
+            response_language: None,
+        })
+    };
+
+    plan_without(&pool, WORKSPACE, &[Feature::Chat]).await;
+    let files = ai::handler::post_files(
+        State(state.clone()),
+        auth(),
+        Path(session.id.clone()),
+        rid(),
+        Json(ai::handler::FilesBody {
+            attachment_ids: Vec::new(),
+        }),
+    )
+    .await;
+    assert!(refused_http(&files, Feature::Chat));
+    let card = ai::handler::post_card(
+        State(state.clone()),
+        auth_write(),
+        Path(session.id.clone()),
+        rid(),
+        Json(ai::handler::CardBody {
+            transaction_id: "tx_none".into(),
+        }),
+    )
+    .await;
+    assert!(refused_http(&card, Feature::Chat));
+
+    // Telegram is still in the plan: its turns read the settings too.
+    let allowed =
+        ai::handler::update_settings(State(state.clone()), auth_write(), rid(), settings()).await;
+    assert!(allowed.is_ok(), "{:?}", allowed.err().map(|e| e.error));
+
+    plan_without(&pool, WORKSPACE, &[Feature::Chat, Feature::Telegram]).await;
+    let result =
+        ai::handler::update_settings(State(state.clone()), auth_write(), rid(), settings()).await;
+    assert!(refused_http(&result, Feature::Chat));
+}
