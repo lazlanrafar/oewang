@@ -174,7 +174,8 @@ impl From<service::ItemRow> for ItemView {
             id: row.id,
             name: row.name,
             brand: row.brand,
-            quantity: row.quantity,
+            // numeric(10, 3) reads back as 1.000; the view shows 1 (OEW-139).
+            quantity: row.quantity.map(|quantity| quantity.normalize()),
             unit: row.unit,
             unit_price: row.unit_price,
             amount: row.amount,
@@ -1327,6 +1328,28 @@ fn clamp_row(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn should_drop_trailing_zeros_from_an_item_quantity() {
+        let item = |quantity: &str| {
+            let view = ItemView::from(service::ItemRow {
+                id: "i".into(),
+                name: "n".into(),
+                brand: None,
+                quantity: Some(quantity.parse().unwrap()),
+                unit: None,
+                unit_price: None,
+                amount: Decimal::ONE,
+                category_id: None,
+                notes: None,
+            });
+            serde_json::to_value(view).unwrap()["quantity"].clone()
+        };
+
+        assert_eq!(item("1.000"), "1");
+        assert_eq!(item("1.500"), "1.5");
+        assert_eq!(item("10.000"), "10");
+    }
 
     #[test]
     fn should_make_the_end_of_a_range_inclusive() {
