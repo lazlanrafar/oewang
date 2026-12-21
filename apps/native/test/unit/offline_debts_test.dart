@@ -37,6 +37,9 @@ class FakeDebtsApi implements HttpClientAdapter {
   /// Stored with their wallet and transaction; answered as `PaymentView`.
   final payments = <String, Json>{};
   final log = <String>[];
+
+  /// The `If-Match` of each PATCH, null when it carried none.
+  final ifMatches = <String?>[];
   bool unreachable = false;
   bool loseNextResponse = false;
   int leftOut = 0;
@@ -214,6 +217,21 @@ class FakeDebtsApi implements HttpClientAdapter {
           type: body['type'] as String,
         );
         return _ok(201, debtView(debts[id]!));
+      case ('PATCH', [final table && ('debts' || 'contacts'), final id]):
+        final rows = table == 'debts' ? debts : contacts;
+        final ifMatch = o.headers['If-Match'] as String?;
+        ifMatches.add(ifMatch);
+        final row = rows[id]!;
+        if (ifMatch != null && ifMatch != row['updated_at']) {
+          final current = table == 'debts' ? debtView(row) : row;
+          return _error(409, 'STALE', 'Changed elsewhere', {
+            'current': current,
+          });
+        }
+        row
+          ..addAll(body)
+          ..['updated_at'] = _now();
+        return _ok(200, table == 'debts' ? debtView(row) : row);
       case ('POST', ['debts', final debtId, 'payments']):
         return _pay(debtId, body);
       case ('DELETE', ['debts', final debtId, 'payments', final id]):
@@ -285,17 +303,21 @@ class FakeDebtsApi implements HttpClientAdapter {
     },
   );
 
-  ResponseBody _error(int status, String code, String message) =>
-      ResponseBody.fromString(
-        jsonEncode({
-          'data': null,
-          'error': {'code': code, 'message': message},
-        }),
-        status,
-        headers: {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
-      );
+  ResponseBody _error(
+    int status,
+    String code,
+    String message, [
+    Json? details,
+  ]) => ResponseBody.fromString(
+    jsonEncode({
+      'data': null,
+      'error': {'code': code, 'message': message, 'details': ?details},
+    }),
+    status,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
 
   @override
   void close({bool force = false}) {}
@@ -494,11 +516,58 @@ void main() {
     final issue = (await h.sync.issues()).single;
     expect(issue.status, QueueStatus.failed);
     expect(issue.error, 'More than remaining');
+    // The banner counts it until the person decides.
+    expect(h.sync.status.value.failed, 1);
+    expect(h.sync.status.value.isIdle, isFalse);
     await h.sync.discard(issue);
     expect(await h.queue(), isEmpty);
+    expect(h.sync.status.value.isIdle, isTrue);
     final back = await h.debt('debt-1');
     expect(back.status, DebtStatus.partial);
     expect(back.remainingAmount.amount, d('100'));
+  });
+
+  test('MOB-10 MOB-7: a debt edited offline and on the web meanwhile is a '
+      'conflict in the banner; discard takes the web row', () async {
+    await h.debts.list();
+    final base = h.server.debts['debt-1']!['updated_at'];
+    await h.offline();
+    (await h.debts.update(id: 'debt-1', description: 'Mine')).ok;
+    h.server.debts['debt-1']!
+      ..['description'] = 'Web'
+      ..['updated_at'] = '2026-11-25T00:00:00.000000+00:00';
+
+    await h.online();
+    expect(h.server.ifMatches.single, base);
+    final conflict = (await h.queue()).single;
+    expect(conflict.status, QueueStatus.conflict);
+    expect(conflict.current?['description'], 'Web');
+    expect(h.sync.status.value.conflicts, 1);
+
+    await h.sync.discard(conflict);
+    expect(await h.queue(), isEmpty);
+    expect(h.sync.status.value.isIdle, isTrue);
+    expect(h.server.debts['debt-1']!['description'], 'Web');
+    h.sync.setOnline(online: false);
+    expect((await h.debt('debt-1')).description, 'Web');
+  });
+
+  test('MOB-10 MOB-7: apply anyway resends a stale contact edit without '
+      'If-Match', () async {
+    await h.contacts.list();
+    await h.offline();
+    (await h.contacts.update(id: 'c-budi', name: 'Budi S')).ok;
+    h.server.contacts['c-budi']!
+      ..['name'] = 'Budi Web'
+      ..['updated_at'] = '2026-11-25T00:00:00.000000+00:00';
+    await h.online();
+    final conflict = (await h.queue()).single;
+    expect(conflict.status, QueueStatus.conflict);
+
+    await h.sync.applyAnyway(conflict);
+    expect(h.server.ifMatches.last, isNull);
+    expect(h.server.contacts['c-budi']!['name'], 'Budi S');
+    expect(await h.queue(), isEmpty);
   });
 
   test('MOB-10: a merge queued offline moves the cached debts at once '
