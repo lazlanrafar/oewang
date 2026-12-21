@@ -397,20 +397,27 @@ void main() {
     // 4. Telegram: the screen shows the server's state without crashing.
     container.invalidate(userProfileProvider);
     await waitFor(tester, find.byType(SettingsScreen));
+    final settingsList = find
+        .descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    // Shown only where passkeys are offered. It sits below Telegram in the
+    // lazy list, so go down to it (or to the last row) first, then back up.
     await tester.scrollUntilVisible(
-      find.text('Telegram'),
+      find.text(passkeys ? 'Add a passkey' : 'Delete Account'),
       300,
-      scrollable: find
-          .descendant(
-            of: find.byType(SettingsScreen),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      scrollable: settingsList,
     );
-    // Shown only where passkeys are offered.
     expect(
       find.text('Add a passkey'),
       passkeys ? findsOneWidget : findsNothing,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Telegram'),
+      -300,
+      scrollable: settingsList,
     );
     await tester.tap(find.text('Telegram'));
     await waitFor(tester, find.byType(TelegramScreen));
