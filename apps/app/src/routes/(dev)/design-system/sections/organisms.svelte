@@ -96,6 +96,8 @@
 			}
 		],
 		month_total_formatted: 'Rp 1.250.000',
+		month_category_name: 'Food',
+		month_category_total_formatted: 'Rp 420.000',
 		attachment_ids: [],
 		deleted: false
 	};

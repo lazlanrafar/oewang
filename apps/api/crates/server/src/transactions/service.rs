@@ -34,8 +34,8 @@ use crate::{
 };
 
 pub use oewang_db::repositories::transactions::{
-    CategoryTotalRow, SortField, SortOrder, SummaryRow, TransactionFilters, TransactionListRow,
-    TransactionRow,
+    CategoryTotalRow, NoteTotalRow, SortField, SortOrder, SummaryRow, TransactionFilters,
+    TransactionListRow, TransactionRow, WalletTotalRow,
 };
 
 pub(crate) const ENTITY: &str = "transaction";
@@ -154,6 +154,23 @@ pub async fn summary(
         .map_err(internal)?;
 
     Ok((by_type, by_category))
+}
+
+/// Totals by wallet and by note for the same filters (OEW-154), so a client
+/// never adds money up itself (D27).
+pub async fn summary_by_wallet_and_note(
+    pool: &PgPool,
+    workspace_id: &str,
+    filters: &TransactionFilters<'_>,
+) -> Result<(Vec<WalletTotalRow>, Vec<NoteTotalRow>)> {
+    let by_wallet = repo::summary_by_wallet(pool, workspace_id, filters)
+        .await
+        .map_err(internal)?;
+    let by_note = repo::summary_by_note(pool, workspace_id, filters)
+        .await
+        .map_err(internal)?;
+
+    Ok((by_wallet, by_note))
 }
 
 /// The audit trail for one row, newest first (OPS-8).
@@ -1682,6 +1699,11 @@ pub async fn delete_item(
 /// workspace's own categories of `kind`; its answer comes back as a name
 /// and is kept when it is exactly one of them. No answer is `None`, which
 /// leaves the item in its transaction's category.
+///
+/// `refuse_over_quota` turns the plan's token limit into
+/// `QUOTA_TOKENS_EXCEEDED` when the model would be asked: an explicit ask
+/// says why it got nothing, while a receipt read keeps "no proposal"
+/// (OEW-141).
 pub async fn suggest_item_categories(
     ai: &oewang_clients::Owe1Client,
     meter: crate::usage::Meter<'_>,
@@ -1689,6 +1711,7 @@ pub async fn suggest_item_categories(
     kind: &str,
     merchant: Option<&str>,
     names: &[&str],
+    refuse_over_quota: bool,
 ) -> Result<Vec<Option<String>>> {
     let mut chosen = items::last_categories(meter.pool, meter.workspace_id, names)
         .await
@@ -1699,6 +1722,9 @@ pub async fn suggest_item_categories(
         .collect();
     if unknown.is_empty() {
         return Ok(chosen);
+    }
+    if refuse_over_quota {
+        meter.check().await?;
     }
 
     let offered = categories::list_categories(meter.pool, meter.workspace_id, Some(kind))
@@ -1758,6 +1784,7 @@ pub async fn categorize_items(
         &transaction.r#type,
         transaction.name.as_deref(),
         &names,
+        true,
     )
     .await?;
 

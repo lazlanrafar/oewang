@@ -589,6 +589,63 @@ async fn total_expense(pool: &PgPool) -> Decimal {
         .unwrap_or_default()
 }
 
+/// OEW-154: the summary adds up per wallet and per trimmed note, so a
+/// client never sums money itself (D27).
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_total_the_summary_by_wallet_and_by_note(pool: PgPool) {
+    fixture(&pool, "IDR").await;
+    let cash = wallet(&pool, "w_cash", "IDR").await;
+    let bank = wallet(&pool, "w_bank", "IDR").await;
+    for input in [
+        expense(&cash, "50000"),
+        TransactionInput {
+            name: Some(" Lunch "),
+            ..expense(&bank, "20000")
+        },
+        TransactionInput {
+            name: None,
+            ..expense(&cash, "5000")
+        },
+    ] {
+        service::create(&pool, actor(), input).await.unwrap();
+    }
+
+    let (by_wallet, by_note) =
+        service::summary_by_wallet_and_note(&pool, WORKSPACE, &Default::default())
+            .await
+            .unwrap();
+
+    let wallets: Vec<_> = by_wallet
+        .iter()
+        .map(|row| {
+            (
+                row.wallet_id.as_str(),
+                row.r#type.as_str(),
+                row.total,
+                row.amount,
+                row.count,
+            )
+        })
+        .collect();
+    assert_eq!(
+        wallets,
+        [
+            ("w_cash", "expense", decimal("55000"), decimal("55000"), 2),
+            ("w_bank", "expense", decimal("20000"), decimal("20000"), 1),
+        ]
+    );
+
+    let notes: Vec<_> = by_note
+        .iter()
+        .map(|row| (row.note.as_str(), row.total, row.count))
+        .collect();
+    assert_eq!(
+        notes,
+        [("Lunch", decimal("70000"), 2), ("", decimal("5000"), 1)],
+        "a padded note groups with its trimmed self, no note is the empty string"
+    );
+}
+
 // ------------------------------------------------------------------ update
 
 /// TXN-4
@@ -2846,6 +2903,7 @@ mod item_categories {
             "expense",
             Some("Superindo"),
             &["SAMPOERNA MILD ", "Vitamin C", "Mystery"],
+            false,
         )
         .await
         .unwrap();
@@ -2871,6 +2929,7 @@ mod item_categories {
             "expense",
             None,
             &["Sampoerna Mild"],
+            false,
         )
         .await
         .unwrap();

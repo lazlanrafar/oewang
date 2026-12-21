@@ -95,6 +95,8 @@ pub async fn start(
         oewang_domain::Feature::StatementImport,
     )
     .await?;
+    // Refused now, not as a job that fails a minute later (OEW-141).
+    crate::usage::ensure_tokens_left(pool, actor.workspace_id).await?;
 
     // A wallet from another workspace is a wallet that does not exist
     // (AUTH-4).

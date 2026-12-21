@@ -433,6 +433,43 @@ pub async fn storage_usage(
     })
 }
 
+/// Serialise the storage check per workspace until the transaction ends,
+/// so two uploads begun together cannot both pass it (PLN-5, OEW-141).
+/// An advisory lock rather than the workspace row, which every money write
+/// share-locks.
+pub async fn lock_storage(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('vault_storage:' || $1, 0))")
+        .bind(workspace_id)
+        .execute(executor)
+        .await
+        .map(|_| ())
+}
+
+/// The bytes a storage check counts: ready files, plus uploads begun in the
+/// last day and not finished, so an upload in flight holds its room. An
+/// upload abandoned for a day stops holding it; `finishing` is counted
+/// however old it is, because it is the upload being checked.
+pub async fn held_bytes(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    finishing: Option<&str>,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(size), 0)::bigint FROM vault_files
+         WHERE workspace_id = $1 AND deleted_at IS NULL
+           AND (status = 'ready'
+                OR (status = 'pending'
+                    AND (created_at > now() - interval '1 day' OR id = $2)))",
+    )
+    .bind(workspace_id)
+    .bind(finishing)
+    .fetch_one(executor)
+    .await
+}
+
 // ------------------------------------------------------- attachments
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
