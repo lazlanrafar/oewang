@@ -98,7 +98,7 @@ Public keys are not secrets. The FCM config files (`google-services.json`, `Goog
 | `settings/profile` | `/v1/auth/me`, `/v1/auth/me/avatar` |
 | `settings/style` | `PUT /v1/auth/me/colors` |
 | `settings/currency/settings_main_currency_screen` | `/v1/workspaces/current/currency/*` |
-| `settings/workspace/*` | `GET /v1/workspaces`, `POST /v1/auth/switch-workspace` |
+| `settings/workspace/*` | `GET /v1/workspaces`, `POST /v1/auth/switch-workspace`; the switcher's "New workspace" opens the onboarding form at `/settings/workspaces/new`: `POST /v1/workspaces`, then the switch, which registers the device for push there (MOB-3). A refusal (the owned-workspace limit) shows the API's message under the form |
 | `settings/feedback` | `POST /v1/feedback` |
 | new: delete account | `GET /v1/auth/me/deletion`, `POST /v1/auth/me/delete` |
 | new: chat | `/v1/ai/sessions*`, `POST /v1/ai/chat/stream`, `POST /v1/feedback` (report an answer) |

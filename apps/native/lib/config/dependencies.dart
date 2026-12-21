@@ -449,9 +449,13 @@ class SessionController extends Notifier<AsyncValue<Session?>> {
       auth: ref.read(authRepositoryProvider),
       workspaces: ref.read(workspacesRepositoryProvider),
     );
+    final before = state.valueOrNull?.workspaceId;
     switch (synced) {
       case Success(:final value):
         state = AsyncValue.data(value);
+        // A workspace made or joined from inside the app: its screens
+        // reload as after a switch.
+        if (before != null && before != value.workspaceId) _bumpWorkspaceData();
         return null;
       case Failure(:final error):
         state = AsyncValue.data(session);
@@ -467,16 +471,18 @@ class SessionController extends Notifier<AsyncValue<Session?>> {
     switch (res) {
       case Success(:final value):
         state = AsyncValue.data(value);
-        ref
-          ..read(transactionsRevisionProvider.notifier).bump()
-          ..read(walletsRevisionProvider.notifier).bump()
-          ..read(budgetsRevisionProvider.notifier).bump()
-          ..read(debtsRevisionProvider.notifier).bump();
+        _bumpWorkspaceData();
         return null;
       case Failure(:final error):
         return error;
     }
   }
+
+  void _bumpWorkspaceData() => ref
+    ..read(transactionsRevisionProvider.notifier).bump()
+    ..read(walletsRevisionProvider.notifier).bump()
+    ..read(budgetsRevisionProvider.notifier).bump()
+    ..read(debtsRevisionProvider.notifier).bump();
 
   Future<void> clear() async {
     // While the tokens still work: the route needs this session.

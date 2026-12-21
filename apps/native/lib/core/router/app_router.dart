@@ -55,6 +55,10 @@ class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
   static const String onboarding = '/onboarding';
+
+  /// The onboarding create flow for a user who already has a workspace
+  /// (MOB-3); onboarding itself is only for a session without one.
+  static const String newWorkspace = '/settings/workspaces/new';
   static const String trans = '/trans';
   static const String debts = '/debts';
   static const String stats = '/stats';
@@ -311,6 +315,10 @@ GoRouter buildAppRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.mainCurrency,
         builder: (context, state) => const MainCurrencyScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.newWorkspace,
+        builder: (context, state) => const OnboardingScreen(another: true),
       ),
       GoRoute(
         path: AppRoutes.members,
