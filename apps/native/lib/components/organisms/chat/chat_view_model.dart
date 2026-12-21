@@ -9,6 +9,7 @@ import 'package:oewang/data/repositories/receipts_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
 import 'package:oewang/domain/models/chat.dart';
 import 'package:oewang/domain/models/chat_turn.dart';
+import 'package:oewang/domain/models/receipt_job.dart';
 import 'package:oewang/domain/models/vault_file.dart';
 
 /// One conversation: its stored messages and the turn in flight (MOB-8).
@@ -35,8 +36,13 @@ class ChatViewModel extends ChangeNotifier {
   List<VaultFile> attachments = const [];
   bool uploading = false;
 
-  /// Set once files sent with no words were queued for the receipt reader.
-  bool readingReceipt = false;
+  /// How often a running receipt job is asked after, as on the web.
+  static const receiptPollEvery = Duration(seconds: 2);
+
+  /// The receipt jobs started here, by vault file id (D131).
+  Map<String, ReceiptJob> receiptJobs = const {};
+  Timer? _receiptPoll;
+  bool _polling = false;
   String? _sessionId;
   StreamSubscription<ChatEvent>? _sub;
   bool _disposed = false;
@@ -48,6 +54,14 @@ class ChatViewModel extends ChangeNotifier {
   AppError? error;
 
   bool get canSend => !turn.isActive && !loading && !uploading;
+
+  /// The newest receipt still being read, or the newest that failed. A saved
+  /// one needs no line: its table is posted into the conversation.
+  ReceiptJob? get receiptNote =>
+      receiptJobs.values.where((j) => j.status != 'done').lastOrNull;
+
+  /// Asking after running receipt jobs; stops when they end or on leave.
+  bool get watchingReceipts => _receiptPoll != null;
 
   /// Uploads [file] to the vault and holds it for the next message.
   Future<AppError?> attach(File file) async {
@@ -137,9 +151,18 @@ class ChatViewModel extends ChangeNotifier {
                 sessionId: id,
                 immediate: true,
               );
-              if (queued case Failure(error: final e)) error = e;
+              switch (queued) {
+                case Success():
+                  receiptJobs = {
+                    ...receiptJobs,
+                    fileId: ReceiptJob(vaultFileId: fileId),
+                  };
+                case Failure(error: final e):
+                  error = e;
+                case null:
+              }
             }
-            readingReceipt = error == null;
+            _watchReceipts();
           }
         case Failure(error: final e):
           attachments = files;
@@ -190,6 +213,52 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
+  void _watchReceipts() {
+    if (_receiptPoll != null || !receiptJobs.values.any((j) => j.isActive)) {
+      return;
+    }
+    _receiptPoll = Timer.periodic(
+      receiptPollEvery,
+      (_) => unawaited(pollReceipts()),
+    );
+  }
+
+  /// One look at the running receipt jobs. A saved one reloads the
+  /// conversation, where the reader posted its table; an ended one is
+  /// marked seen so no later notice repeats it, as the web does.
+  @visibleForTesting
+  Future<void> pollReceipts() async {
+    final receipts = _receipts;
+    final active = [
+      for (final j in receiptJobs.values)
+        if (j.isActive) j.vaultFileId,
+    ];
+    if (_polling || receipts == null || active.isEmpty) return;
+    _polling = true;
+    final res = await receipts.jobs(active);
+    _polling = false;
+    if (_disposed) return;
+    // A failed look (offline, say) is tried again on the next tick.
+    if (res case Success(value: final rows)) {
+      final next = {...receiptJobs};
+      for (final row in rows) {
+        next[row.vaultFileId] = row;
+      }
+      receiptJobs = next;
+      final ended = [
+        for (final row in rows)
+          if (!row.isActive) ?row.id,
+      ];
+      if (ended.isNotEmpty) unawaited(receipts.markSeen(ended));
+      if (rows.any((r) => r.status == 'done')) await reload();
+    }
+    if (!receiptJobs.values.any((j) => j.isActive)) {
+      _receiptPoll?.cancel();
+      _receiptPoll = null;
+    }
+    _notify();
+  }
+
   /// Stops generation; the API keeps the partial reply (CHAT-9).
   void stop() {
     if (!turn.isActive) return;
@@ -223,6 +292,8 @@ class ChatViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _receiptPoll?.cancel();
+    _receiptPoll = null;
     unawaited(_sub?.cancel());
     super.dispose();
   }
