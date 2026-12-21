@@ -33,11 +33,19 @@ class ReceiptsRepositoryRemote implements ReceiptsRepository {
   }
 
   @override
-  Future<Result<void, AppError>> queue(String vaultFileId) async {
+  Future<Result<void, AppError>> queue(
+    String vaultFileId, {
+    String? sessionId,
+    bool immediate = false,
+  }) async {
     try {
       await _api.post(
         '/receipts/pending',
-        data: {'vault_file_id': vaultFileId},
+        data: {
+          'vault_file_id': vaultFileId,
+          'session_id': ?sessionId,
+          if (immediate) 'immediate': true,
+        },
       );
       return const Success(null);
     } on DioException catch (e) {

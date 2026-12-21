@@ -9,10 +9,12 @@ import 'package:oewang/components/organisms/chat/chat_artifact_card.dart';
 import 'package:oewang/components/organisms/chat/chat_screen.dart';
 import 'package:oewang/components/organisms/vault/vault_screen.dart';
 import 'package:oewang/config/dependencies.dart';
+import 'package:oewang/core/result/result.dart';
 import 'package:oewang/core/theme/app_theme.dart';
 import 'package:oewang/data/repositories/categories_repository.dart';
 import 'package:oewang/data/repositories/chat_repository.dart';
 import 'package:oewang/data/repositories/feedback_repository.dart';
+import 'package:oewang/data/repositories/receipts_repository.dart';
 import 'package:oewang/data/repositories/transaction_items_repository.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
@@ -21,6 +23,7 @@ import 'package:oewang/data/repositories/workspaces_repository.dart';
 import 'package:oewang/data/repositories_fake/categories_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/chat_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/feedback_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/receipts_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/transaction_items_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/transactions_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/vault_repository_fake.dart';
@@ -28,6 +31,7 @@ import 'package:oewang/data/repositories_fake/wallets_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/domain/models/chat.dart';
 import 'package:oewang/domain/models/money.dart';
+import 'package:oewang/domain/models/receipt_draft.dart';
 import 'package:oewang/domain/models/session.dart';
 import 'package:oewang/domain/models/transaction.dart';
 import 'package:oewang/domain/models/vault_file.dart';
@@ -61,6 +65,11 @@ Widget _app(
     ),
     transactionItemsRepositoryProvider.overrideWith(
       (ref) => TransactionItemsRepositoryFake() as TransactionItemsRepository,
+    ),
+    receiptsRepositoryProvider.overrideWith(
+      (ref) =>
+          ReceiptsRepositoryFake((id) => Success(ReceiptDraft(vaultFileId: id)))
+              as ReceiptsRepository,
     ),
     walletsRepositoryProvider.overrideWith(
       (ref) => WalletsRepositoryFake() as WalletsRepository,
@@ -164,6 +173,45 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(transactions.items.single.categoryId, 'cat-rent');
+  });
+
+  testWidgets('OEW-150 an empty chat offers the suggestions and sends one', (
+    tester,
+  ) async {
+    final chat = ChatRepositoryFake();
+    await tester.pumpWidget(_app(const ChatScreen(), chat: chat));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add a 50,000 lunch expense'));
+    await tester.pump();
+    expect(chat.sent, ['Add a 50,000 lunch expense']);
+    expect(find.byTooltip('Attach a photo'), findsOneWidget);
+  });
+
+  testWidgets('OEW-150 an answer renders Markdown with no link to tap', (
+    tester,
+  ) async {
+    final chat = ChatRepositoryFake()
+      ..stored['s1'] = [
+        const ChatMessage(
+          id: 'm1',
+          role: ChatRole.assistant,
+          content: 'Top:\n\n- **Food** 40%\n- [Rent](https://evil.test) 30%',
+        ),
+      ];
+    await tester.pumpWidget(
+      _app(
+        const ChatScreen(sessionId: 's1'),
+        chat: chat,
+        role: 'member',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('**'), findsNothing);
+    expect(find.textContaining('evil.test'), findsNothing);
+    expect(find.textContaining('Rent', findRichText: true), findsOneWidget);
+    expect(find.byTooltip('Attach a photo'), findsNothing);
   });
 
   testWidgets('OEW-140 a viewer sees the saved table without controls', (

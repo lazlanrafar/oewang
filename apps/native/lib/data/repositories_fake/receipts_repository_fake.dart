@@ -15,7 +15,11 @@ class ReceiptsRepositoryFake implements ReceiptsRepository {
       next(vaultFileId);
 
   @override
-  Future<Result<void, AppError>> queue(String vaultFileId) async {
+  Future<Result<void, AppError>> queue(
+    String vaultFileId, {
+    String? sessionId,
+    bool immediate = false,
+  }) async {
     queued.add(vaultFileId);
     return const Success(null);
   }

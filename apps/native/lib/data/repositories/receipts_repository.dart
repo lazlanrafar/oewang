@@ -12,5 +12,11 @@ abstract class ReceiptsRepository {
   Future<Result<ReceiptDraft, AppError>> parse(String vaultFileId);
 
   /// `POST /v1/receipts/pending`: read it later. Queuing twice is one job.
-  Future<Result<void, AppError>> queue(String vaultFileId);
+  /// From chat, [sessionId] names the conversation the saved table is
+  /// posted to and [immediate] reads it now (D131).
+  Future<Result<void, AppError>> queue(
+    String vaultFileId, {
+    String? sessionId,
+    bool immediate = false,
+  });
 }
