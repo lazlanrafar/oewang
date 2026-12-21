@@ -118,6 +118,10 @@ class TransactionsRepositoryOffline implements TransactionsRepository {
             'id': 'currency',
             'code': value.currency,
           });
+          await _db.putRow(ws, 'meta', {
+            'id': _summaryKey(from, to),
+            'body': value.toJson(),
+          });
           return res;
         case Failure(error: NetworkError()):
           break;
@@ -136,14 +140,25 @@ class TransactionsRepositoryOffline implements TransactionsRepository {
       if (r['type'] == 'income') income += base;
       if (r['type'] == 'expense') expense += base;
     }
+    // The per-wallet and per-note rows are the API's last answer for this
+    // range: summing them here would be the client doing D27's job.
+    final cached = (await _db.row(ws, 'meta', _summaryKey(from, to)))?['body'];
+    final last = cached is Map<String, dynamic>
+        ? TransactionsSummary.fromJson(cached)
+        : null;
     return Success(
       TransactionsSummary(
         currency: currency,
         income: Money(amount: income, currency: currency),
         expense: Money(amount: expense, currency: currency),
+        byWallet: last?.byWallet ?? const [],
+        byNote: last?.byNote ?? const [],
       ),
     );
   }
+
+  static String _summaryKey(DateTime from, DateTime to) =>
+      'summary:${_day(from)}:${_day(to)}';
 
   /// The API's row online; offline, or when the request gets no answer, the
   /// cached one.

@@ -17,6 +17,10 @@ class TransactionsRepositoryFake implements TransactionsRepository {
 
   List<Transaction> get items => List.unmodifiable(_items);
 
+  /// What [summary] answers for `by_wallet` and `by_note`, set by a test.
+  List<WalletTotal> byWallet = const [];
+  List<NoteTotal> byNote = const [];
+
   @override
   Future<Result<List<Transaction>, AppError>> list(
     TransactionsListQuery query,
@@ -53,6 +57,8 @@ class TransactionsRepositoryFake implements TransactionsRepository {
         currency: currency,
         income: Money(amount: income, currency: currency),
         expense: Money(amount: expense, currency: currency),
+        byWallet: byWallet,
+        byNote: byNote,
       ),
     );
   }

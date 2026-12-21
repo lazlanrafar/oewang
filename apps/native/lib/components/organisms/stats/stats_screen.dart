@@ -18,7 +18,6 @@ import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
-import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/domain/models/budget_status.dart';
 import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/overview.dart';
@@ -81,37 +80,15 @@ final _overviewProvider = FutureProvider.autoDispose
       return res.fold((o) => o, (e) => throw e);
     });
 
-/// The Note tab reads at most this many pages of [_notePageSize] rows.
-const _maxNotePages = 20;
-const _notePageSize = 100;
-
-/// Every transaction in an inclusive `(from, to)` range, up to the page cap,
-/// for the Note tab alone. `partial` is true when the cap cut the range
-/// short. Rebuilt on the transactions revision.
-// shortcut: notes are summed here (D27) because the API has no per-note
-// totals; replace with that endpoint once it exists.
-final _rangeTransactionsProvider = FutureProvider.autoDispose
-    .family<({List<Transaction> rows, bool partial}), (DateTime, DateTime)>((
-      ref,
-      range,
-    ) async {
+/// `GET /v1/transactions/summary` for an inclusive `(from, to)` range: the
+/// Note tab's per-note counts and totals, all from the API (D27).
+final _rangeSummaryProvider = FutureProvider.autoDispose
+    .family<TransactionsSummary, (DateTime, DateTime)>((ref, range) async {
       ref.watch(transactionsRevisionProvider);
-      final repo = ref.watch(transactionsRepositoryProvider);
-      final rows = <Transaction>[];
-      for (var page = 1; page <= _maxNotePages; page++) {
-        final res = await repo.list(
-          TransactionsListQuery(
-            from: range.$1,
-            to: range.$2,
-            page: page,
-            limit: _notePageSize,
-          ),
-        );
-        final batch = res.fold((txs) => txs, (e) => throw e);
-        rows.addAll(batch);
-        if (batch.length < _notePageSize) return (rows: rows, partial: false);
-      }
-      return (rows: rows, partial: true);
+      final res = await ref
+          .watch(transactionsRepositoryProvider)
+          .summary(from: range.$1, to: range.$2);
+      return res.fold((s) => s, (e) => throw e);
     });
 
 /// The month's budgets, keyed so each month caches its own. Bumped with the
@@ -288,7 +265,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       ).future,
                     ),
                   if (_topIndex == 2)
-                    ref.refresh(_rangeTransactionsProvider(key).future),
+                    ref.refresh(_rangeSummaryProvider(key).future),
                 ]),
                 child: switch (_topIndex) {
                   0 => overview.when(
@@ -314,19 +291,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   ),
                   _ =>
                     ref
-                        .watch(_rangeTransactionsProvider(key))
+                        .watch(_rangeSummaryProvider(key))
                         .when(
-                          data: (range) => _NoteBody(
-                            partial: range.partial,
-                            rows: aggregateNotes(
-                              transactions: range.rows,
+                          data: (summary) => _NoteBody(
+                            rows: notesFor(
+                              summary.byNote,
                               incomeMode: _incomeMode,
-                              currency:
-                                  ref
-                                      .watch(currentWorkspaceProvider)
-                                      .valueOrNull
-                                      ?.currencyCode ??
-                                  '',
                             ),
                           ),
                           loading: _loading,
@@ -630,11 +600,8 @@ class _CategoryRow extends StatelessWidget {
 /// Note tab — transactions grouped by note (`name`) with a count + summed
 /// amount, sorted by count then amount.
 class _NoteBody extends StatelessWidget {
-  const _NoteBody({required this.rows, this.partial = false});
-  final List<NoteRow> rows;
-
-  /// The range held more rows than the tab reads, so the totals are short.
-  final bool partial;
+  const _NoteBody({required this.rows});
+  final List<NoteTotal> rows;
 
   @override
   Widget build(BuildContext context) {
@@ -644,18 +611,6 @@ class _NoteBody extends StatelessWidget {
     }
     return Column(
       children: [
-        if (partial)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(
-              'Partial: only the first '
-              '${_maxNotePages * _notePageSize} transactions are counted.',
-              style: OewangFonts.sans(
-                color: palette.mutedForeground,
-                fontSize: OewangFonts.footnote,
-              ),
-            ),
-          ),
         // Column header: Note · count (sorted desc) · Amount.
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -700,7 +655,7 @@ class _NoteBody extends StatelessWidget {
 
 class _NoteRowTile extends StatelessWidget {
   const _NoteRowTile({required this.row});
-  final NoteRow row;
+  final NoteTotal row;
 
   @override
   Widget build(BuildContext context) {
@@ -712,7 +667,7 @@ class _NoteRowTile extends StatelessWidget {
           Expanded(
             flex: 5,
             child: Text(
-              row.label,
+              row.note,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: OewangFonts.sans(color: palette.foreground),
@@ -729,7 +684,7 @@ class _NoteRowTile extends StatelessWidget {
           Expanded(
             flex: 4,
             child: MoneyText(
-              amount: row.amount,
+              amount: row.total,
               color: palette.foreground,
               textAlign: TextAlign.right,
             ),
