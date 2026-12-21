@@ -1045,8 +1045,11 @@ Requirements: TXN-28
 ### US-079: Item categories on mobile (OEW-117)
 Requirements: MOB-11
 
-- [ ] Category picker per item; "+N" on a row; the matched portion under a category filter
-- [ ] Item writes queue offline with client ids
+- [x] Category picker per item; "+N" on a row
+- [ ] The matched portion under a category filter (the row renders `matched_amount`; no mobile screen filters by category yet)
+- [x] An item's category change queues offline (`PUT` of the whole item; the item routes take no `If-Match`)
+- [ ] Item creates with client ids (needs `POST …/items` to take an `id`; no mobile screen adds an item)
+- [x] The transaction form lists the items with name, amount and category; a viewer sees them read-only (MOB-5)
 - [x] `fvm flutter analyze` and `fvm flutter test` pass
 - [ ] Verified on a device
 

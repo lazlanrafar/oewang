@@ -18,6 +18,7 @@ import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/molecules/segmented_tabs.dart';
 import 'package:oewang/components/organisms/transactions/transactions_form_view_model.dart';
+import 'package:oewang/components/organisms/transactions/transactions_items_section.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -517,6 +518,11 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   // Keyed per draft: Continue clears attachmentIds, and the
                   // tiles (and any upload still running) go with them.
                   _DescriptionRow(key: ValueKey(vm.draft), vm: vm),
+                  if (widget.transaction case final t?)
+                    TransactionItemsSection(
+                      transaction: t,
+                      readOnly: !ref.watch(canWriteProvider),
+                    ),
                   if (vm.save.error != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),

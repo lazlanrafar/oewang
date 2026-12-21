@@ -89,7 +89,7 @@ Public keys are not secrets. The FCM config files (`google-services.json`, `Goog
 | splash, `/sync` check | `GET /v1/auth/me`, `GET /v1/workspaces`, `POST /v1/auth/switch-workspace` |
 | `transactions/*` daily, calendar, monthly, search | `GET /v1/transactions` |
 | `transactions/transactions_summary_screen` | `GET /v1/transactions/summary`, `GET /v1/overview` |
-| `transactions/transactions_form_screen` | `POST`, `PATCH`, `DELETE /v1/transactions[/{id}]` |
+| `transactions/transactions_form_screen` | `POST`, `PATCH`, `DELETE /v1/transactions[/{id}]`, `GET`, `PUT /v1/transactions/{id}/items[/{item_id}]` |
 | `stats/stats_screen` | `GET /v1/transactions/summary`, `GET /v1/overview` |
 | `wallets/*` | `/v1/wallets*`, `/v1/wallet-groups*` |
 | `categories/*` | `/v1/categories*` |
@@ -121,7 +121,7 @@ What the transaction screens read, and where they differ from the old app:
 - The transaction settings themselves run on the old defaults (month from the 1st, Daily tab first, swipe changes month).
 - A member (the read-only role) sees no add button, opens no row for editing and gets no delete (MOB-5).
 - A row whose items span other categories reads its own category followed by "+N", from the API's `other_category_count` (TXN-26); the count is never worked out on the device. When a row carries `matched_amount`, the matched portion sits under the whole amount, muted (TXN-25). No screen sends a `category_id` filter yet, so that second line does not appear today.
-- Line items have no screen here yet: the app reads and writes no `/v1/transactions/{id}/items`, and the queue has no item kind. MOB-11's picker for an item's category and its offline write wait on that screen.
+- An opened transaction lists its line items under the description: name, category and amount, from `GET /v1/transactions/{id}/items` (MOB-11). A writer taps an item to move it to another category with the form's category panel (the transaction's type's categories); the change is a `PUT` of the whole item as cached, so nothing else on it moves. The row's "+N" is reread from the API after the change, never counted here (D27). A viewer's tap on a row opens the same list read-only in a sheet, since a viewer opens no form (MOB-5). Adding or deleting an item stays on the web: `POST …/items` takes no client id, so an item made offline could not be replayed safely.
 
 What the other screens read, and where they differ from the old app:
 
@@ -161,7 +161,7 @@ Adapted from the web app's screens with the old app's components and tokens.
 
 ## Offline (D114, D115)
 
-- Offline writes cover transactions, wallets, categories, debts, debt payments (pay and cancel) and contacts, including merge (MOB-10, D120). Everything else needs a connection and says so.
+- Offline writes cover transactions, wallets, categories, debts, debt payments (pay and cancel), contacts, including merge (MOB-10, D120), and a line item's category (MOB-11). Everything else needs a connection and says so.
 - Each create gets a CUID2 on the device, used as the row's `id` locally and sent to the API (D114). A transaction made offline can name a wallet or category made offline.
 - The queue is a drift table, replayed strictly in order, one request at a time. A create is safe to replay; a `200` for an existing id is success.
 - A queued edit carries `If-Match` with the `updated_at` it was based on. `409 STALE` stops that entry and shows the conflict: discard (drop the entry, take `details.current`) or apply anyway (resend without `If-Match`). Later entries for other rows keep going.
@@ -180,6 +180,7 @@ As built (`lib/data/services/{db,sync}`, `lib/data/repositories_offline/`):
 - A member never queues: the write goes to the API, which refuses it, or the network error is shown.
 - Signing out (log out or delete account) empties both tables, in every workspace, so the next person on the phone neither sees the cached rows nor replays the queue under their own token. The log-out dialog says how many unsent changes it will discard. A refresh the API refuses is not a choice the person made, so it empties only the cache and keeps the queue: the same user signing back in replays it. Each sign-in records the user id; a sign-in by another user, or with no user recorded, empties the queue first.
 - Debts: a queued payment through a wallet adds its wallet delta to the balance estimate and lowers the cached debt's remaining amount; the cached status follows the API's rule (DEBT-2). A replay the API refuses (`PAYMENT_EXCEEDS_REMAINING` because the debt was paid on the web meanwhile, `DEBT_HAS_PAYMENTS`, `CONTACT_HAS_DEBTS`) is a failed entry like any other `4xx`. A queued split bill does not exist: split bill has no screen (DEBT-10).
+- Line items are cached per transaction under the kind `transactions/{id}/items`, the request path as for payments. A queued item change replays as `PUT` without `If-Match`: the item routes have no version, so the last write wins.
 - Not offline: wallet and category reorder, wallet group writes, a wallet's opening balance (`/adjust`), attachments.
 
 ## Push (D116)

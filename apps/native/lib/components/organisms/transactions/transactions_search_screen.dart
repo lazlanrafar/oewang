@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
+import 'package:oewang/components/organisms/transactions/transactions_items_section.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/router/app_router.dart';
@@ -148,10 +149,10 @@ class _TransactionSearchScreenState
             final t = results[i];
             return TransactionRow(
               transaction: t,
-              // A viewer opens nothing that writes (MOB-5).
+              // A viewer opens nothing that writes (MOB-5), only the items.
               onTap: ref.watch(canWriteProvider)
                   ? () => context.push(AppRoutes.transactionForm, extra: t)
-                  : null,
+                  : () => showTransactionItemsSheet(context, t),
             );
           },
         );

@@ -24,6 +24,7 @@ import 'package:oewang/data/repositories/passkeys_repository.dart';
 import 'package:oewang/data/repositories/rates_repository.dart';
 import 'package:oewang/data/repositories/receipts_repository.dart';
 import 'package:oewang/data/repositories/telegram_repository.dart';
+import 'package:oewang/data/repositories/transaction_items_repository.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/users_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
@@ -33,6 +34,7 @@ import 'package:oewang/data/repositories/workspaces_repository.dart';
 import 'package:oewang/data/repositories_offline/categories_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/contacts_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/debts_repository_offline.dart';
+import 'package:oewang/data/repositories_offline/transaction_items_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/transactions_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/wallet_groups_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/wallets_repository_offline.dart';
@@ -170,6 +172,13 @@ final transactionsRepositoryProvider = Provider<TransactionsRepository>((ref) {
     sync: ref.watch(syncServiceProvider),
   );
 });
+
+final transactionItemsRepositoryProvider = Provider<TransactionItemsRepository>(
+  (ref) => TransactionItemsRepositoryOffline(
+    api: ref.watch(apiClientProvider),
+    sync: ref.watch(syncServiceProvider),
+  ),
+);
 
 final overviewRepositoryProvider = Provider<OverviewRepository>((ref) {
   return OverviewRepositoryRemote(ref.watch(apiClientProvider));
