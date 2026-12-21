@@ -2422,7 +2422,10 @@ mod offline_writes {
                 .await
                 .unwrap();
         assert_eq!(count, 1);
-        assert_eq!(audit_actions(&pool, ID).await, vec!["transaction_item.created"]);
+        assert_eq!(
+            audit_actions(&pool, ID).await,
+            vec!["transaction_item.created"]
+        );
 
         // An id another kind of row holds is refused, never answered.
         let error = service::add_item_with_id(&pool, actor(), Some(&row.id), &row.id, item())
