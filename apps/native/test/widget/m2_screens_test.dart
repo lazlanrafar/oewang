@@ -201,5 +201,30 @@ void main() {
       expect(find.text('Test User'), findsOneWidget);
       expect(find.text('Owner'), findsOneWidget);
     });
+
+    testWidgets('OEW-151 a member reads the list with no invite', (
+      tester,
+    ) async {
+      await _pump(tester, 'member', const MembersScreen());
+      expect(find.byTooltip('Invite'), findsNothing);
+      await tester.tap(find.text('Test User'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change role'), findsNothing);
+    });
+
+    testWidgets('OEW-151 an admin changes a role through the API', (
+      tester,
+    ) async {
+      await _pump(tester, 'admin', const MembersScreen());
+      expect(find.byTooltip('Invite'), findsOneWidget);
+      await tester.tap(find.text('Test User'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change role'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Admin').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Admin'), findsOneWidget);
+      expect(find.text('Owner'), findsNothing);
+    });
   });
 }

@@ -128,7 +128,7 @@ What the other screens read, and where they differ from the old app:
 
 | Screen | Reads | Differs |
 |---|---|---|
-| `settings/members` (new) | `GET /v1/workspaces/current/members` | Read-only list; invites, role changes and removal stay on the web |
+| `settings/members` (new) | `GET`, `PATCH`, `DELETE /v1/workspaces/current/members[/{user_id}]`, `POST /v1/workspaces/current/invites` | An owner or admin invites by email with a role (Invite in the header), and taps a member to change the role or remove them behind a confirm. Every other role reads the list. The app only hides the controls: the API refuses what the role may not do (`LAST_OWNER`, an admin acting on an owner) and its message is shown. Pending invites and revoking them stay on the web |
 | `stats` (Stats, Budget tabs) | `GET /v1/overview` for the period, `GET /v1/budgets?month=` | Category totals and shares are the API's: the top six and one "Other" row, where the old list had every category. The Budget tab's remaining, percent and bar come from the budgets answer |
 | `stats` (Note tab) | up to 20 pages of 100 rows of `GET /v1/transactions` | The API has no per-note total, so the tab adds the rows' `base_amount` (workspace currency) per note, as the old app added amounts. Past 2,000 rows it says the totals are partial |
 | `budgets/*` | `/v1/budgets*` | Totals, remaining and percent are the API's, past 100% when over |

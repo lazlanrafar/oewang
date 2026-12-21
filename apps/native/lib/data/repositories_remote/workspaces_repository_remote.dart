@@ -121,6 +121,31 @@ class WorkspacesRepositoryRemote implements WorkspacesRepository {
     }
   }
 
+  // The API decides who may do what and audits each change (WS-3, WS-4).
+  @override
+  Future<Result<void, AppError>> invite(String email, String role) => _void(
+    () => _api.post(
+      '/workspaces/current/invites',
+      data: {'email': email, 'role': role},
+    ),
+  );
+
+  @override
+  Future<Result<void, AppError>> setMemberRole(String userId, String role) =>
+      _void(
+        () => _api.patch(
+          '/workspaces/current/members/${Uri.encodeComponent(userId)}',
+          data: {'role': role},
+        ),
+      );
+
+  @override
+  Future<Result<void, AppError>> removeMember(String userId) => _void(
+    () => _api.delete(
+      '/workspaces/current/members/${Uri.encodeComponent(userId)}',
+    ),
+  );
+
   @override
   Future<Result<Set<String>, AppError>> planFeatures() async {
     try {
