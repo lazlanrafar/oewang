@@ -105,11 +105,14 @@ async function usageCalls(page: Page, feature: string): Promise<number> {
 }
 
 test.describe('AI flows', () => {
-	test('US-034: a receipt uploaded in chat is read, confirmed and saved with its items', async ({
+	test('US-034: a receipt sent in chat is read and saved with its items, without a confirm step', async ({
 		page,
 		browser
 	}) => {
-		test.slow();
+		// Since D131 (OEW-142) a receipt saves itself: no confirm form. The
+		// conversation shows the reader's status, then the saved card. A read
+		// takes 30 to 80 seconds on the gateway, past test.slow()'s 90.
+		test.setTimeout(240_000);
 		needsModel();
 		const shop = `KOPI E2E ${Date.now().toString(36).toUpperCase()}`;
 
@@ -134,30 +137,22 @@ test.describe('AI flows', () => {
 			buffer: png
 		});
 
-		await expect(page).toHaveURL(/canvas=receipt&id=/, { timeout: 30_000 });
-		const panel = page.getByRole('complementary', {
-			name: 'Check this receipt'
+		// Files alone send a message with no words, which starts no turn.
+		const send = page.getByRole('button', { name: 'Send' });
+		await expect(send).toBeEnabled({ timeout: 30_000 });
+		await send.click();
+
+		await expect(page.getByText(/Saved 1 transaction\b/)).toBeVisible({
+			timeout: 2 * AI
 		});
-		await expect(panel).toBeVisible();
-		// Beside, not over: the conversation keeps its composer.
-		await expect(page.getByLabel('Message')).toBeVisible();
+		await page.screenshot({
+			path: SHOT('receipt-saved-in-chat'),
+			fullPage: true
+		});
 
-		const merchant = panel.locator('#receipt-merchant');
-		await expect(merchant).toBeVisible({ timeout: AI });
-		await page.screenshot({ path: SHOT('receipt-parsed'), fullPage: true });
-
-		await expect(merchant).toHaveValue(/kopi/i);
-		await expect(panel.locator('#receipt-total')).toHaveValue(/43[.,]?000/);
-		await expect(panel.getByLabel('Line 1 description')).not.toHaveValue('');
-		await expect(panel.getByLabel('Line 2 description')).not.toHaveValue('');
-		// Every field is editable: correct the merchant to a known name.
-		await merchant.fill(shop);
-
-		await panel.getByRole('button', { name: 'Create transaction' }).click();
-		await expect(page).not.toHaveURL(/canvas=/, { timeout: 30_000 });
-
-		await page.goto('/transactions');
-		const row = page.getByRole('row').filter({ hasText: shop });
+		// The receipt is dated 20 November 2026; the list opens on the current month.
+		await page.goto('/transactions?start_date=2026-11-01&end_date=2026-11-30');
+		const row = page.getByRole('row').filter({ hasText: /kopi/i });
 		await expect(row).toHaveCount(1);
 		await expect(row).toContainText('43.000');
 
@@ -173,7 +168,7 @@ test.describe('AI flows', () => {
 		await page.screenshot({ path: SHOT('receipt-detail'), fullPage: true });
 	});
 
-	test('US-034 + US-050: a receipt from the transactions page, cancelled; receipt and chat move usage', async ({
+	test('US-034 + US-050: a receipt from the transactions page saves itself and opens; receipt and chat move usage', async ({
 		page,
 		browser
 	}) => {
@@ -196,30 +191,22 @@ test.describe('AI flows', () => {
 		const dialog = page.getByRole('dialog');
 		await dropFile(
 			dialog.getByRole('button', { name: /click to browse/i }),
-			'receipt-cancel.png',
+			'receipt-scan.png',
 			'image/png',
-			await receiptPng(browser, 'TOKO CANCEL E2E')
+			await receiptPng(browser, 'TOKO SCAN E2E')
 		);
 
+		// The canvas follows the job; once saved, the page opens the
+		// transaction's detail sheet (D131).
 		await expect(page).toHaveURL(/canvas=receipt&id=/, { timeout: 30_000 });
-		const panel = page.getByRole('complementary', {
-			name: 'Check this receipt'
-		});
-		await expect(panel.locator('#receipt-merchant')).toBeVisible({
-			timeout: AI
-		});
+		await expect(page).toHaveURL(/detail=/, { timeout: AI });
+		await expect(page.getByRole('dialog')).toContainText('receipt-scan.png');
 		await page.screenshot({
 			path: SHOT('receipt-transactions-page'),
 			fullPage: true
 		});
-
-		// Cancelling creates nothing and leaves the file in the vault (AI-2).
-		await panel.getByRole('button', { name: 'Cancel' }).click();
-		await expect(page).not.toHaveURL(/canvas=/);
-		await page.reload();
-		await expect(page.getByRole('row').filter({ hasText: /cancel e2e/i })).toHaveCount(0);
 		await page.goto('/vault');
-		await expect(page.getByText('receipt-cancel.png').first()).toBeVisible();
+		await expect(page.getByText('receipt-scan.png').first()).toBeVisible();
 
 		// The parse is on the usage page.
 		expect(await usageCalls(page, 'Receipt scan')).toBeGreaterThanOrEqual(1);
@@ -298,7 +285,9 @@ test.describe('AI flows', () => {
 		const second = await importOnce('second');
 		expect(second).toMatchObject({ created: 0, duplicates: 3, skipped: 0 });
 
-		await page.goto('/transactions');
+		// The statement's rows are dated November 2026; name the range, since
+		// the list opens on the current month.
+		await page.goto('/transactions?start_date=2026-11-01&end_date=2026-11-30');
 		await expect(page.getByRole('row').filter({ hasText: tag })).toHaveCount(3);
 	});
 

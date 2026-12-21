@@ -90,8 +90,13 @@ test.describe('the assistant', () => {
 
 		// Then the ledger, read back through its own page. No manual
 		// reload: the invalidation map is what refreshes the screens that
+		// The list no longer prints a row count, so the row itself is the
+		// proof: one lunch, 50,000 out of Cash.
 		// are already open (D32), and this is a fresh navigation either way.
 		await page.goto('/transactions');
-		await expect(page.getByText('1 transaction(s)')).toBeVisible();
+		const lunch = page.getByRole('row', { name: /lunch/i });
+		await expect(lunch).toHaveCount(1);
+		await expect(lunch).toContainText('-IDR 50.000');
+		await expect(lunch).toContainText('Cash');
 	});
 });

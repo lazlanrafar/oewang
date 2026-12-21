@@ -59,7 +59,9 @@ test('an xlsx statement imports with its dates and exact amounts', async ({ page
 	await expect(page.getByText('Created').first()).toBeVisible({ timeout: 30_000 });
 	await page.screenshot({ path: 'test-results/import-xlsx-3.png', fullPage: true });
 
-	await page.goto('/transactions?search=XLSX');
+	// The fixture's rows are dated November 2026; the list opens on the
+	// current month, so the range is named rather than left to the date.
+	await page.goto('/transactions?search=XLSX&start_date=2026-11-01&end_date=2026-11-30');
 	const warung = page.getByRole('row', { name: /WARUNG XLSX/ });
 	await expect(warung).toBeVisible();
 	// IDR shows no decimals; the stored 87500.5 keeps them, which the Rust
