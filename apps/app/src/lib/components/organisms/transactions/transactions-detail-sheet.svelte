@@ -82,6 +82,8 @@
 	import * as Table from '../../atoms/table/index.js';
 	import { cn } from '$lib/utils.js';
 	import { formatMoney } from '$lib/money';
+	import { notInPlan } from '$lib/plans';
+	import { featureGate } from '$lib/workspace-data.svelte';
 	import type { Debt, TransactionDebts } from '$lib/server/debts';
 
 	let {
@@ -148,6 +150,9 @@
 	let pickerOpen = $state(false);
 	const tile = fileTile();
 	const picker = filePicker();
+	// Attaching a stored file stays; uploading a new one needs the vault (PLN-7).
+	const gate = featureGate();
+	const vaultOff = $derived(gate('vault'));
 
 	// The tiles show the file, so they carry the file's id rather than the
 	// link row's.
@@ -457,6 +462,7 @@
 									selected={attached}
 									onconfirm={(files) => onAttachmentsChange?.(files)}
 									{...picker}
+									uploadOff={vaultOff ? notInPlan(vaultOff) : null}
 								/>
 							{/if}
 						</Accordion.Content>

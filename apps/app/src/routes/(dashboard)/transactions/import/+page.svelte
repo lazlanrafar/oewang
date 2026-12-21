@@ -38,7 +38,7 @@
 		type MappingField
 	} from '$lib/column-mapping';
 	import { parseDelimited, type ParsedFile } from '$lib/csv';
-	import { messageForCode } from '$lib/errors';
+	import { messageForCode, readRefusal } from '$lib/errors';
 	import { t, type TranslationKey } from '$lib/i18n';
 	import { notInPlan } from '$lib/plans';
 	import { pageTitle } from '$lib/page-title';
@@ -102,6 +102,8 @@
 	let categoryMatches = $state<Record<string, string>>({});
 	let mappingPending = $state(false);
 	let mappingFailed = $state(false);
+	/** A plan refusal says why, where a plain failure says "map by hand" (OEW-141). */
+	let mappingRefusal = $state<string | null>(null);
 	/** Why the chosen file was not read, as an API code. */
 	let fileError = $state('');
 	let readingSpreadsheet = $state(false);
@@ -194,6 +196,7 @@
 
 		mappingPending = true;
 		mappingFailed = false;
+		mappingRefusal = null;
 
 		try {
 			const response = await fetch('/transactions/import/map-columns', {
@@ -205,7 +208,11 @@
 				})
 			});
 
-			if (!response.ok) throw new Error(String(response.status));
+			if (!response.ok) {
+				const { code } = await readRefusal(response);
+				if (code === 'QUOTA_TOKENS_EXCEEDED') mappingRefusal = messageForCode(code);
+				throw new Error(String(response.status));
+			}
 
 			const proposed = cleanMapping(await response.json(), file.columns);
 			// An answer that mapped nothing is the same as no answer: the
@@ -498,7 +505,7 @@
 				<p class="text-subtle text-small">{t('import.mapping_pending')}</p>
 			{:else if mappingFailed}
 				<!-- The assistant is one of two paths, never the only one. -->
-				<p class="text-subtle text-small">{t('import.mapping_failed')}</p>
+				<p class="text-subtle text-small">{mappingRefusal ?? t('import.mapping_failed')}</p>
 			{/if}
 
 			<div class="grid gap-4 sm:grid-cols-2">
