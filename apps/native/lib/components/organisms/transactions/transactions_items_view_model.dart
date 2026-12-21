@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
@@ -64,12 +65,16 @@ class TransactionItemsViewModel extends ChangeNotifier {
   }
 
   /// Answers the refusal, or null once the item holds [category] (sent, or
-  /// queued offline).
-  Future<AppError?> setCategory(TransactionItem item, Category category) async {
-    if (savingId != null || item.categoryId == category.id) return null;
+  /// queued offline). A null [category] clears the item's own, so it reads
+  /// as the transaction's again.
+  Future<AppError?> setCategory(
+    TransactionItem item,
+    Category? category,
+  ) async {
+    if (savingId != null || item.categoryId == category?.id) return null;
     savingId = item.id;
     _notify();
-    final res = await _items.setCategory(transactionId, item, category.id);
+    final res = await _items.setCategory(transactionId, item, category?.id);
     savingId = null;
     AppError? refused;
     switch (res) {
@@ -80,6 +85,34 @@ class TransactionItemsViewModel extends ChangeNotifier {
     }
     _notify();
     return refused;
+  }
+
+  /// Adds an item named [name] for [amount] as typed, in the transaction's
+  /// currency. Answers the refusal, or null once it is added (sent, or
+  /// queued offline). The amount stays a decimal, never a double (D12).
+  Future<AppError?> add(String name, String amount) async {
+    // A comma is refused, never guessed: "15,000" is fifteen thousand to
+    // one reader and fifteen to another.
+    final value = Decimal.tryParse(amount.trim());
+    if (value == null || value <= Decimal.zero) {
+      return const ValidationError(
+        field: 'amount',
+        message: 'Enter an amount above zero, such as 15000 or 12.50.',
+      );
+    }
+    final res = await _items.create(
+      transactionId,
+      name: name.trim(),
+      amount: value,
+    );
+    switch (res) {
+      case Success(:final value):
+        items = [...items, value];
+        _notify();
+        return null;
+      case Failure(error: final e):
+        return e;
+    }
   }
 
   void _notify() {

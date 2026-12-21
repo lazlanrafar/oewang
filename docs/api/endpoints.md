@@ -363,7 +363,7 @@ Takes the list's filters (above). Every figure is a decimal string, summed in SQ
 
 The offline queue's two tools (MOB-6, MOB-7, MOB-10), on transactions, wallets, categories, contacts, debts and debt payments alike.
 
-**Client `id` on create (D114).** `POST /v1/transactions`, `/v1/wallets`, `/v1/categories`, `/v1/contacts`, `/v1/debts` and `/v1/debts/{id}/payments` take an optional top-level `id` (on bulk pay, one per payment): a CUID2 of 24 to 32 lowercase letters and digits, starting with a letter, otherwise `VALIDATION_FAILED` on `id`. Without it the API makes the id, as before.
+**Client `id` on create (D114).** `POST /v1/transactions`, `/v1/wallets`, `/v1/categories`, `/v1/contacts`, `/v1/debts`, `/v1/debts/{id}/payments` and `/v1/transactions/{id}/items` take an optional top-level `id` (on bulk pay, one per payment): a CUID2 of 24 to 32 lowercase letters and digits, starting with a letter, otherwise `VALIDATION_FAILED` on `id`. Without it the API makes the id, as before.
 
 | The id… | Answer |
 |---|---|
@@ -441,8 +441,8 @@ First worksheet only. A number cell keeps the digits the file wrote; a date cell
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/v1/transactions/{id}/items` | any | Line items for a transaction |
-| POST | `/v1/transactions/{id}/items` | admin+ | Add one |
-| PUT | `/v1/transactions/{id}/items/{item_id}` | admin+ | Replace one |
+| POST | `/v1/transactions/{id}/items` | admin+ | Add one. Optional client `id` (D114, [above](#client-ids-and-if-match)); a repeat answers the item, even when it or its transaction was deleted since |
+| PUT | `/v1/transactions/{id}/items/{item_id}` | admin+ | Replace one. `category_id: null` clears the item's own category, so it falls back to the transaction's |
 | DELETE | `/v1/transactions/{id}/items/{item_id}` | admin+ | Soft delete one |
 | POST | `/v1/transactions/{id}/items/categorize` | admin+ | Propose and write a category for each item that has none (TXN-27). No body |
 

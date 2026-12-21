@@ -95,6 +95,9 @@ jobs:
       - name: ENV_VARS.md is current
         run: python3 scripts/env-vars.py --check
 
+      - name: migrations are expand-only
+        run: python3 scripts/migrations.py
+
       - name: every requirement is named by a story
         run: python3 scripts/coverage.py
 

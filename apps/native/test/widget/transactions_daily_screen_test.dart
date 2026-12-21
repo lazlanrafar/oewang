@@ -239,6 +239,11 @@ void main() {
     });
 
     testWidgets('edit mode deletes through the repository', (tester) async {
+      // A phone-tall surface: the default 800x600 puts the form's fixed
+      // Delete bar below the screen since the items section grew.
+      tester.view.physicalSize = const Size(800, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final existing = _tx('t1', 'Nasi', 5000, monthStart);
       final repo = TransactionsRepositoryFake(seed: [existing]);
       await tester.pumpWidget(

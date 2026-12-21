@@ -55,6 +55,31 @@ void main() {
     expect(repo.itemsOf('t1').single.categoryId, 'cat-rent');
   });
 
+  test('MOB-11 clears an item back to no category', () async {
+    final (vm, repo) = await open();
+    expect(await vm.setCategory(rice, null), isNull);
+    expect(repo.itemsOf('t1').single.categoryId, isNull);
+  });
+
+  test('MOB-6 adds an item for an exact decimal amount', () async {
+    final (vm, repo) = await open();
+    expect(await vm.add(' Tea ', '12.50'), isNull);
+    expect(vm.items.last.name, 'Tea');
+    expect(repo.itemsOf('t1').last.amount, Decimal.parse('12.5'));
+  });
+
+  test('MOB-6 refuses an amount it would have to guess at', () async {
+    final (vm, repo) = await open();
+    for (final amount in ['15,000', '0', '-1', 'abc']) {
+      expect(
+        await vm.add('Tea', amount),
+        isA<ValidationError>(),
+        reason: amount,
+      );
+    }
+    expect(repo.itemsOf('t1'), [rice]);
+  });
+
   test(
     'MOB-11 a refusal is answered and the item keeps its category',
     () async {

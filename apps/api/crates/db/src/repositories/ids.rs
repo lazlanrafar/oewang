@@ -4,7 +4,8 @@ use sqlx::PgExecutor;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdHolder {
-    /// `transaction`, `wallet`, `category`, `contact`, `debt` or `debt_payment`.
+    /// `transaction`, `wallet`, `category`, `contact`, `debt`, `debt_payment`
+    /// or `transaction_item`.
     pub kind: String,
     pub workspace_id: String,
 }
@@ -32,6 +33,8 @@ pub async fn holder(
            SELECT 'debt', workspace_id FROM debts WHERE id = $1
            UNION ALL
            SELECT 'debt_payment', workspace_id FROM debt_payments WHERE id = $1
+           UNION ALL
+           SELECT 'transaction_item', workspace_id FROM transaction_items WHERE id = $1
            LIMIT 1"#,
         id
     )

@@ -16,6 +16,7 @@ Future<String?> showTextFieldDialog(
   String? placeholder,
   bool obscureText = false,
   Iterable<String>? autofillHints,
+  TextInputType? keyboardType,
 }) => showAdaptiveDialog<String>(
   context: context,
   builder: (_) => _TextFieldDialog(
@@ -26,6 +27,7 @@ Future<String?> showTextFieldDialog(
     placeholder: placeholder,
     obscureText: obscureText,
     autofillHints: autofillHints,
+    keyboardType: keyboardType,
   ),
 );
 
@@ -38,6 +40,7 @@ class _TextFieldDialog extends StatefulWidget {
     required this.placeholder,
     required this.obscureText,
     required this.autofillHints,
+    required this.keyboardType,
   });
 
   final String title;
@@ -47,6 +50,7 @@ class _TextFieldDialog extends StatefulWidget {
   final String? placeholder;
   final bool obscureText;
   final Iterable<String>? autofillHints;
+  final TextInputType? keyboardType;
 
   @override
   State<_TextFieldDialog> createState() => _TextFieldDialogState();
@@ -80,6 +84,7 @@ class _TextFieldDialogState extends State<_TextFieldDialog> {
             autofocus: true,
             obscureText: widget.obscureText,
             autofillHints: widget.autofillHints,
+            keyboardType: widget.keyboardType,
             placeholder: widget.placeholder,
             onSubmitted: (_) => _confirm(),
           )
@@ -89,6 +94,7 @@ class _TextFieldDialogState extends State<_TextFieldDialog> {
             autofocus: true,
             obscureText: widget.obscureText,
             autofillHints: widget.autofillHints,
+            keyboardType: widget.keyboardType,
             hintText: widget.placeholder,
             onSubmitted: (_) => _confirm(),
           );
