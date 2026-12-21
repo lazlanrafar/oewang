@@ -82,7 +82,25 @@ describe('closingTotal', () => {
 	it('closes on the newest card the reply holds', () => {
 		const first = { ...payload, month_total_formatted: 'Rp 50.000' } as TransactionCard;
 		const second = { ...payload, month_total_formatted: 'Rp 80.000' } as TransactionCard;
-		expect(closingTotal([first, second])).toBe('Rp 80.000');
+		expect(closingTotal([first, second])).toEqual({
+			total: 'Rp 80.000',
+			category: null,
+			categoryTotal: null
+		});
 		expect(closingTotal([])).toBeNull();
+	});
+
+	it('carries the last row category total with its name', () => {
+		const card = {
+			...payload,
+			month_total_formatted: 'Rp 80.000',
+			month_category_name: 'Food',
+			month_category_total_formatted: 'Rp 30.000'
+		} as TransactionCard;
+		expect(closingTotal([card])).toEqual({
+			total: 'Rp 80.000',
+			category: 'Food',
+			categoryTotal: 'Rp 30.000'
+		});
 	});
 });

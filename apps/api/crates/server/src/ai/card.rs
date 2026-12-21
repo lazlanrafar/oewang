@@ -30,12 +30,21 @@ pub async fn build(pool: &PgPool, workspace_id: &str, transaction_id: &str) -> R
     let mut card = current(pool, workspace_id, transaction_id).await?;
 
     // The same summary query the Telegram reply uses, so the two agree.
-    let (total, _) = month_totals(pool, workspace_id, None).await?;
+    let category_id = card["category_id"].as_str().map(str::to_string);
+    let (total, category_total) = month_totals(pool, workspace_id, category_id.as_deref()).await?;
     let workspace = accounts::find_workspace(pool, workspace_id)
         .await
         .map_err(|error| AppError::Internal(error.into()))?
         .ok_or(AppError::NotFound)?;
     card["month_total_formatted"] = json!(format_money(total, &workspace.currency_code, false));
+    // The category is frozen with its total: a later recategorise re-reads
+    // `category_name`, and the old figure must keep the name it was for.
+    let category_name = card["category_name"].as_str().map(str::to_string);
+    if let (Some(total), Some(name)) = (category_total, category_name) {
+        card["month_category_name"] = json!(name);
+        card["month_category_total_formatted"] =
+            json!(format_money(total, &workspace.currency_code, false));
+    }
 
     Ok(card)
 }

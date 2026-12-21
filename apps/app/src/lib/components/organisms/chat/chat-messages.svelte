@@ -189,7 +189,15 @@
 						<div class="flex flex-col gap-2">
 							<ChatTransactionTable {cards} canEdit={canEdit && message.id !== streamingId} />
 							{#if total}
-								<p class="text-caption text-subtle">{t('chat.card_month_total', { total })}</p>
+								<p class="text-caption text-subtle">
+									{total.categoryTotal && total.category
+										? t('chat.card_month_total_category', {
+												total: total.total,
+												categoryTotal: total.categoryTotal,
+												category: total.category
+											})
+										: t('chat.card_month_total', { total: total.total })}
+								</p>
 							{/if}
 						</div>
 					{/if}

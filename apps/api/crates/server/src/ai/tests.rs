@@ -915,6 +915,12 @@ async fn should_answer_a_web_create_with_a_saved_card(pool: PgPool) {
         .as_str()
         .unwrap()
         .starts_with("Rp "));
+    // The row's category gets its own month total, as on Telegram (OEW-137).
+    assert_eq!(payload["month_category_name"], "Food");
+    assert!(payload["month_category_total_formatted"]
+        .as_str()
+        .unwrap()
+        .starts_with("Rp "));
     assert_eq!(payload["deleted"], false);
 
     // Stored with the reply, on the call that made it and no other.
