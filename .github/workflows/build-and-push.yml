@@ -64,13 +64,13 @@ jobs:
       matrix:
         include:
           - name: api
-            uuid_secret: COOLIFY_API_UUID
+            token_secret: TEMUKU_API_TOKEN
           - name: ai
-            uuid_secret: COOLIFY_AI_UUID
+            token_secret: TEMUKU_AI_TOKEN
           - name: app
-            uuid_secret: COOLIFY_APP_UUID
+            token_secret: TEMUKU_APP_TOKEN
           - name: marketing
-            uuid_secret: COOLIFY_MARKETING_UUID
+            token_secret: TEMUKU_MARKETING_TOKEN
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -79,9 +79,8 @@ jobs:
         ${{ (github.event_name == 'workflow_dispatch' &&
              (github.event.inputs.apps == 'all' || contains(github.event.inputs.apps, matrix.name))) ||
             needs.changes.outputs[matrix.name] == 'true' }}
-      COOLIFY_BASE_URL: ${{ secrets.COOLIFY_BASE_URL }}
-      COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
-      COOLIFY_UUID: ${{ secrets[matrix.uuid_secret] }}
+      TEMUKU_HUB: ${{ secrets.TEMUKU_HUB }}
+      TEMUKU_TOKEN: ${{ secrets[matrix.token_secret] }}
     steps:
       - if: env.SELECTED == 'true'
         uses: actions/checkout@v4
@@ -106,11 +105,20 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
-      - name: Pin the Coolify image tag and deploy
-        if: env.SELECTED == 'true' && env.COOLIFY_API_TOKEN != '' && env.COOLIFY_UUID != ''
+      - name: Deploy on Temuku
+        if: env.SELECTED == 'true' && env.TEMUKU_HUB != '' && env.TEMUKU_TOKEN != ''
+        env:
+          TAG: ${{ github.sha }}
         run: |
-          curl -fsS -X PATCH "$COOLIFY_BASE_URL/api/v1/applications/$COOLIFY_UUID" \
-            -H "Authorization: Bearer $COOLIFY_API_TOKEN" -H "Content-Type: application/json" \
-            -d "{\"docker_registry_image_tag\": \"${{ github.sha }}\"}"
-          curl -fsS -X POST "$COOLIFY_BASE_URL/api/v1/deploy?uuid=$COOLIFY_UUID&force=true" \
-            -H "Authorization: Bearer $COOLIFY_API_TOKEN"
+          ask() {
+            curl -sS --fail-with-body --retry 5 --retry-connrefused --max-time 70 -H "Authorization: Bearer $TEMUKU_TOKEN" "$@" ||
+              { echo "Temuku did not take the request." >&2; return 1; }
+          }
+          reply=$(ask -H 'Content-Type: application/json' -d "{\"tag\":\"$TAG\"}" "$TEMUKU_HUB/api/ci/deploy") || { echo "$reply"; exit 1; }
+          id=$(jq -r .id <<< "$reply")
+          for _ in $(seq 60); do
+            reply=$(ask "$TEMUKU_HUB/api/ci/deploy/$id?wait=50") || { echo "$reply"; exit 1; }
+            if [ "$(jq -r .finished <<< "$reply")" = true ]; then break; fi
+          done
+          jq -r '"\(.status): \(.message)"' <<< "$reply"
+          [ "$(jq -r .status <<< "$reply")" = succeeded ]

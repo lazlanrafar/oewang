@@ -31,12 +31,16 @@ class ChatMessage {
     required this.role,
     required this.content,
     this.toolCalls = const [],
+    this.files = const [],
   });
 
   final String id;
   final ChatRole role;
   final String content;
   final List<ToolCall> toolCalls;
+
+  /// The names of the files the message carried (`attachments.files`).
+  final List<String> files;
 }
 
 enum ToolStatus { running, ok, failed }
@@ -47,7 +51,15 @@ enum ToolStatus { running, ok, failed }
 class ChatArtifact {
   const ChatArtifact(this.kind, this.payload);
 
-  static const kinds = {'spending', 'income', 'burn-rate', 'budget'};
+  /// `transaction` is a saved row's card, drawn as the saved table
+  /// (OEW-135); the rest are analyses.
+  static const kinds = {
+    'spending',
+    'income',
+    'burn-rate',
+    'budget',
+    'transaction',
+  };
 
   /// A kind this app does not draw is dropped, not shown empty.
   static ChatArtifact? read(Object? type, Object? payload) =>
@@ -88,6 +100,16 @@ class ToolCall {
     summary: summary ?? this.summary,
     artifact: artifact ?? this.artifact,
   );
+}
+
+/// The file names stored on a message (`attachments.files`).
+List<String> fileNamesFromAttachments(Object? attachments) {
+  final raw = attachments is Map ? attachments['files'] : null;
+  if (raw is! List) return const [];
+  return [
+    for (final f in raw.whereType<Map<String, dynamic>>())
+      if (f['name'] is String) f['name'] as String else 'File',
+  ];
 }
 
 /// The tool calls stored on a message (`attachments.tool_calls`), every
@@ -163,12 +185,14 @@ String _gerund(String word) {
   return '${word}ing';
 }
 
-/// Assistant text for display. The model writes entity links in a private
-/// scheme (`[Cash](#wallet:clx…)`, D33); here they read as their label, and
-/// no other link is ever followed (an external link in model output is an
-/// injection surface).
-// shortcut: plain text, no Markdown rendering or tappable entity links;
-// add a Markdown widget when the chat needs tables or deep links.
+/// Assistant Markdown for display, every link and image reduced to its
+/// label first. The model writes entity links in a private scheme
+/// (`[Cash](#wallet:clx…)`, D33), and an external link or image in model
+/// output is an injection surface: a link renders as words, never as
+/// something to tap or fetch (ai-safety.md, output handling).
+// shortcut: entity links read as their label, not as in-app links; make
+// them tappable when the phone has a screen for each kind.
 String displayText(String text) => text
-    .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
-    .replaceAll('**', '');
+    .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+    // A bare `<https://…>` would be an autolink.
+    .replaceAllMapped(RegExp('<((?:https?|mailto):[^>]*)>'), (m) => m[1]!);

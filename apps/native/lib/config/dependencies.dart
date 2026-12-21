@@ -24,6 +24,7 @@ import 'package:oewang/data/repositories/passkeys_repository.dart';
 import 'package:oewang/data/repositories/rates_repository.dart';
 import 'package:oewang/data/repositories/receipts_repository.dart';
 import 'package:oewang/data/repositories/telegram_repository.dart';
+import 'package:oewang/data/repositories/transaction_items_repository.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/users_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
@@ -33,6 +34,7 @@ import 'package:oewang/data/repositories/workspaces_repository.dart';
 import 'package:oewang/data/repositories_offline/categories_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/contacts_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/debts_repository_offline.dart';
+import 'package:oewang/data/repositories_offline/transaction_items_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/transactions_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/wallet_groups_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/wallets_repository_offline.dart';
@@ -170,6 +172,13 @@ final transactionsRepositoryProvider = Provider<TransactionsRepository>((ref) {
     sync: ref.watch(syncServiceProvider),
   );
 });
+
+final transactionItemsRepositoryProvider = Provider<TransactionItemsRepository>(
+  (ref) => TransactionItemsRepositoryOffline(
+    api: ref.watch(apiClientProvider),
+    sync: ref.watch(syncServiceProvider),
+  ),
+);
 
 final overviewRepositoryProvider = Provider<OverviewRepository>((ref) {
   return OverviewRepositoryRemote(ref.watch(apiClientProvider));
@@ -379,12 +388,29 @@ final transactionColorSchemeProvider =
       TransactionColorSchemeController.new,
     );
 
-/// The old app's per-workspace transaction settings. The new API has no such
-/// resource (the settings screen was dropped with it), so the screens run on
-/// the old defaults: month starts on the 1st, week on Monday, daily tab first.
-final transactionSettingsProvider = Provider<AsyncValue<TransactionSettings>>(
-  (ref) => AsyncData(TransactionSettings.defaults()),
-);
+/// Transaction settings, kept on this phone (OEW-153): the API has no
+/// resource for them. Week start, start tab and swipe action can change;
+/// the month always starts on the 1st, because every month total comes from
+/// the API by calendar month (D27).
+class TransactionSettingsController
+    extends Notifier<AsyncValue<TransactionSettings>> {
+  @override
+  AsyncValue<TransactionSettings> build() =>
+      AsyncData(ref.read(preferencesServiceProvider).readTransactionSettings());
+
+  Future<void> set(TransactionSettings settings) async {
+    state = AsyncData(settings);
+    await ref
+        .read(preferencesServiceProvider)
+        .writeTransactionSettings(settings);
+  }
+}
+
+final transactionSettingsProvider =
+    NotifierProvider<
+      TransactionSettingsController,
+      AsyncValue<TransactionSettings>
+    >(TransactionSettingsController.new);
 
 /// Active [ThemeMode] — `system` follows the OS, `light`/`dark` force one.
 class ThemeModeController extends Notifier<ThemeMode> {
@@ -440,9 +466,13 @@ class SessionController extends Notifier<AsyncValue<Session?>> {
       auth: ref.read(authRepositoryProvider),
       workspaces: ref.read(workspacesRepositoryProvider),
     );
+    final before = state.valueOrNull?.workspaceId;
     switch (synced) {
       case Success(:final value):
         state = AsyncValue.data(value);
+        // A workspace made or joined from inside the app: its screens
+        // reload as after a switch.
+        if (before != null && before != value.workspaceId) _bumpWorkspaceData();
         return null;
       case Failure(:final error):
         state = AsyncValue.data(session);
@@ -458,16 +488,18 @@ class SessionController extends Notifier<AsyncValue<Session?>> {
     switch (res) {
       case Success(:final value):
         state = AsyncValue.data(value);
-        ref
-          ..read(transactionsRevisionProvider.notifier).bump()
-          ..read(walletsRevisionProvider.notifier).bump()
-          ..read(budgetsRevisionProvider.notifier).bump()
-          ..read(debtsRevisionProvider.notifier).bump();
+        _bumpWorkspaceData();
         return null;
       case Failure(:final error):
         return error;
     }
   }
+
+  void _bumpWorkspaceData() => ref
+    ..read(transactionsRevisionProvider.notifier).bump()
+    ..read(walletsRevisionProvider.notifier).bump()
+    ..read(budgetsRevisionProvider.notifier).bump()
+    ..read(debtsRevisionProvider.notifier).bump();
 
   Future<void> clear() async {
     // While the tokens still work: the route needs this session.
@@ -518,6 +550,28 @@ final isOwnerProvider = Provider<bool>(
 /// `GET /v1/workspaces/current`: the base currency every total is in, and
 /// whether it is locked. Refetched when the session changes workspace;
 /// invalidate it after changing the currency.
+/// The current plan's feature keys (D128, PLN-7), or null when they could
+/// not be read: then nothing is hidden and the API's refusal speaks.
+final planFeaturesProvider = FutureProvider.autoDispose<Set<String>?>((
+  ref,
+) async {
+  final id = ref.watch(
+    sessionControllerProvider.select((s) => s.valueOrNull?.workspaceId),
+  );
+  if (id == null) return null;
+  final res = await ref.watch(workspacesRepositoryProvider).planFeatures();
+  return res.fold((f) => f, (_) => null);
+});
+
+/// False only once the plan is known to leave [feature] out.
+final planAllowsProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  feature,
+) {
+  final features = ref.watch(planFeaturesProvider).valueOrNull;
+  return features == null || features.contains(feature);
+});
+
 final currentWorkspaceProvider = FutureProvider.autoDispose<Workspace?>((
   ref,
 ) async {

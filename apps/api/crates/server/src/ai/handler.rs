@@ -326,6 +326,11 @@ pub async fn post_files(
 ) -> Result<(StatusCode, Json<Envelope<MessageView>>), ApiError> {
     let id = request_id.0;
 
+    // A file message is the start of a chat turn (OEW-141).
+    crate::plans::require(&state.db, &auth.workspace_id, oewang_domain::Feature::Chat)
+        .await
+        .map_err(|error| ApiError::new(error, id.clone()))?;
+
     match service::post_files(
         &state.db,
         &auth.workspace_id,
@@ -352,6 +357,11 @@ pub async fn post_card(
     Json(body): Json<CardBody>,
 ) -> Result<(StatusCode, Json<Envelope<MessageView>>), ApiError> {
     let id = request_id.0;
+
+    // Only the chat draws a card (OEW-141).
+    crate::plans::require(&state.db, &auth.workspace_id, oewang_domain::Feature::Chat)
+        .await
+        .map_err(|error| ApiError::new(error, id.clone()))?;
 
     match service::post_card(
         &state.db,
@@ -446,6 +456,20 @@ pub async fn update_settings(
     Json(body): Json<SettingsBody>,
 ) -> Result<Json<Envelope<SettingsView>>, ApiError> {
     let id = request_id.0;
+
+    // The settings shape web and Telegram turns alike, so a plan with
+    // either may edit them; one with neither is refused as `chat` (OEW-141).
+    if let Err(error) =
+        crate::plans::require(&state.db, &auth.workspace_id, oewang_domain::Feature::Chat).await
+    {
+        crate::plans::require(
+            &state.db,
+            &auth.workspace_id,
+            oewang_domain::Feature::Telegram,
+        )
+        .await
+        .map_err(|_| ApiError::new(error, id.clone()))?;
+    }
 
     match service::update_settings(
         &state.db,

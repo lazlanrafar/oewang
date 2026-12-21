@@ -112,6 +112,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   Widget build(BuildContext context) {
     final vm = ref.watch(vaultVmProvider);
     final canWrite = ref.watch(canWriteProvider);
+    // Uploads are the plan's `vault` feature (D128); reading stays open.
+    final canUpload = canWrite && ref.watch(planAllowsProvider('vault'));
     final palette = context.palette;
     final muted = OewangFonts.sans(
       color: palette.mutedForeground,
@@ -171,7 +173,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       appBar: PageAppBar(
         title: 'Vault',
         actions: [
-          if (canWrite)
+          if (canUpload)
             vm.uploading
                 ? const Padding(
                     padding: EdgeInsets.all(OewangSpacing.md),

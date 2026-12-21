@@ -53,9 +53,30 @@ class ChatRepositoryFake implements ChatRepository {
   @override
   Future<Result<Stream<ChatEvent>, AppError>> send(
     String sessionId,
-    String message,
-  ) async {
+    String message, {
+    List<String> attachmentIds = const [],
+  }) async {
     sent.add(message);
+    sentFiles.addAll(attachmentIds);
     return Success(nextTurn.stream);
+  }
+
+  /// Every attachment id sent, with words or without.
+  final sentFiles = <String>[];
+
+  @override
+  Future<Result<ChatMessage, AppError>> sendFiles(
+    String sessionId,
+    List<String> attachmentIds,
+  ) async {
+    sentFiles.addAll(attachmentIds);
+    return Success(
+      ChatMessage(
+        id: 'files-${sentFiles.length}',
+        role: ChatRole.user,
+        content: '',
+        files: [for (final id in attachmentIds) '$id.jpg'],
+      ),
+    );
   }
 }

@@ -32,4 +32,17 @@ abstract class WorkspacesRepository {
 
   /// `GET /v1/workspaces/current/members`.
   Future<Result<List<WorkspaceMember>, AppError>> members();
+
+  /// `POST /v1/workspaces/current/invites` with `{email, role}` (WS-3).
+  Future<Result<void, AppError>> invite(String email, String role);
+
+  /// `PATCH /v1/workspaces/current/members/{user_id}` with `{role}`.
+  Future<Result<void, AppError>> setMemberRole(String userId, String role);
+
+  /// `DELETE /v1/workspaces/current/members/{user_id}`.
+  Future<Result<void, AppError>> removeMember(String userId);
+
+  /// The plan's feature keys, `plan.features` of
+  /// `GET /v1/workspaces/current/usage` (D128, PLN-7).
+  Future<Result<Set<String>, AppError>> planFeatures();
 }

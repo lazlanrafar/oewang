@@ -1,4 +1,3 @@
-import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
@@ -6,7 +5,6 @@ import 'package:oewang/data/dto/transaction_dto.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories_remote/dio_error_mapper.dart';
 import 'package:oewang/data/services/api/api_client.dart';
-import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/new_transaction_draft.dart';
 import 'package:oewang/domain/models/transaction.dart';
 
@@ -58,24 +56,7 @@ class TransactionsRepositoryRemote implements TransactionsRepository {
                 ),
               )!
               as Map<String, dynamic>;
-      final currency = data['currency_code'] as String;
-      Money total(String type) {
-        for (final row in data['by_type'] as List) {
-          final m = row as Map<String, dynamic>;
-          if (m['type'] == type) {
-            return Money.parse(m['total'] as String, currency: currency);
-          }
-        }
-        return Money(amount: Decimal.zero, currency: currency);
-      }
-
-      return Success(
-        TransactionsSummary(
-          currency: currency,
-          income: total('income'),
-          expense: total('expense'),
-        ),
-      );
+      return Success(TransactionsSummary.fromJson(data));
     } on DioException catch (e) {
       return Failure(mapDioError(e));
     }
@@ -100,6 +81,25 @@ class TransactionsRepositoryRemote implements TransactionsRepository {
   @override
   Future<Result<void, AppError>> delete(String id) =>
       throw UnsupportedError('Use TransactionsRepositoryOffline.delete');
+
+  @override
+  Future<Result<void, AppError>> setCategory(
+    String id,
+    String? categoryId,
+  ) async {
+    try {
+      await _api.post(
+        '/transactions/bulk-update',
+        data: {
+          'ids': [id],
+          'category_id': categoryId,
+        },
+      );
+      return const Success(null);
+    } on DioException catch (e) {
+      return Failure(mapDioError(e));
+    }
+  }
 
   /// One row out of the envelope.
   Future<Result<Transaction, AppError>> _write(

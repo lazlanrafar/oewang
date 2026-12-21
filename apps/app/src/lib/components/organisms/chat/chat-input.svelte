@@ -76,12 +76,13 @@
 
 	/*
 	 * A plan without chat turns the composer off with the reason as its
-	 * placeholder, and one without the vault turns off attaching, which
-	 * uploads (PLN-7). The API refuses both anyway; this saves the click.
+	 * placeholder, and one without the vault or receipt scan turns off
+	 * attaching, which uploads and reads a photo as a receipt (PLN-7,
+	 * OEW-141). The API refuses both anyway; this saves the click.
 	 */
 	const gate = featureGate();
 	const chatOff = $derived(gate('chat'));
-	const vaultOff = $derived(gate('vault'));
+	const vaultOff = $derived(gate('vault', 'receipt_scan'));
 	const off = $derived(disabled || chatOff !== null);
 
 	let root = $state<HTMLDivElement | null>(null);
@@ -504,9 +505,10 @@
 
 						<button
 							type="button"
-							class="flex h-6 items-center"
+							class="flex h-6 items-center disabled:pointer-events-none disabled:opacity-50"
 							title={t('chat.commands_toggle')}
 							aria-expanded={commandsOpen}
+							disabled={off}
 							onclick={(event) => {
 								event.stopPropagation();
 								toggleCommands();

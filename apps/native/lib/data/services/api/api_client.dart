@@ -70,8 +70,15 @@ class ApiClient {
     options: extra == null ? null : Options(extra: extra),
   );
 
-  Future<Response<dynamic>> put(String path, {Object? data}) =>
-      _dio.put<dynamic>(path, data: data);
+  Future<Response<dynamic>> put(
+    String path, {
+    Object? data,
+    Map<String, dynamic>? extra,
+  }) => _dio.put<dynamic>(
+    path,
+    data: data,
+    options: extra == null ? null : Options(extra: extra),
+  );
 
   /// [headers] carries `If-Match` for a queued edit (D115).
   Future<Response<dynamic>> patch(

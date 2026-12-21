@@ -9,9 +9,7 @@ import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/domain/models/budget_status.dart';
-import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/transaction.dart';
-import 'package:oewang/domain/models/wallet.dart';
 
 /// IMG_1829 — account-group expense card + Budget progress.
 class TransactionsSummaryScreen extends ConsumerWidget {
@@ -21,24 +19,17 @@ class TransactionsSummaryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(monthTransactionsProvider(month));
-    final wallets = ref.watch(_walletsSummaryProvider);
+    final async = ref.watch(monthTransactionsNotifierProvider(month));
     final budgets = ref.watch(_budgetTotalsProvider(month));
 
     return PullToRefresh(
       onRefresh: () => Future.wait([
         ref.refresh(monthTransactionsNotifierProvider(month).future),
-        ref.refresh(_walletsSummaryProvider.future),
         ref.refresh(_budgetTotalsProvider(month).future),
       ]),
       child: async.when(
-        data: (txs) => wallets.when(
-          data: (ws) => budgets.when(
-            data: (b) =>
-                _SummaryBody(transactions: txs, wallets: ws, budgets: b),
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: _ErrorText(message: e.toString())),
-          ),
+        data: (state) => budgets.when(
+          data: (b) => _SummaryBody(summary: state.summary, budgets: b),
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: _ErrorText(message: e.toString())),
         ),
@@ -48,14 +39,6 @@ class TransactionsSummaryScreen extends ConsumerWidget {
     );
   }
 }
-
-final _walletsSummaryProvider = FutureProvider.autoDispose<List<Wallet>>((
-  ref,
-) async {
-  final repo = ref.watch(walletsRepositoryProvider);
-  final res = await repo.list();
-  return res.fold((w) => w, (e) => throw e);
-});
 
 /// Per-month budget status. Updates whenever the active Trans-tab month
 /// changes (Stats + Trans share the same `monthControllerProvider`).
@@ -83,33 +66,22 @@ class _ErrorText extends StatelessWidget {
 }
 
 class _SummaryBody extends StatelessWidget {
-  const _SummaryBody({
-    required this.transactions,
-    required this.wallets,
-    required this.budgets,
-  });
+  const _SummaryBody({required this.summary, required this.budgets});
 
-  final List<Transaction> transactions;
-  final List<Wallet> wallets;
+  final TransactionsSummary summary;
   final BudgetTotals budgets;
 
   @override
   Widget build(BuildContext context) {
-    // shortcut: summed here (D27) because /v1/transactions/summary has no
-    // per-wallet totals; switch to them once the API returns them.
-    final byWallet = <String, Money>{};
-    for (final t in transactions) {
-      if (!t.isExpense) continue;
-      // One wallet, one currency: the wallet's own figures add exactly.
-      byWallet[t.walletId] =
-          (byWallet[t.walletId] ?? Money.zero(currency: t.amount.currency)) +
-          t.amount;
-    }
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _AccountsCard(byWallet: byWallet, wallets: wallets),
+        _AccountsCard(
+          expenses: [
+            for (final w in summary.byWallet)
+              if (w.type == 'expense' && !w.amount.isZero) w,
+          ],
+        ),
         const SizedBox(height: 24),
         _BudgetCard(totals: budgets),
       ],
@@ -117,36 +89,33 @@ class _SummaryBody extends StatelessWidget {
   }
 }
 
+/// The month's expense per wallet, from the summary's `by_wallet` (D27), in
+/// each wallet's own currency, largest first as the API sorts it.
 class _AccountsCard extends StatelessWidget {
-  const _AccountsCard({required this.byWallet, required this.wallets});
-  final Map<String, Money> byWallet;
-  final List<Wallet> wallets;
+  const _AccountsCard({required this.expenses});
+  final List<WalletTotal> expenses;
 
   @override
   Widget build(BuildContext context) {
     final tx = Theme.of(context).extension<TransactionColors>()!;
     final palette = context.palette;
-    final rows = <Widget>[];
-    for (final w in wallets) {
-      final m = byWallet[w.id];
-      if (m == null || m.isZero) continue;
-      rows.add(
+    final rows = <Widget>[
+      for (final w in expenses)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
               Expanded(
                 child: Text(
-                  'Exp. (${w.name})',
+                  'Exp. (${w.walletName})',
                   style: OewangFonts.sans(color: palette.foreground),
                 ),
               ),
-              MoneyText(amount: m, color: tx.expense),
+              MoneyText(amount: w.amount, color: tx.expense),
             ],
           ),
         ),
-      );
-    }
+    ];
     if (rows.isEmpty) {
       rows.add(
         Padding(

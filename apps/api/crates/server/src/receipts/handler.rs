@@ -93,11 +93,11 @@ pub async fn queue_receipt(
             oewang_domain::Feature::ReceiptScan,
         )
         .await?;
-        if body.immediate {
-            Meter::new(&state.db, &auth.workspace_id, Some(&auth.user_id))
-                .check()
-                .await?;
-        }
+        // Every queued job ends in a model read, so it is refused now rather
+        // than left waiting for the month to turn (OEW-141).
+        Meter::new(&state.db, &auth.workspace_id, Some(&auth.user_id))
+            .check()
+            .await?;
         let session_id = match body
             .session_id
             .as_deref()

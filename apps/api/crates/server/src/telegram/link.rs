@@ -113,6 +113,9 @@ pub enum Started {
     /// One answer for all of them: telling them apart helps nobody but
     /// someone guessing tokens.
     Refused,
+    /// The workspace's plan leaves Telegram out. The token is not spent, so
+    /// it still works if the feature comes back before it expires (OEW-141).
+    NotInPlan,
 }
 
 /// Bind this chat to the token's member.
@@ -139,6 +142,12 @@ pub async fn start(pool: &PgPool, raw_token: &str, chat_id: i64, from: &User) ->
     if current_role(pool, &workspace_id, &user_id).await.is_err() {
         tx.commit().await.map_err(internal)?;
         return Ok(Started::Refused);
+    }
+    match crate::plans::require(pool, &workspace_id, oewang_domain::Feature::Telegram).await {
+        Ok(()) => {}
+        // Dropping the transaction rolls the claim back.
+        Err(AppError::FeatureNotInPlan(_)) => return Ok(Started::NotInPlan),
+        Err(error) => return Err(error),
     }
 
     let actor = Actor {

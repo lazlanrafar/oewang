@@ -920,7 +920,7 @@ Requirements: MOB-9, PUSH-1, PUSH-2, PUSH-3, PUSH-4, PUSH-5
 - [x] Native passkey, Telegram deep link, `/accept-invite` opening the app
 - [x] `device_tokens`, `POST/DELETE /v1/device-tokens`, FCM sender after commit (D116, Rust tests)
 - [x] The four triggers, with `budget_alerts` holding each threshold once per month
-- [ ] Verify on a real Android device: an FCM token (needs a fresh `google-services.json`, Firebase answers `API_KEY_INVALID` for the current key) and a passkey (needs `ANDROID_CERT_SHA256` and `PASSKEYS_ANDROID`, D119)
+- [ ] Verify on a real Android device: an FCM token (`google-services.json` is fresh since build 10; the Play signing fingerprint must be on the Android key) and a passkey (needs `ANDROID_CERT_SHA256` and `PASSKEYS_ANDROID`, D119)
 - [ ] Verify a push on a real iPhone
 
 ### US-068: Mobile store release (OEW-090)
@@ -1045,8 +1045,11 @@ Requirements: TXN-28
 ### US-079: Item categories on mobile (OEW-117)
 Requirements: MOB-11
 
-- [ ] Category picker per item; "+N" on a row; the matched portion under a category filter
-- [ ] Item writes queue offline with client ids
+- [x] Category picker per item; "+N" on a row
+- [ ] The matched portion under a category filter (the row renders `matched_amount`; no mobile screen filters by category yet)
+- [x] An item's category change queues offline (`PUT` of the whole item; the item routes take no `If-Match`)
+- [ ] Item creates with client ids (needs `POST …/items` to take an `id`; no mobile screen adds an item)
+- [x] The transaction form lists the items with name, amount and category; a viewer sees them read-only (MOB-5)
 - [x] `fvm flutter analyze` and `fvm flutter test` pass
 - [ ] Verified on a device
 
@@ -1155,5 +1158,5 @@ Requirements: PUSH-6, PUSH-7
 - [x] `device_tokens.muted`, sent with the registration and honoured by every push (D143, Rust tests)
 - [x] Settings, Notifications: three push switches, the daily reminder and its time, on at 19:00 by default
 - [x] `FCM_SERVICE_ACCOUNT_JSON` set in production
-- [ ] APNs key `Q74S3NSUA5` uploaded to Firebase for `com.oewang.app` (production only, so a build run from Xcode gets no push)
+- [x] APNs key `Q74S3NSUA5` uploaded to Firebase for `com.oewang.app` (production only, so a build run from Xcode gets no push)
 - [ ] Verify the reminder and a push on a real iPhone

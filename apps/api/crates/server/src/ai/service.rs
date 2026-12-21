@@ -896,6 +896,7 @@ pub async fn parse_receipt(
         "expense",
         draft.merchant.as_deref(),
         &names,
+        false,
     )
     .await?;
     for (item, category_id) in draft.line_items.iter_mut().zip(categories) {

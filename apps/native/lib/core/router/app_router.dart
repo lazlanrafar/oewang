@@ -25,6 +25,7 @@ import 'package:oewang/components/organisms/settings/notifications/settings_noti
 import 'package:oewang/components/organisms/settings/settings_screen.dart';
 import 'package:oewang/components/organisms/settings/style/settings_style_screen.dart';
 import 'package:oewang/components/organisms/settings/telegram/settings_telegram_screen.dart';
+import 'package:oewang/components/organisms/settings/transactions/settings_transactions_screen.dart';
 import 'package:oewang/components/organisms/stats/stats_screen.dart';
 import 'package:oewang/components/organisms/transactions/transactions_form_screen.dart';
 import 'package:oewang/components/organisms/transactions/transactions_screen.dart';
@@ -55,6 +56,10 @@ class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
   static const String onboarding = '/onboarding';
+
+  /// The onboarding create flow for a user who already has a workspace
+  /// (MOB-3); onboarding itself is only for a session without one.
+  static const String newWorkspace = '/settings/workspaces/new';
   static const String trans = '/trans';
   static const String debts = '/debts';
   static const String stats = '/stats';
@@ -68,6 +73,7 @@ class AppRoutes {
   static const String categoryAdd = '/settings/categories/add';
   static const String mainCurrency = '/settings/currency/main';
   static const String style = '/settings/style';
+  static const String transactionSettings = '/settings/transactions';
   static const String notifications = '/settings/notifications';
   static const String accountsSettings = '/settings/accounts';
   static const String accountGroup = '/settings/accounts/group';
@@ -313,6 +319,10 @@ GoRouter buildAppRouter(Ref ref) {
         builder: (context, state) => const MainCurrencyScreen(),
       ),
       GoRoute(
+        path: AppRoutes.newWorkspace,
+        builder: (context, state) => const OnboardingScreen(another: true),
+      ),
+      GoRoute(
         path: AppRoutes.members,
         builder: (context, state) => const MembersScreen(),
       ),
@@ -368,6 +378,10 @@ GoRouter buildAppRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.style,
         builder: (context, state) => const StyleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.transactionSettings,
+        builder: (context, state) => const TransactionSettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.notifications,

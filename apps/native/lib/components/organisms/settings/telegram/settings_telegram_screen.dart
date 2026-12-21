@@ -8,6 +8,7 @@ import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_radius.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
+import 'package:oewang/data/repositories_remote/dio_error_mapper.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 final telegramViewModelProvider =
@@ -84,7 +85,12 @@ class _TelegramScreenState extends ConsumerState<TelegramScreen> {
                       loading: vm.busy,
                       onPressed: vm.unlink,
                     ),
-                  ] else if (status != null) ...[
+                    // A link already made can still be ended; a new one
+                    // needs the plan (D128).
+                  ] else if (status != null &&
+                      !ref.watch(planAllowsProvider('telegram')))
+                    Text(planRefusal('telegram'), style: textStyle)
+                  else if (status != null) ...[
                     Text(
                       'Send receipts and ask questions from Telegram. '
                       'Linking opens a chat with @${status.botUsername}.',

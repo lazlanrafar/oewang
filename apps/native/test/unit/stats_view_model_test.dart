@@ -30,75 +30,48 @@ void main() {
     });
   });
 
-  group('aggregateNotes', () {
-    Transaction exp(String? name, int amount) => Transaction(
-      id: 't-$name-$amount',
-      type: TransactionType.expense,
-      amount: Money(amount: Decimal.fromInt(amount), currency: 'USD'),
-      // The workspace-currency figure is what the Note tab adds.
-      baseAmount: Decimal.fromInt(amount * 2),
-      date: DateTime(2026, 1, 5),
-      walletId: 'w',
-      name: name,
-    );
-
-    test('groups by note with count + sum, sorted by count then amount', () {
-      final txs = [
-        exp('Coffee', 30000),
-        exp('Coffee', 20000),
-        exp('Coffee', 10000),
-        exp('Rent', 1800000),
-        exp('Snack', 5000),
-        exp('Snack', 5000),
-      ];
-      final rows = aggregateNotes(
-        transactions: txs,
-        incomeMode: false,
-        currency: 'IDR',
-      );
-      expect(rows.length, 3);
-      // Coffee (count 3) first.
-      expect(rows[0].label, 'Coffee');
-      expect(rows[0].count, 3);
-      expect(rows[0].amount.amount, Decimal.fromInt(120000));
-      expect(rows[0].amount.currency, 'IDR');
-      // Snack and Rent both count: Snack=2, Rent=1 → Snack before Rent.
-      expect(rows[1].label, 'Snack');
-      expect(rows[1].count, 2);
-      expect(rows[2].label, 'Rent');
+  group('OEW-154 the Note tab reads by_note', () {
+    final summary = TransactionsSummary.fromJson(const {
+      'currency_code': 'IDR',
+      'by_type': [
+        {'type': 'expense', 'total': '70000.0000'},
+      ],
+      'by_wallet': [
+        {
+          'wallet_id': 'w-usd',
+          'wallet_name': 'Wise',
+          'currency_code': 'USD',
+          'type': 'expense',
+          'total': '160000.0000',
+          'amount': '10.50',
+          'count': 1,
+        },
+      ],
+      'by_note': [
+        {'note': 'Lunch', 'type': 'expense', 'total': '70000', 'count': 2},
+        {'note': '', 'type': 'expense', 'total': '5000', 'count': 1},
+        {'note': 'Salary', 'type': 'income', 'total': '9000000', 'count': 1},
+      ],
     });
 
-    test('collapses missing notes into one blank-label row', () {
-      final rows = aggregateNotes(
-        transactions: [exp(null, 100), exp('', 200)],
-        incomeMode: false,
-        currency: 'IDR',
-      );
-      expect(rows.length, 1);
-      expect(rows.first.label, '');
-      expect(rows.first.count, 2);
-      expect(rows.first.amount.amount, Decimal.fromInt(600));
+    test('parses the API rows as decimals, never doubles', () {
+      final w = summary.byWallet.single;
+      expect(w.walletName, 'Wise');
+      expect(w.amount.amount, Decimal.parse('10.50'));
+      expect(w.amount.currency, 'USD');
+      expect(w.total.currency, 'IDR');
+      expect(summary.byNote.first.total.amount, Decimal.fromInt(70000));
     });
 
-    test('respects income/expense mode', () {
-      final txs = [
-        exp('Food', 1000),
-        Transaction(
-          id: 'i1',
-          type: TransactionType.income,
-          amount: Money(amount: Decimal.fromInt(5000)),
-          date: DateTime(2026, 1, 1),
-          walletId: 'w',
-          name: 'Salary',
-        ),
-      ];
-      final income = aggregateNotes(
-        transactions: txs,
-        incomeMode: true,
-        currency: 'IDR',
-      );
-      expect(income.length, 1);
-      expect(income.first.label, 'Salary');
+    test('keeps one mode, in the API order, blank note included', () {
+      final expense = notesFor(summary.byNote, incomeMode: false);
+      expect(expense.map((n) => n.note), ['Lunch', '']);
+      expect(expense.first.count, 2);
+      expect(notesFor(summary.byNote, incomeMode: true).single.note, 'Salary');
+    });
+
+    test('survives the offline cache round trip', () {
+      expect(TransactionsSummary.fromJson(summary.toJson()), summary);
     });
   });
 }

@@ -98,6 +98,7 @@
 		"card_uncategorised": "Uncategorised",
 		"card_deleted": "Deleted {name}",
 		"card_month_total": "This month: {total}",
+		"card_month_total_category": "This month: {total}, {categoryTotal} on {category}",
 		"card_category": "Category",
 		"card_wallet": "Wallet",
 		"card_delete": "Delete",

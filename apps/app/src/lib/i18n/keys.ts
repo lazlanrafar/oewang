@@ -368,6 +368,7 @@ export type TranslationKey =
 	| 'chat.card_items_caption'
 	| 'chat.card_items_hint'
 	| 'chat.card_month_total'
+	| 'chat.card_month_total_category'
 	| 'chat.card_saved_count'
 	| 'chat.card_uncategorised'
 	| 'chat.card_untitled'

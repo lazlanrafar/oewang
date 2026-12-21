@@ -150,6 +150,8 @@
 									<SelectCategory
 										type={card.type}
 										inDataTable
+										creatable
+										createLabel={(typed) => t('common.create_named', { name: typed })}
 										value={card.category_id ?? undefined}
 										placeholder={t('chat.card_uncategorised')}
 										disabled={pending !== null}
@@ -247,6 +249,8 @@
 									<SelectCategory
 										type={card.type}
 										inDataTable
+										creatable
+										createLabel={(typed) => t('common.create_named', { name: typed })}
 										clearLabel={t('txn.item_no_category')}
 										placeholder={t('txn.item_category')}
 										value={item.category_id ?? ''}

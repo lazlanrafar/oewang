@@ -132,6 +132,33 @@ pub struct SummaryView {
     pub currency_code: String,
     pub by_type: Vec<TypeTotal>,
     pub by_category: Vec<CategoryTotal>,
+    pub by_wallet: Vec<WalletTotal>,
+    pub by_note: Vec<NoteTotal>,
+}
+
+/// `total` is in the workspace currency; `amount` is in the wallet's own
+/// `currency_code`.
+#[derive(Debug, Serialize)]
+pub struct WalletTotal {
+    pub wallet_id: String,
+    pub wallet_name: String,
+    pub currency_code: String,
+    pub r#type: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub total: Decimal,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub amount: Decimal,
+    pub count: i64,
+}
+
+/// `note` is the trimmed transaction name; rows without one share `""`.
+#[derive(Debug, Serialize)]
+pub struct NoteTotal {
+    pub note: String,
+    pub r#type: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub total: Decimal,
+    pub count: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -174,7 +201,8 @@ impl From<service::ItemRow> for ItemView {
             id: row.id,
             name: row.name,
             brand: row.brand,
-            quantity: row.quantity,
+            // numeric(10, 3) reads back as 1.000; the view shows 1 (OEW-139).
+            quantity: row.quantity.map(|quantity| quantity.normalize()),
             unit: row.unit,
             unit_price: row.unit_price,
             amount: row.amount,
@@ -768,6 +796,8 @@ pub async fn summary(
         let filters = query.filters()?;
         let (by_type, by_category) =
             service::summary(&state.db, &auth.workspace_id, &filters).await?;
+        let (by_wallet, by_note) =
+            service::summary_by_wallet_and_note(&state.db, &auth.workspace_id, &filters).await?;
         let workspace =
             oewang_db::repositories::accounts::find_workspace(&state.db, &auth.workspace_id)
                 .await
@@ -793,6 +823,27 @@ pub async fn summary(
                     category_name: row.category_name,
                     r#type: row.r#type,
                     total: row.total,
+                })
+                .collect(),
+            by_wallet: by_wallet
+                .into_iter()
+                .map(|row| WalletTotal {
+                    wallet_id: row.wallet_id,
+                    wallet_name: row.wallet_name,
+                    currency_code: row.currency_code,
+                    r#type: row.r#type,
+                    total: row.total,
+                    amount: row.amount,
+                    count: row.count,
+                })
+                .collect(),
+            by_note: by_note
+                .into_iter()
+                .map(|row| NoteTotal {
+                    note: row.note,
+                    r#type: row.r#type,
+                    total: row.total,
+                    count: row.count,
                 })
                 .collect(),
         })
@@ -1327,6 +1378,28 @@ fn clamp_row(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn should_drop_trailing_zeros_from_an_item_quantity() {
+        let item = |quantity: &str| {
+            let view = ItemView::from(service::ItemRow {
+                id: "i".into(),
+                name: "n".into(),
+                brand: None,
+                quantity: Some(quantity.parse().unwrap()),
+                unit: None,
+                unit_price: None,
+                amount: Decimal::ONE,
+                category_id: None,
+                notes: None,
+            });
+            serde_json::to_value(view).unwrap()["quantity"].clone()
+        };
+
+        assert_eq!(item("1.000"), "1");
+        assert_eq!(item("1.500"), "1.5");
+        assert_eq!(item("10.000"), "10");
+    }
 
     #[test]
     fn should_make_the_end_of_a_range_inclusive() {

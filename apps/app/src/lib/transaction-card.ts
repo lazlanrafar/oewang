@@ -26,6 +26,9 @@ export type TransactionCard = {
 	items: TransactionCardItem[];
 	/** This month's expense total when the row was saved. */
 	month_total_formatted?: string | null;
+	/** The row's category and its own month total then, frozen together (OEW-137). */
+	month_category_name?: string | null;
+	month_category_total_formatted?: string | null;
 	/** The vault files attached to the row now: how the chat knows a receipt was confirmed. */
 	attachment_ids: string[];
 	deleted: boolean;
@@ -66,13 +69,24 @@ export function readTransactionCard(type: unknown, payload: unknown): Transactio
 }
 
 /**
- * The one month total a reply closes on.
+ * The one month total a reply closes on, with the last row's category total
+ * when it has one, as the Telegram reply does.
  *
  * The last card's: it was worked out after every write before it in the
  * same turn, so it is the newest figure the reply has.
  */
-export function closingTotal(cards: TransactionCard[]): string | null {
-	return cards.at(-1)?.month_total_formatted ?? null;
+export function closingTotal(
+	cards: TransactionCard[]
+): { total: string; category: string | null; categoryTotal: string | null } | null {
+	const card = cards.at(-1);
+	if (!card?.month_total_formatted) return null;
+	const category = card.month_category_name ?? null;
+	const categoryTotal = category ? (card.month_category_total_formatted ?? null) : null;
+	return {
+		total: card.month_total_formatted,
+		category: categoryTotal ? category : null,
+		categoryTotal
+	};
 }
 
 /**

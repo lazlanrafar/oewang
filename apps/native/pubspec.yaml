@@ -3,7 +3,7 @@ description: "Oewang mobile — Financial OS"
 publish_to: 'none'
 # The store build number is +N plus the release workflow's run number
 # (docs/deployment.md#mobile). Raise the name for a new version; never lower +N.
-version: 2.0.0+9
+version: 2.0.0+10
 
 environment:
   sdk: ^3.11.0
@@ -24,6 +24,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_local_notifications: ^22.3.0
+  flutter_markdown_plus: ^1.1.0
   flutter_riverpod: ^2.6.1
   flutter_secure_storage: 10.3.1
   flutter_svg: ^2.0.10+1
