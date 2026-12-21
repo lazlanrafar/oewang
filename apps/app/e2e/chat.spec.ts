@@ -38,7 +38,7 @@ test.describe('the assistant', () => {
 
 		await page.goto(`${conversation}?canvas=receipt&id=notafile`);
 
-		await expect(page.getByRole('heading', { name: 'Check this receipt' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Receipt', exact: true })).toBeVisible();
 		// Beside, not over: the composer is still there.
 		await expect(page.getByLabel('Message')).toBeVisible();
 

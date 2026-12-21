@@ -343,7 +343,8 @@ test.describe('AI flows', () => {
 		// The canvas takes the full width below the medium breakpoint.
 		await page.goto(`${conversation}?canvas=receipt&id=notafile`);
 		const panel = page.getByRole('complementary', {
-			name: 'Check this receipt'
+			name: 'Receipt',
+			exact: true
 		});
 		await expect(panel).toBeVisible();
 		await page.waitForTimeout(400); // the slide-in transition

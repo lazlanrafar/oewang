@@ -60,8 +60,10 @@
 				{...props}
 				type="button"
 				class="flex cursor-pointer items-center gap-3"
-				aria-label={t('account.menu_label')}
 			>
+				<!-- Not aria-label: it would replace the visible name, and the
+				     accessible name must contain what is seen (WCAG 2.5.3). -->
+				<span class="sr-only">{t('account.menu_label')}</span>
 				<!-- Who is signed in, read without opening the menu; the role is
 				     the switcher's line, so it is not repeated here. Hidden on a
 				     phone, where the bar has no room for it. -->

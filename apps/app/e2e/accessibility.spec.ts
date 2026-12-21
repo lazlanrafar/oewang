@@ -37,7 +37,10 @@ async function scan(page: Page) {
 /** What failed, short enough to read in a CI log. */
 function summarize(violations: Awaited<ReturnType<typeof scan>>['violations']): string {
 	return violations
-		.map((violation) => `${violation.id} (${violation.nodes.length}): ${violation.help}`)
+		.map(
+			(violation) =>
+				`${violation.id} (${violation.nodes.length}): ${violation.help} at ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+		)
 		.join('\n');
 }
 
@@ -76,7 +79,7 @@ test.describe('accessibility', () => {
 		await signIn(page);
 		const conversation = await openConversation(page);
 		await page.goto(`${conversation}?canvas=receipt&id=notafile`);
-		await expect(page.getByRole('heading', { name: 'Check this receipt' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Receipt', exact: true })).toBeVisible();
 
 		const { violations } = await scan(page);
 		expect(summarize(violations)).toBe('');
