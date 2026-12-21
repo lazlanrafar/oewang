@@ -11,8 +11,8 @@ Evidence is, in order of preference: a test file that cites the ID (in a
 name or a comment); a backlog story that names the ID and has its "Verify
 in browser" box ticked; or a written reason it is not done.
 
-- 209 with test evidence
-- 31 verified in browser only
+- 210 with test evidence
+- 30 verified in browser only
 - 13 not done
 
 | ID | Evidence |
@@ -123,7 +123,7 @@ in browser" box ticked; or a written reason it is not done.
 | MCP-9 | `apps/api/crates/server/src/main.rs`, `apps/app/e2e/mcp-oauth.spec.ts` |
 | MOB-1 | not done: epic OEW-083 in progress; tests land with US-063 to US-068 |
 | MOB-2 | `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/api_client_test.dart`, `apps/native/test/unit/owe1_vectors_test.dart` |
-| MOB-3 | `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/auth_sync_test.dart` |
+| MOB-3 | `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/auth_onboarding_view_model_test.dart`, `apps/native/test/unit/auth_sync_test.dart`, `apps/native/test/widget/workspace_switcher_sheet_test.dart` |
 | MOB-4 | `apps/native/integration_test/m2_screens_flow_test.dart`, `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/account_form_view_model_test.dart`, `apps/native/test/unit/accounts_view_model_test.dart`, `apps/native/test/unit/amount_format_test.dart`, `apps/native/test/unit/month_transactions_test.dart`, `apps/native/test/unit/offline_sync_test.dart`, `apps/native/test/unit/repositories_remote_m2_test.dart`, `apps/native/test/unit/stats_view_model_test.dart`, `apps/native/test/unit/transaction_dto_test.dart`, `apps/native/test/unit/user_profile_dto_test.dart`, `apps/native/test/widget/m2_screens_test.dart`, `apps/native/test/widget/transactions_daily_screen_test.dart` |
 | MOB-5 | `apps/native/integration_test/m2_screens_flow_test.dart`, `apps/native/test/unit/auth_sync_test.dart`, `apps/native/test/widget/catalog_reorder_test.dart`, `apps/native/test/widget/chat_vault_screens_test.dart`, `apps/native/test/widget/m2_screens_test.dart`, `apps/native/test/widget/transactions_daily_screen_test.dart` |
 | MOB-6 | `apps/api/crates/server/src/accounts/tests.rs`, `apps/api/crates/server/src/offline.rs`, `apps/api/crates/server/src/transactions/tests.rs`, `apps/native/integration_test/m3_offline_flow_test.dart`, `apps/native/test/unit/accounts_view_model_test.dart`, `apps/native/test/unit/offline_sync_test.dart`, `apps/native/test/unit/sign_out_queue_test.dart`, `apps/native/test/widget/m2_screens_test.dart` |
@@ -131,7 +131,7 @@ in browser" box ticked; or a written reason it is not done.
 | MOB-8 | `apps/native/integration_test/m4_ai_flow_test.dart`, `apps/native/test/unit/chat_view_model_test.dart`, `apps/native/test/unit/owe1_stream_test.dart`, `apps/native/test/unit/owe1_vectors_test.dart`, `apps/native/test/unit/receipt_scan_test.dart`, `apps/native/test/unit/vault_repository_remote_test.dart`, `apps/native/test/widget/chat_vault_screens_test.dart` |
 | MOB-9 | `apps/app/src/routes/.well-known/apple-app-site-association/server.test.ts`, `apps/app/src/routes/.well-known/assetlinks.json/server.test.ts`, `apps/native/integration_test/m5_integrations_flow_test.dart`, `apps/native/test/unit/invite_link_test.dart`, `apps/native/test/unit/telegram_view_model_test.dart` |
 | MOB-10 | `apps/native/test/unit/offline_debts_test.dart` |
-| MOB-11 | `apps/native/test/unit/transaction_dto_test.dart`, `apps/native/test/widget/transactions_row_test.dart` |
+| MOB-11 | `apps/native/test/unit/offline_sync_test.dart`, `apps/native/test/unit/transaction_dto_test.dart`, `apps/native/test/unit/transaction_items_view_model_test.dart`, `apps/native/test/widget/transactions_daily_screen_test.dart`, `apps/native/test/widget/transactions_row_test.dart` |
 | OPS-1 | `apps/api/crates/server/src/accounts/tests.rs`, `apps/api/crates/server/src/transactions/tests.rs`, `apps/api/crates/server/src/workspaces/tests.rs` |
 | OPS-2 | `apps/api/crates/server/src/ai/tests.rs`, `apps/api/crates/server/src/ai/tool_tests.rs`, `apps/api/crates/server/src/workspaces/tests.rs` |
 | OPS-3 | `apps/ai/tests/test_chat_stream.py`, `apps/ai/tests/test_extraction_ladder.py`, `apps/ai/tests/test_extraction_pdf.py`, `apps/ai/tests/test_extraction_routes.py`, `apps/api/crates/server/src/ai/tool_tests.rs`, `apps/api/crates/server/src/hardening_tests.rs`, `apps/api/crates/server/src/main.rs`, `apps/api/crates/server/src/transactions/tests.rs` |
@@ -158,7 +158,7 @@ in browser" box ticked; or a written reason it is not done.
 | PLT-3 | `apps/ai/tests/test_health.py` |
 | PLT-4 | `apps/app/src/lib/security-headers.test.ts`, `apps/app/src/lib/server-boundary.test.ts` |
 | PLT-5 | not done: a build property (separate Dockerfiles, no shared package) held by the repository layout and review, not by a test |
-| PUSH-1 | `apps/native/integration_test/m2_screens_flow_test.dart`, `apps/native/integration_test/m5_integrations_flow_test.dart`, `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/push_route_test.dart`, `apps/native/test/unit/push_service_test.dart` |
+| PUSH-1 | `apps/native/integration_test/m2_screens_flow_test.dart`, `apps/native/integration_test/m5_integrations_flow_test.dart`, `apps/native/integration_test/transactions_flow_test.dart`, `apps/native/test/unit/firebase_config_test.dart`, `apps/native/test/unit/push_route_test.dart`, `apps/native/test/unit/push_service_test.dart` |
 | PUSH-2 | `apps/api/crates/server/src/push/tests.rs` |
 | PUSH-3 | `apps/api/crates/server/src/push/tests.rs` |
 | PUSH-4 | `apps/api/crates/server/src/push/tests.rs` |
@@ -266,7 +266,7 @@ in browser" box ticked; or a written reason it is not done.
 | WS-1 | verified in browser by US-051 |
 | WS-2 | verified in browser by US-051 |
 | WS-3 | verified in browser by US-010 |
-| WS-4 | verified in browser by US-010 |
+| WS-4 | `apps/native/test/unit/members_view_model_test.dart` |
 | WS-5 | `apps/ai/tests/test_auth_integration.py`, `apps/api/crates/server/src/auth/account.rs`, `apps/api/crates/server/src/passkeys/tests.rs` |
 | WS-6 | verified in browser by US-051 |
 | WS-7 | `apps/api/crates/server/src/passkeys/tests.rs`, `apps/app/src/lib/server/session.test.ts` |
