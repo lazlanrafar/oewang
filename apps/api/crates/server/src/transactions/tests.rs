@@ -2903,6 +2903,7 @@ mod item_categories {
             "expense",
             Some("Superindo"),
             &["SAMPOERNA MILD ", "Vitamin C", "Mystery"],
+            false,
         )
         .await
         .unwrap();
@@ -2928,6 +2929,7 @@ mod item_categories {
             "expense",
             None,
             &["Sampoerna Mild"],
+            false,
         )
         .await
         .unwrap();

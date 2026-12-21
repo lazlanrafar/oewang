@@ -47,8 +47,8 @@ A fixed list in code, like console permissions, because each one is a check at a
 
 | Key | Entry points that refuse it | Stays readable and usable without it |
 |---|---|---|
-| `chat` | `POST /v1/ai/chat/stream` (`ai::handler::chat_stream`), before the rate limit and before the message is written | Past conversations: `GET /v1/ai/sessions`, `GET /v1/ai/sessions/{id}`; rename and delete. `POST /v1/ai/sessions` makes an empty conversation and spends nothing, so it is not checked |
-| `telegram` | `POST /v1/integrations/telegram/link-token` (`telegram::link::issue`); every incoming message (`telegram::message::handle`) and button tap (`telegram::callback::handle`) from a linked chat, after the link and membership checks | The link is never deleted. `/disconnect` still works, as do `GET /v1/integrations/telegram` and `POST /v1/integrations/telegram/unlink`. A message gets one plain line naming the plan, never silence |
+| `chat` | `POST /v1/ai/chat/stream` (`ai::handler::chat_stream`), before the rate limit and before the message is written; `POST /v1/ai/sessions/{id}/files` and `POST /v1/ai/sessions/{id}/cards`, which only a chat turn uses; `PATCH /v1/ai/settings`, which passes with `chat` or `telegram` because both kinds of turn read the settings, and is refused as `chat` with neither (OEW-141) | Past conversations: `GET /v1/ai/sessions`, `GET /v1/ai/sessions/{id}`; rename and delete. `POST /v1/ai/sessions` makes an empty conversation and spends nothing, so it is not checked |
+| `telegram` | `POST /v1/integrations/telegram/link-token` (`telegram::link::issue`); redeeming it with `/start <token>` (`telegram::link::start`), which answers the plan line and leaves the token unspent (OEW-141); every incoming message (`telegram::message::handle`) and button tap (`telegram::callback::handle`) from a linked chat, after the link and membership checks | The link is never deleted. `/disconnect` still works, as do `GET /v1/integrations/telegram` and `POST /v1/integrations/telegram/unlink`. A message gets one plain line naming the plan, never silence |
 | `receipt_scan` | `POST /v1/ai/receipt/parse` and every other read of a receipt, through `ai::service::parse_receipt`: the bot's photo and the queue's retries; `POST /v1/receipts/pending` (`receipts::handler::queue_receipt`); the bot's photo is also refused before it is downloaded (`telegram::receipt::handle`) | Saved expenses and their files. `GET /v1/receipts/notices` and marking them seen. A job already queued is not read: it waits with the queue's backoff, as a suspended workspace's does, and reads if the feature comes back |
 | `statement_import` | `POST /v1/transactions/import` (`transactions::statement::start`), before the file is read or a job is written | `GET /v1/transactions/import/{job_id}`, and every imported transaction. CSV and spreadsheet import (`/import/csv`, `/import/xlsx`, `/import/map-columns`) are not statement import and are not checked |
 | `mcp` | Every `tools/call` on `POST /v1/mcp` (`mcp::service::call`), in the workspace the call resolves to, so a token that reaches several workspaces is refused only where the plan leaves MCP out | `initialize`, `tools/list` and `list_workspaces`, which read the token rather than a workspace. Tokens and connected apps are listed, created and revoked in the account area as before |
@@ -75,9 +75,13 @@ At or past `max_tokens_month`, input plus output over the calendar month in UTC,
 | Check site | Covers |
 |---|---|
 | `ai/extraction.rs` `parse_receipt` | Receipt scan: web, Telegram, the receipt queue (D95) |
-| `ai/extraction.rs` `extract_statement` | Statement import. The job is already accepted (202), so it fails with the code |
+| `transactions/statement.rs` `start` | Statement import, before the 202 and before a job row is written (OEW-141) |
+| `ai/extraction.rs` `extract_statement` | Statement import again, inside the job: a job accepted before the limit was crossed fails with the code |
+| `receipts/handler.rs` `queue_receipt` | `POST /v1/receipts/pending`, immediate or not, before a job is written (OEW-141) |
+| `telegram/receipt.rs` `handle` | The bot's photo, before it is downloaded or stored, so a refused photo leaves no file (OEW-141) |
 | `ai/extraction.rs` `map_columns` | CSV column mapping |
 | `ai/extraction.rs` `categorize`, `categorize_items` | Category proposals. A refusal is "no proposal", like any failure of these calls, so a receipt read before the limit still saves |
+| `transactions/service.rs` `suggest_item_categories` | `POST /v1/transactions/{id}/items/categorize`, the explicit ask: answers `QUOTA_TOKENS_EXCEEDED` when the model would be asked, rather than 200 with nothing proposed. Items that history alone answers still pass (OEW-141) |
 | `ai/service.rs` `begin_turn` | A chat turn, web and Telegram, before the user's message is written |
 
 The check runs before a call, never during one. A chat turn already streaming when the limit is crossed finishes and is recorded in full; the next turn is refused. A workspace can therefore end a month somewhat past its limit, by at most the calls that were already running.
@@ -86,9 +90,11 @@ A queued receipt (D95) refused by the limit stays queued and is retried on the u
 
 ### Storage (PLN-5)
 
-Starting an upload adds the declared size to the stored bytes (`SUM(size)` over ready, live files) and refuses it when the sum would pass `max_storage_bytes`. Reaching the limit exactly is allowed. Nothing is reserved, and files already stored are never touched, even when an operator lowers the limit below what is stored.
+Starting an upload adds the declared size to the held bytes and refuses it when the sum would pass `max_storage_bytes`. Held bytes are ready, live files plus uploads begun in the last day and not finished, so an upload in flight holds its room; one abandoned for a day stops holding it (`vault::held_bytes`). Reaching the limit exactly is allowed. Files already stored are never touched, even when an operator lowers the limit below what is stored.
 
-Every stored file starts in `vault::service::begin`, the only caller of `vault::insert_file`, so the check is there once:
+The check runs inside the transaction that writes the file row, under a per-workspace advisory lock (`vault::lock_storage`), so uploads begun together are checked one after another and cannot overshoot (OEW-141). `complete` checks again, counting the finishing file however old it is: an upload that no longer fits (the limit was lowered meanwhile) is refused with `QUOTA_STORAGE_EXCEEDED` and discarded, as a wrong type is.
+
+Every stored file starts in `vault::service::begin`, the only caller of `vault::insert_file`, and finishes in `vault::service::complete`, so the check is in those two places:
 
 | Path | Through |
 |---|---|
@@ -98,11 +104,11 @@ Every stored file starts in `vault::service::begin`, the only caller of `vault::
 | Chat attachment | The same route; a turn names already uploaded files |
 | Telegram receipt photo | `telegram/receipt.rs` `store`, which calls `vault::begin` in process |
 
-Pending uploads are not counted, as the usage page does not count them, and the check is not locked: uploads begun at the same moment can each pass and overshoot by a file each. The daily upload ceiling (SEC-18) bounds both.
+The usage page still shows ready files only: an upload in flight is room held, not bytes stored.
 
 ### Telegram
 
-The bot answers a refusal with one plain sentence (`render::QUOTA_TOKENS`, `render::QUOTA_STORAGE`), from `telegram/message.rs`, rather than an error. A receipt photo refused for tokens was already stored, so it stays in the vault.
+The bot answers a refusal with one plain sentence (`render::QUOTA_TOKENS`, `render::QUOTA_STORAGE`), from `telegram/message.rs`, rather than an error. A receipt photo is checked for tokens before it is downloaded, so a refused photo is never stored (OEW-141).
 
 ## Refusals
 
@@ -120,14 +126,14 @@ The usage endpoint's `plan` carries `features`, the keys the plan includes. The 
 
 | Feature | What the web app does without it |
 |---|---|
-| `chat` | The composer (`chat-input.svelte`) is disabled with the reason as its placeholder, on the conversation page and the overview. The chat page's suggestions and the overview's chips are disabled; an overview card that asks says the reason in a toast. Past conversations stay open, renamable and deletable |
-| `receipt_scan` | The transactions page's "Scan receipt" dialog shows the reason in place of the dropzone. Needs `vault` too, and names whichever is missing |
+| `chat` | The composer (`chat-input.svelte`) is disabled with the reason as its placeholder, on the conversation page and the overview, and so is its commands (`/`) button. The chat page's suggestions and the overview's chips are disabled; an overview card that asks says the reason in a toast. With no conversations, the chat page's "New chat" is disabled with the reason as its description. Past conversations stay open, renamable and deletable |
+| `receipt_scan` | The transactions page's "Scan receipt" dialog shows the reason in place of the dropzone. Needs `vault` too, and names whichever is missing. The composer's attach button needs both as well, because a photo sent alone is read as a receipt (OEW-141) |
 | `statement_import` | The import page's statement button is disabled with the reason beneath it. Needs `vault` too. CSV and spreadsheet import stay |
 | `vault` | The vault page's Upload button is disabled with the reason under the title, the empty state offers no upload, and a drop does nothing. Listing, opening and editing files stay. The composer's attach button is disabled with the reason as its title, and a file dropped on it says the reason |
 | `telegram` | The Apps page's Connect is disabled, the card shows a "Not in plan" badge and the detail sheet the reason. An existing link stays shown and can be disconnected |
 | `mcp` | Nothing is hidden: tokens belong to a person and MCP is limited per workspace. `/account/mcp` reads the plan itself (it is outside the dashboard) and notes that the current workspace's plan leaves MCP out, and that a token still works in the other workspaces it reaches |
 
-Every other upload control (a transaction's attachments, the file picker inside a dropzone) is left to the refusal below.
+The file picker (`molecules/file-picker`) takes the reason as `uploadOff`: a transaction's detail sheet passes it without `vault`, so its upload button is disabled and a drop says why, while picking a stored file stays. Every other upload control (the file picker inside a dropzone) is left to the refusal below.
 
 ### Refusals in the app
 
@@ -138,6 +144,7 @@ Every other upload control (a transaction's attachments, the file picker inside 
 | Chat | The stream route answers the refusal before the stream opens; the page reads its code and shows it under the conversation, where a failed turn's error already shows |
 | Receipt scan | The receipt panel's failed state (`requestReceipt` carries code and feature) |
 | Statement import | The statement modal's error line when starting a job; a token refusal inside an accepted job arrives as the job's `error` and shows in the same modal |
+| CSV column mapping | `QUOTA_TOKENS_EXCEEDED` from `map-columns` replaces the "map by hand" line with its sentence; mapping by hand still works (OEW-141) |
 | Uploads (vault, receipt, statement, chat attachments) | Every web upload starts at `POST /vault/files`; `uploadErrorMessage` turns a plan refusal into its sentence, so the dropzone, the composer's toast and the vault page's upload toast say it instead of "upload failed" |
 | Telegram connect | The Apps page's form error |
 

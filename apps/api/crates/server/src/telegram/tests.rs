@@ -82,6 +82,30 @@ async fn should_mint_a_start_value_telegram_accepts(pool: PgPool) {
         .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
 }
 
+/// OEW-141: a plan without `telegram` refuses the link, and the token is not
+/// spent, so it links once the feature is back.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_a_link_when_the_plan_leaves_telegram_out(pool: PgPool) {
+    fixture(&pool).await;
+    let start = token(&pool).await;
+    crate::test_support::plan_without(&pool, WORKSPACE, &[oewang_domain::Feature::Telegram]).await;
+
+    let started = link::start(&pool, &start, CHAT, &person(77)).await.unwrap();
+    assert!(matches!(started, Started::NotInPlan));
+    assert!(repo::find_link_for_chat(&pool, CHAT)
+        .await
+        .unwrap()
+        .is_none());
+
+    sqlx::query("UPDATE workspaces SET plan_id = 'free' WHERE id = $1")
+        .bind(WORKSPACE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let started = link::start(&pool, &start, CHAT, &person(77)).await.unwrap();
+    assert!(matches!(started, Started::Linked { .. }));
+}
+
 /// TG-1
 #[sqlx::test(migrations = "../../migrations")]
 async fn should_link_the_chat_to_the_member_the_token_was_minted_for(pool: PgPool) {

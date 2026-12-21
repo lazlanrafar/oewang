@@ -1699,6 +1699,11 @@ pub async fn delete_item(
 /// workspace's own categories of `kind`; its answer comes back as a name
 /// and is kept when it is exactly one of them. No answer is `None`, which
 /// leaves the item in its transaction's category.
+///
+/// `refuse_over_quota` turns the plan's token limit into
+/// `QUOTA_TOKENS_EXCEEDED` when the model would be asked: an explicit ask
+/// says why it got nothing, while a receipt read keeps "no proposal"
+/// (OEW-141).
 pub async fn suggest_item_categories(
     ai: &oewang_clients::Owe1Client,
     meter: crate::usage::Meter<'_>,
@@ -1706,6 +1711,7 @@ pub async fn suggest_item_categories(
     kind: &str,
     merchant: Option<&str>,
     names: &[&str],
+    refuse_over_quota: bool,
 ) -> Result<Vec<Option<String>>> {
     let mut chosen = items::last_categories(meter.pool, meter.workspace_id, names)
         .await
@@ -1716,6 +1722,9 @@ pub async fn suggest_item_categories(
         .collect();
     if unknown.is_empty() {
         return Ok(chosen);
+    }
+    if refuse_over_quota {
+        meter.check().await?;
     }
 
     let offered = categories::list_categories(meter.pool, meter.workspace_id, Some(kind))
@@ -1775,6 +1784,7 @@ pub async fn categorize_items(
         &transaction.r#type,
         transaction.name.as_deref(),
         &names,
+        true,
     )
     .await?;
 

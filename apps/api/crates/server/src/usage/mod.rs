@@ -150,20 +150,35 @@ pub async fn ensure_tokens_left(pool: &PgPool, workspace_id: &str) -> Result<()>
     Ok(())
 }
 
-/// PLN-5: an upload whose declared size would take the stored bytes (ready,
-/// live files, as the usage page sums them) past the plan's limit does not
-/// start. Files already stored are never touched.
+/// PLN-5: an upload that would take the held bytes past the plan's limit
+/// does not start, and one that would not fit any more does not finish.
+/// Files already stored are never touched.
 ///
-/// shortcut: not locked, so uploads begun at the same moment can each pass
-/// and overshoot by one file each; lock the workspace row if that matters.
-pub async fn ensure_storage_left(pool: &PgPool, workspace_id: &str, size_bytes: i64) -> Result<()> {
-    let Some(limit) = plan(pool, workspace_id).await?.max_storage_bytes else {
+/// At `begin`, `extra` is the new file's declared size; at `complete`, the
+/// file is `finishing` and already among the held bytes. Run inside the
+/// transaction that writes the row: it takes the workspace's storage lock,
+/// so concurrent uploads are checked one after another (OEW-141).
+pub async fn ensure_storage_left(
+    tx: &mut sqlx::PgConnection,
+    workspace_id: &str,
+    extra: i64,
+    finishing: Option<&str>,
+) -> Result<()> {
+    let Some(limit) = plans::workspace_plan(&mut *tx, workspace_id)
+        .await
+        .map_err(internal)?
+        .ok_or(AppError::NotFound)?
+        .max_storage_bytes
+    else {
         return Ok(());
     };
-    let stored = vault::storage_usage(pool, workspace_id)
+    vault::lock_storage(&mut *tx, workspace_id)
         .await
         .map_err(internal)?;
-    if stored.bytes.saturating_add(size_bytes) > limit {
+    let held = vault::held_bytes(&mut *tx, workspace_id, finishing)
+        .await
+        .map_err(internal)?;
+    if held.saturating_add(extra) > limit {
         return Err(AppError::QuotaStorageExceeded);
     }
     Ok(())

@@ -45,6 +45,7 @@ pub async fn handle(state: &AppState, bot: &Bot, message: Message) -> Result<()>
                     say(bot, chat_id, &render::linked(&workspace_name)).await
                 }
                 Started::Refused => say(bot, chat_id, render::LINK_REFUSED).await,
+                Started::NotInPlan => say(bot, chat_id, render::TELEGRAM_NOT_IN_PLAN).await,
             }
             return Ok(());
         }

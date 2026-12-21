@@ -370,6 +370,34 @@ async fn should_refuse_a_receipt_photo_when_the_plan_leaves_receipt_scan_out(poo
     assert_eq!(count(&pool, "SELECT count(*) FROM vault_files").await, 0);
 }
 
+/// OEW-141: past the plan's tokens a photo is refused before it is
+/// downloaded, so the vault holds no file the read would never use.
+#[sqlx::test(migrations = "../../migrations")]
+async fn should_refuse_a_receipt_photo_before_storing_it_when_the_tokens_are_used_up(pool: PgPool) {
+    fixture(&pool).await;
+    linked(&pool).await;
+    for sql in [
+        "INSERT INTO plans (id, name, max_tokens_month) VALUES ('p_none', 'None', 0)",
+        "INSERT INTO plan_features (plan_id, feature)
+         SELECT 'p_none', feature FROM plan_features WHERE plan_id = 'free'",
+        "UPDATE workspaces SET plan_id = 'p_none'",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    let (state, telegram) = running(&pool, readable).await;
+
+    poller::handle(
+        &state,
+        &bot(&telegram.url),
+        update("private", person(SENDER), photo("")),
+    )
+    .await;
+
+    assert_eq!(telegram.texts(), [render::QUOTA_TOKENS]);
+    assert!(!telegram.methods().contains(&"getFile".to_string()));
+    assert_eq!(count(&pool, "SELECT count(*) FROM vault_files").await, 0);
+}
+
 // ------------------------------------------------------------------- TG-5
 
 /// TG-5: a photo becomes an expense in the default IDR account, with its
