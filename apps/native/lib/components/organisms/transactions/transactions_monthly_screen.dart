@@ -5,6 +5,7 @@ import 'package:oewang/components/atoms/money_text.dart';
 import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/components/organisms/transactions/transactions_yearly_buckets.dart';
+import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -29,6 +30,12 @@ class TransactionsMonthlyScreen extends ConsumerWidget {
           month: month,
           transactions: state.items,
           summary: state.summary,
+          firstWeekday:
+              ref
+                  .watch(transactionSettingsProvider)
+                  .valueOrNull
+                  ?.firstWeekday ??
+              DateTime.sunday,
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -51,7 +58,10 @@ class _MonthlyList extends StatelessWidget {
     required this.month,
     required this.transactions,
     required this.summary,
+    required this.firstWeekday,
   });
+
+  final int firstWeekday;
 
   final DateTime month;
   final List<Transaction> transactions;
@@ -63,6 +73,7 @@ class _MonthlyList extends StatelessWidget {
       month,
       transactions,
       currency: summary.currency,
+      firstWeekday: firstWeekday,
     );
     final totals = summary;
     final tx = Theme.of(context).extension<TransactionColors>()!;

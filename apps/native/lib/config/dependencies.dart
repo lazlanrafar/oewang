@@ -388,12 +388,29 @@ final transactionColorSchemeProvider =
       TransactionColorSchemeController.new,
     );
 
-/// The old app's per-workspace transaction settings. The new API has no such
-/// resource (the settings screen was dropped with it), so the screens run on
-/// the old defaults: month starts on the 1st, week on Monday, daily tab first.
-final transactionSettingsProvider = Provider<AsyncValue<TransactionSettings>>(
-  (ref) => AsyncData(TransactionSettings.defaults()),
-);
+/// Transaction settings, kept on this phone (OEW-153): the API has no
+/// resource for them. Week start, start tab and swipe action can change;
+/// the month always starts on the 1st, because every month total comes from
+/// the API by calendar month (D27).
+class TransactionSettingsController
+    extends Notifier<AsyncValue<TransactionSettings>> {
+  @override
+  AsyncValue<TransactionSettings> build() =>
+      AsyncData(ref.read(preferencesServiceProvider).readTransactionSettings());
+
+  Future<void> set(TransactionSettings settings) async {
+    state = AsyncData(settings);
+    await ref
+        .read(preferencesServiceProvider)
+        .writeTransactionSettings(settings);
+  }
+}
+
+final transactionSettingsProvider =
+    NotifierProvider<
+      TransactionSettingsController,
+      AsyncValue<TransactionSettings>
+    >(TransactionSettingsController.new);
 
 /// Active [ThemeMode] — `system` follows the OS, `light`/`dark` force one.
 class ThemeModeController extends Notifier<ThemeMode> {

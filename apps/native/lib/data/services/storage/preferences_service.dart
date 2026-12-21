@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/domain/models/push_kind.dart';
+import 'package:oewang/domain/models/transaction_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Typed wrapper around [SharedPreferences] for the small set of user
@@ -20,6 +21,30 @@ class PreferencesService {
   static const _reminderOnKey = 'pref.daily_reminder_on';
   static const _reminderMinuteKey = 'pref.daily_reminder_minute';
   static const _mutedPushesKey = 'pref.muted_pushes';
+  static const _weekStartKey = 'pref.week_start_day';
+  static const _startScreenKey = 'pref.start_screen';
+  static const _swipeActionKey = 'pref.swipe_action';
+
+  /// Transaction settings kept on this phone (OEW-153). The API has no
+  /// resource for them; a value this build does not offer reads as default.
+  TransactionSettings readTransactionSettings() {
+    String? pick(String key, List<String> allowed) {
+      final raw = _prefs.getString(key);
+      return allowed.contains(raw) ? raw : null;
+    }
+
+    return TransactionSettings.defaults().copyWith(
+      weeklyStartDay: pick(_weekStartKey, TransactionSettings.weekStartDays),
+      startScreen: pick(_startScreenKey, TransactionSettings.startScreens),
+      swipeAction: pick(_swipeActionKey, TransactionSettings.swipeActions),
+    );
+  }
+
+  Future<void> writeTransactionSettings(TransactionSettings s) async {
+    await _prefs.setString(_weekStartKey, s.weeklyStartDay);
+    await _prefs.setString(_startScreenKey, s.startScreen);
+    await _prefs.setString(_swipeActionKey, s.swipeAction);
+  }
 
   ThemeMode readThemeMode() {
     final raw = _prefs.getString(_themeModeKey);

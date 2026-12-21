@@ -14,11 +14,13 @@ import 'package:oewang/core/router/push_route.dart';
 import 'package:oewang/core/theme/app_theme.dart';
 import 'package:oewang/data/repositories/budgets_repository.dart';
 import 'package:oewang/data/repositories/categories_repository.dart';
+import 'package:oewang/data/repositories/transaction_items_repository.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
 import 'package:oewang/data/repositories/wallets_repository.dart';
 import 'package:oewang/data/repositories_fake/budgets_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/categories_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/transaction_items_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/transactions_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/vault_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/wallets_repository_fake.dart';
@@ -28,6 +30,8 @@ import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/session.dart';
 import 'package:oewang/domain/models/transaction.dart';
 import 'package:oewang/domain/models/vault_file.dart';
+
+import '../support/transaction_settings_fake.dart';
 
 /// Signed in as [role]; [loading] holds the session unresolved, as on a cold
 /// start, until [resolve].
@@ -80,12 +84,17 @@ class _Harness {
   Future<void> pump() async {
     container = ProviderContainer(
       overrides: [
+        transactionSettingsOverride(),
         sessionControllerProvider.overrideWith(() => session),
         syncStatusProvider.overrideWithValue(const SyncStatus()),
         transactionsRepositoryProvider.overrideWith(
           (ref) =>
               TransactionsRepositoryFake(seed: [_receipt])
                   as TransactionsRepository,
+        ),
+        transactionItemsRepositoryProvider.overrideWith(
+          (ref) =>
+              TransactionItemsRepositoryFake() as TransactionItemsRepository,
         ),
         walletsRepositoryProvider.overrideWith(
           (ref) => WalletsRepositoryFake() as WalletsRepository,

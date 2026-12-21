@@ -18,6 +18,8 @@ import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/domain/models/receipt_draft.dart';
 import 'package:oewang/domain/models/session.dart';
 
+import '../support/transaction_settings_fake.dart';
+
 class _FixedSession extends SessionController {
   @override
   AsyncValue<Session?> build() =>
@@ -26,6 +28,7 @@ class _FixedSession extends SessionController {
 
 Widget _form(TransactionFormScreen screen) => ProviderScope(
   overrides: [
+    transactionSettingsOverride(),
     workspacesRepositoryProvider.overrideWith(
       (ref) => WorkspacesRepositoryFake() as WorkspacesRepository,
     ),

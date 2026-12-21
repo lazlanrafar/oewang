@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
+import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/format/amount_format.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/transaction.dart';
+import 'package:oewang/domain/models/transaction_settings.dart';
 
 /// IMG_1827 — full-month grid. One cell per day showing the per-day expense
 /// total (income shown smaller above when present). Built from scratch — the
@@ -22,6 +24,9 @@ class TransactionsCalendarScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(monthTransactionsNotifierProvider(month));
+    final firstWeekday =
+        ref.watch(transactionSettingsProvider).valueOrNull?.firstWeekday ??
+        DateTime.sunday;
     return PullToRefresh(
       onRefresh: () =>
           ref.refresh(monthTransactionsNotifierProvider(month).future),
@@ -30,6 +35,7 @@ class TransactionsCalendarScreen extends ConsumerWidget {
           month: month,
           transactions: state.items,
           currency: state.summary.currency,
+          firstWeekday: firstWeekday,
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -52,7 +58,11 @@ class _CalendarGrid extends StatelessWidget {
     required this.month,
     required this.transactions,
     required this.currency,
+    required this.firstWeekday,
   });
+
+  /// The weekday the grid's first column is (OEW-153).
+  final int firstWeekday;
 
   final DateTime month;
   final List<Transaction> transactions;
@@ -60,14 +70,15 @@ class _CalendarGrid extends StatelessWidget {
   /// The workspace currency the day figures are in.
   final String currency;
 
+  /// By [DateTime.weekday] - 1.
   static const _weekdayLabels = [
-    'Sun',
     'Mon',
     'Tue',
     'Wed',
     'Thu',
     'Fri',
     'Sat',
+    'Sun',
   ];
 
   Map<DateTime, ({Money income, Money expense})> _byDay() => {
@@ -77,7 +88,7 @@ class _CalendarGrid extends StatelessWidget {
 
   List<DateTime> _gridDays() {
     final first = DateTime(month.year, month.month);
-    final leading = first.weekday % 7;
+    final leading = daysIntoWeek(first, firstWeekday);
     // Calendar days, not Durations: across a DST change a day is not 24h.
     return [
       for (var i = 0; i < 42; i++)
@@ -96,17 +107,19 @@ class _CalendarGrid extends StatelessWidget {
       children: [
         Row(
           children: [
-            for (var i = 0; i < 7; i++)
+            for (final weekday in [
+              for (var i = 0; i < 7; i++) (firstWeekday - 1 + i) % 7 + 1,
+            ])
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Center(
                     child: Text(
-                      _weekdayLabels[i],
+                      _weekdayLabels[weekday - 1],
                       style: OewangFonts.sans(
-                        color: i == 0
+                        color: weekday == DateTime.sunday
                             ? OewangColors.coral
-                            : (i == 6
+                            : (weekday == DateTime.saturday
                                   ? OewangColors.blue
                                   : palette.mutedForeground),
                         fontSize: OewangFonts.small,

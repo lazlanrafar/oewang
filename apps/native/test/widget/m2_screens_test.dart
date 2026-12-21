@@ -31,6 +31,8 @@ import 'package:oewang/domain/models/category.dart';
 import 'package:oewang/domain/models/session.dart';
 import 'package:oewang/domain/models/wallet.dart';
 
+import '../support/transaction_settings_fake.dart';
+
 /// A signed-in session with [role], without the bootstrap's network call.
 class _FixedSession extends SessionController {
   _FixedSession(this.role);
@@ -44,6 +46,7 @@ class _FixedSession extends SessionController {
 Widget _app(String role, Widget home, {WalletsRepositoryFake? wallets}) =>
     ProviderScope(
       overrides: [
+        transactionSettingsOverride(),
         sessionControllerProvider.overrideWith(() => _FixedSession(role)),
         walletsRepositoryProvider.overrideWith(
           (ref) => (wallets ?? WalletsRepositoryFake()) as WalletsRepository,

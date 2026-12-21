@@ -23,6 +23,7 @@ import 'package:oewang/domain/models/budget_status.dart';
 import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/overview.dart';
 import 'package:oewang/domain/models/transaction.dart';
+import 'package:oewang/domain/models/transaction_settings.dart';
 
 /// Period the Stats header filters by (the "M / W / Y" button).
 enum StatsPeriod {
@@ -43,7 +44,11 @@ enum StatsPeriod {
 }
 
 /// Inclusive `[from, to]` date range for [anchor] under [period].
-({DateTime from, DateTime to}) rangeFor(DateTime anchor, StatsPeriod period) {
+({DateTime from, DateTime to}) rangeFor(
+  DateTime anchor,
+  StatsPeriod period, {
+  int firstWeekday = DateTime.monday,
+}) {
   switch (period) {
     case StatsPeriod.month:
       return (
@@ -53,12 +58,13 @@ enum StatsPeriod {
     case StatsPeriod.year:
       return (from: DateTime(anchor.year), to: DateTime(anchor.year, 12, 31));
     case StatsPeriod.week:
-      // Monday-start week containing the anchor. Stepped by date, not by
-      // 24 hours, so a clock change inside the week cannot shift a bound.
+      // The week containing the anchor, from the setting's first day
+      // (OEW-153). Stepped by date, not by 24 hours, so a clock change inside
+      // the week cannot shift a bound.
       final from = DateTime(
         anchor.year,
         anchor.month,
-        anchor.day - (anchor.weekday - 1),
+        anchor.day - daysIntoWeek(anchor, firstWeekday),
       );
       return (from: from, to: DateTime(from.year, from.month, from.day + 6));
   }
@@ -152,8 +158,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     });
   }
 
+  int get _firstWeekday =>
+      ref.watch(transactionSettingsProvider).valueOrNull?.firstWeekday ??
+      DateTime.sunday;
+
   String _periodLabel() {
-    final r = rangeFor(_anchor, _period);
+    final r = rangeFor(_anchor, _period, firstWeekday: _firstWeekday);
     return switch (_period) {
       StatsPeriod.month => DateFormat('MMM yyyy').format(r.from),
       StatsPeriod.year => DateFormat('yyyy').format(r.from),
@@ -222,7 +232,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final range = rangeFor(_anchor, _period);
+    final range = rangeFor(_anchor, _period, firstWeekday: _firstWeekday);
     final key = (range.from, range.to);
     final overview = ref.watch(_overviewProvider(key));
     final palette = context.palette;
