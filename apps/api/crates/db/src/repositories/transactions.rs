@@ -383,6 +383,74 @@ pub async fn summary_by_category(
         .await
 }
 
+/// Totals by wallet and type (OEW-154).
+///
+/// `total` is in the workspace currency like every other summary figure;
+/// `amount` is the same rows in the wallet's own currency, which adds up
+/// exactly because a wallet holds one currency.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct WalletTotalRow {
+    pub wallet_id: String,
+    pub wallet_name: String,
+    pub currency_code: String,
+    pub r#type: String,
+    pub total: Decimal,
+    pub amount: Decimal,
+    pub count: i64,
+}
+
+pub async fn summary_by_wallet(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    filters: &TransactionFilters<'_>,
+) -> Result<Vec<WalletTotalRow>, sqlx::Error> {
+    let mut builder = QueryBuilder::new(
+        "SELECT t.wallet_id, w.name AS wallet_name, w.currency_code, t.type, COALESCE(sum(",
+    );
+    push_matched(&mut builder, filters, "base_amount", "t.base_amount");
+    builder.push("), 0) AS total, COALESCE(sum(");
+    push_matched(&mut builder, filters, "amount", "t.amount");
+    builder.push(
+        "), 0) AS amount, count(*) AS count
+         FROM transactions t JOIN wallets w ON w.id = t.wallet_id",
+    );
+    push_filters(&mut builder, workspace_id, filters);
+    builder.push(" GROUP BY t.wallet_id, w.name, w.currency_code, t.type ORDER BY total DESC");
+
+    builder
+        .build_query_as::<WalletTotalRow>()
+        .fetch_all(executor)
+        .await
+}
+
+/// Totals by note (the transaction's `name`, trimmed) and type (OEW-154).
+/// Rows with no note share the empty string.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct NoteTotalRow {
+    pub note: String,
+    pub r#type: String,
+    pub total: Decimal,
+    pub count: i64,
+}
+
+pub async fn summary_by_note(
+    executor: impl PgExecutor<'_>,
+    workspace_id: &str,
+    filters: &TransactionFilters<'_>,
+) -> Result<Vec<NoteTotalRow>, sqlx::Error> {
+    let mut builder =
+        QueryBuilder::new("SELECT btrim(COALESCE(t.name, '')) AS note, t.type, COALESCE(sum(");
+    push_matched(&mut builder, filters, "base_amount", "t.base_amount");
+    builder.push("), 0) AS total, count(*) AS count FROM transactions t");
+    push_filters(&mut builder, workspace_id, filters);
+    builder.push(" GROUP BY 1, t.type ORDER BY count DESC, total DESC");
+
+    builder
+        .build_query_as::<NoteTotalRow>()
+        .fetch_all(executor)
+        .await
+}
+
 /// A category figure reads the shares, never `transactions.category_id`
 /// (D123). A share that holds nothing is left out, so a transaction whose
 /// items took all of it does not count under its own category.

@@ -283,7 +283,7 @@ Either `{ "transaction_id" }`, a live `expense` (otherwise `SPLIT_SOURCE_NOT_EXP
 | Method | Path | Role | Description |
 |---|---|---|---|
 | GET | `/v1/transactions` | any | Paginated list (TXN-8). Each row carries `other_category_count`, the categories other than its own that its items span (TXN-26), and under a `category_id` filter `matched_amount`, the part of `amount` in those categories, null when that is all of it (TXN-25) |
-| GET | `/v1/transactions/summary` | any | Totals by category, wallet and type for a date range |
+| GET | `/v1/transactions/summary` | any | Totals by type, category, wallet and note for the list's filters. See below |
 | GET | `/v1/overview` | any | The overview's figures for `?from&to` (both required, days, at most 60 months): income, expense and net with the previous equal-length period, zero-filled months, monthly averages, top categories per type. Built by the same report module as the analysis canvases (D87, D88) |
 | GET | `/v1/transactions/export` | any | CSV download honouring the active filters (TXN-10) |
 | POST | `/v1/transactions` | admin+ | Create. Adjusts wallet balances (TXN-3). Optional client `id` (D114); `/bulk` ignores it |
@@ -318,6 +318,23 @@ Either `{ "transaction_id" }`, a live `expense` (otherwise `SPLIT_SOURCE_NOT_EXP
 | `sort` | enum | `date` (default), `amount`, `name`, `created_at`. `amount` sorts on the base amount. `name` puts a row with no name last in both directions, so blanks do not jump to the top when the order flips |
 | `order` | enum | `desc` (default), `asc` |
 | `page`, `limit` | integer | `limit` capped at 100 |
+
+### `GET /v1/transactions/summary` response
+
+Takes the list's filters (above). Every figure is a decimal string, summed in SQL (D12, D27); `total` is in the workspace `currency_code`, read from `base_amount` (TXN-19). Under a `category_id` filter each total counts only the matched shares (TXN-25).
+
+```json
+{
+  "currency_code": "IDR",
+  "by_type": [{ "type": "expense", "total": "75000", "count": 3 }],
+  "by_category": [{ "category_id": "clx…", "category_name": "Food", "type": "expense", "total": "50000" }],
+  "by_wallet": [{ "wallet_id": "clx…", "wallet_name": "Cash", "currency_code": "IDR", "type": "expense", "total": "55000", "amount": "55000", "count": 2 }],
+  "by_note": [{ "note": "Lunch", "type": "expense", "total": "70000", "count": 2 }]
+}
+```
+
+- `by_wallet` groups by the row's own `wallet_id` (a transfer counts under its source wallet). `amount` is the same rows in the wallet's own `currency_code`. Sorted by `total`, largest first.
+- `by_note` groups by the transaction `name`, trimmed; rows without one share `note: ""`. Sorted by `count`, then `total`, largest first.
 
 ### `POST /v1/transactions` body
 

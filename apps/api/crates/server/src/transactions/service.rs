@@ -34,8 +34,8 @@ use crate::{
 };
 
 pub use oewang_db::repositories::transactions::{
-    CategoryTotalRow, SortField, SortOrder, SummaryRow, TransactionFilters, TransactionListRow,
-    TransactionRow,
+    CategoryTotalRow, NoteTotalRow, SortField, SortOrder, SummaryRow, TransactionFilters,
+    TransactionListRow, TransactionRow, WalletTotalRow,
 };
 
 pub(crate) const ENTITY: &str = "transaction";
@@ -154,6 +154,23 @@ pub async fn summary(
         .map_err(internal)?;
 
     Ok((by_type, by_category))
+}
+
+/// Totals by wallet and by note for the same filters (OEW-154), so a client
+/// never adds money up itself (D27).
+pub async fn summary_by_wallet_and_note(
+    pool: &PgPool,
+    workspace_id: &str,
+    filters: &TransactionFilters<'_>,
+) -> Result<(Vec<WalletTotalRow>, Vec<NoteTotalRow>)> {
+    let by_wallet = repo::summary_by_wallet(pool, workspace_id, filters)
+        .await
+        .map_err(internal)?;
+    let by_note = repo::summary_by_note(pool, workspace_id, filters)
+        .await
+        .map_err(internal)?;
+
+    Ok((by_wallet, by_note))
 }
 
 /// The audit trail for one row, newest first (OPS-8).
