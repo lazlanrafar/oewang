@@ -185,7 +185,7 @@ void main() {
     await tester.tap(find.text('Add a 50,000 lunch expense'));
     await tester.pump();
     expect(chat.sent, ['Add a 50,000 lunch expense']);
-    expect(find.byTooltip('Attach a photo'), findsOneWidget);
+    expect(find.byTooltip('Attach a photo or PDF'), findsOneWidget);
   });
 
   testWidgets('OEW-150 an answer renders Markdown with no link to tap', (
@@ -211,7 +211,7 @@ void main() {
     expect(find.textContaining('**'), findsNothing);
     expect(find.textContaining('evil.test'), findsNothing);
     expect(find.textContaining('Rent', findRichText: true), findsOneWidget);
-    expect(find.byTooltip('Attach a photo'), findsNothing);
+    expect(find.byTooltip('Attach a photo or PDF'), findsNothing);
   });
 
   testWidgets('OEW-140 a viewer sees the saved table without controls', (

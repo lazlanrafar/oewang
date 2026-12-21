@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import 'package:oewang/core/theme/oewang_typography.dart';
 import 'package:oewang/data/repositories_remote/dio_error_mapper.dart';
 import 'package:oewang/domain/models/chat.dart';
 import 'package:oewang/domain/models/chat_turn.dart';
+import 'package:oewang/domain/models/receipt_job.dart';
 
 final chatVmProvider = ChangeNotifierProvider.autoDispose
     .family<ChatViewModel, String?>(
@@ -71,7 +73,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _attach(ChatViewModel vm) async {
-    final source = await showModalBottomSheet<ImageSource>(
+    final source = await showModalBottomSheet<_Source>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(
@@ -80,32 +82,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ListRow(
               icon: CupertinoIcons.camera,
               title: 'Take photo',
-              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              onTap: () => Navigator.of(ctx).pop(_Source.camera),
             ),
             ListRow(
               icon: CupertinoIcons.photo_on_rectangle,
               title: 'Choose from gallery',
-              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              onTap: () => Navigator.of(ctx).pop(_Source.gallery),
+            ),
+            ListRow(
+              icon: CupertinoIcons.doc,
+              title: 'Choose a PDF',
+              onTap: () => Navigator.of(ctx).pop(_Source.pdf),
             ),
           ],
         ),
       ),
     );
-    if (source == null) return;
-    // The receipt scan's size: near 1 MB, well inside the vault's 10 MB.
-    final picked = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 2000,
-      maxHeight: 2000,
-      imageQuality: 85,
-    );
-    if (picked == null || !mounted) return;
-    final error = await vm.attach(File(picked.path));
+    final path = switch (source) {
+      null => null,
+      _Source.pdf => await _pickPdf(),
+      // The receipt scan's size: near 1 MB, well inside the vault's 10 MB.
+      _ => (await ImagePicker().pickImage(
+        source: source == _Source.camera
+            ? ImageSource.camera
+            : ImageSource.gallery,
+        maxWidth: 2000,
+        maxHeight: 2000,
+        imageQuality: 85,
+      ))?.path,
+    };
+    if (path == null || !mounted) return;
+    final error = await vm.attach(File(path));
     if (error != null && mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.message)));
     }
+  }
+
+  /// A PDF (a statement, an invoice) goes to the vault like a photo, as the
+  /// web's composer takes one (`application/pdf`).
+  static Future<String?> _pickPdf() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+    );
+    if (picked == null) return null;
+    if (picked.path case final path?) return path;
+    // A picker that answers a content URI has no file on disk: copy it out.
+    final copy = File('${Directory.systemTemp.path}/${picked.name}');
+    await copy.writeAsBytes(await picked.xFile.readAsBytes());
+    return copy.path;
   }
 
   @override
@@ -130,12 +157,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         // A refusal before the stream already carries its plain words.
         Text(vm.error?.message ?? _failure(turn.errorCode), style: muted),
       if (turn.status == TurnStatus.stopped) Text('Stopped.', style: muted),
-      if (vm.readingReceipt)
-        Text(
-          'Reading the receipt. The saved transaction appears in this chat '
-          'when it is done; open the chat again to see it.',
-          style: muted,
-        ),
+      if (vm.receiptNote case final job?) _ReceiptNote(job: job),
       for (final m in vm.messages.reversed)
         _Message(
           message: m,
@@ -229,13 +251,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               padding: const EdgeInsets.all(OewangSpacing.sm),
               child: Row(
                 children: [
-                  // Attaching uploads to the vault: a writer's, and the
-                  // plan's `vault` (D23, D128).
+                  // Attaching uploads to the vault and reads a receipt: a
+                  // writer's, and the plan's `vault` and `receipt_scan`, as
+                  // the web's composer gates it (D23, D128).
                   if (allowed &&
                       canEdit &&
-                      ref.watch(planAllowsProvider('vault')))
+                      ref.watch(planAllowsProvider('vault')) &&
+                      ref.watch(planAllowsProvider('receipt_scan')))
                     IconButton(
-                      tooltip: 'Attach a photo',
+                      tooltip: 'Attach a photo or PDF',
                       onPressed: turn.isActive || vm.uploading
                           ? null
                           : () => _attach(vm),
@@ -396,6 +420,68 @@ class _Answer extends StatelessWidget {
             icon: Icon(CupertinoIcons.flag, color: palette.mutedForeground),
           ),
       ],
+    );
+  }
+}
+
+enum _Source { camera, gallery, pdf }
+
+/// The conversation's side of a receipt the queue reads (D131), in the
+/// web's words (`chat-receipt-status.svelte`). A saved receipt shows as its
+/// table instead.
+class _ReceiptNote extends StatelessWidget {
+  const _ReceiptNote({required this.job});
+
+  final ReceiptJob job;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final failed = !job.isActive;
+    final text = failed
+        ? messageForCode(job.code) ??
+              switch (job.code) {
+                'RECEIPT_UNREADABLE' =>
+                  'That image could not be read as a receipt.',
+                'EXTRACTION_NO_ANSWER' =>
+                  "The receipt reader didn't answer in time, so this file "
+                      "wasn't read. Attach it again in a moment, or enter it "
+                      'by hand.',
+                _ =>
+                  "I couldn't save this receipt. Enter it by hand from "
+                      'Transactions.',
+              }
+        : job.code != null
+        ? 'The reader is busy. Your receipt is kept and will be saved '
+              "automatically; I'll show it here."
+        : 'Reading and saving the receipt. A long one can take a minute.';
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          if (!failed) ...[
+            SizedBox.square(
+              dimension: 12,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.5,
+                color: palette.mutedForeground,
+              ),
+            ),
+            const SizedBox(width: OewangSpacing.sm),
+          ],
+          Expanded(
+            child: Text(
+              text,
+              style: OewangFonts.sans(
+                color: failed
+                    ? Theme.of(context).colorScheme.error
+                    : palette.mutedForeground,
+                fontSize: OewangFonts.footnote,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

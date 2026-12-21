@@ -1,6 +1,7 @@
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
 import 'package:oewang/domain/models/receipt_draft.dart';
+import 'package:oewang/domain/models/receipt_job.dart';
 
 /// Receipt reading (AI-1). The image is in the vault first; only its id
 /// travels here (D69).
@@ -19,4 +20,11 @@ abstract class ReceiptsRepository {
     String? sessionId,
     bool immediate = false,
   });
+
+  /// `GET /v1/receipts/jobs?files=…`: the current job of each file.
+  Future<Result<List<ReceiptJob>, AppError>> jobs(List<String> vaultFileIds);
+
+  /// `POST /v1/receipts/notices/seen`: told here, so no later notice repeats
+  /// it.
+  Future<Result<void, AppError>> markSeen(List<String> jobIds);
 }
