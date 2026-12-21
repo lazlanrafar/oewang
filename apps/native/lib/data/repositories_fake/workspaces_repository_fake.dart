@@ -14,16 +14,17 @@ class WorkspacesRepositoryFake implements WorkspacesRepository {
        _current =
            current ??
            const Workspace(id: 'ws', name: 'Personal', currencyCode: 'IDR'),
-       _members =
-           members ??
-           const [
-             WorkspaceMember(
-               userId: 'u-1',
-               email: 'tester@oewang.com',
-               name: 'Test User',
-               role: 'owner',
-             ),
-           ];
+       _members = [
+         ...members ??
+             const [
+               WorkspaceMember(
+                 userId: 'u-1',
+                 email: 'tester@oewang.com',
+                 name: 'Test User',
+                 role: 'owner',
+               ),
+             ],
+       ];
 
   final List<WorkspaceMembership> _memberships;
   final List<WorkspaceMember> _members;
@@ -105,4 +106,49 @@ class WorkspacesRepositoryFake implements WorkspacesRepository {
   @override
   Future<Result<List<WorkspaceMember>, AppError>> members() async =>
       Success(List.unmodifiable(_members));
+
+  final invited = <(String, String)>[];
+
+  @override
+  Future<Result<void, AppError>> invite(String email, String role) async {
+    invited.add((email, role));
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void, AppError>> setMemberRole(
+    String userId,
+    String role,
+  ) async {
+    final i = _members.indexWhere((m) => m.userId == userId);
+    if (i < 0) return const Failure(UnknownError('Not a member'));
+    final m = _members[i];
+    _members[i] = WorkspaceMember(
+      userId: m.userId,
+      email: m.email,
+      name: m.name,
+      role: role,
+    );
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void, AppError>> removeMember(String userId) async {
+    _members.removeWhere((m) => m.userId == userId);
+    return const Success(null);
+  }
+
+  /// Every feature unless a test narrows it.
+  Set<String> features = {
+    'chat',
+    'telegram',
+    'receipt_scan',
+    'statement_import',
+    'mcp',
+    'vault',
+  };
+
+  @override
+  Future<Result<Set<String>, AppError>> planFeatures() async =>
+      Success(features);
 }

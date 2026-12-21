@@ -18,6 +18,8 @@ import 'package:oewang/domain/models/session.dart';
 import 'package:oewang/domain/models/wallet.dart';
 import 'package:oewang/domain/models/workspace.dart';
 
+import '../support/transaction_settings_fake.dart';
+
 class _FixedSession extends SessionController {
   @override
   AsyncValue<Session?> build() =>
@@ -31,6 +33,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            transactionSettingsOverride(),
             sessionControllerProvider.overrideWith(_FixedSession.new),
             workspacesRepositoryProvider.overrideWith(
               (ref) =>

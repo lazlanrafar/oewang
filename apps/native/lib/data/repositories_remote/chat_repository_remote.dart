@@ -29,14 +29,33 @@ class ChatRepositoryRemote implements ChatRepository {
         final rows = data is Map ? data['messages'] as List? : null;
         return [
           for (final m in (rows ?? const []).cast<Map<String, dynamic>>())
-            ChatMessage(
-              id: m['id'] as String,
-              role: ChatRole.values.asNameMap()[m['role']] ?? ChatRole.system,
-              content: m['content'] as String? ?? '',
-              toolCalls: toolCallsFromAttachments(m['attachments']),
-            ),
+            _message(m),
         ];
       });
+
+  static ChatMessage _message(Map<String, dynamic> m) => ChatMessage(
+    id: m['id'] as String,
+    role: ChatRole.values.asNameMap()[m['role']] ?? ChatRole.system,
+    content: m['content'] as String? ?? '',
+    toolCalls: toolCallsFromAttachments(m['attachments']),
+    files: fileNamesFromAttachments(m['attachments']),
+  );
+
+  @override
+  Future<Result<ChatMessage, AppError>> sendFiles(
+    String sessionId,
+    List<String> attachmentIds,
+  ) => _call(
+    () async => _message(
+      envelopeData(
+            await _api.post(
+              '/ai/sessions/$sessionId/files',
+              data: {'attachment_ids': attachmentIds},
+            ),
+          )!
+          as Map<String, dynamic>,
+    ),
+  );
 
   @override
   Future<Result<ChatSessionSummary, AppError>> createSession() => _call(
@@ -59,14 +78,15 @@ class ChatRepositoryRemote implements ChatRepository {
   @override
   Future<Result<Stream<ChatEvent>, AppError>> send(
     String sessionId,
-    String message,
-  ) => _call(() async {
+    String message, {
+    List<String> attachmentIds = const [],
+  }) => _call(() async {
     final frames = await _api.stream(
       '/ai/chat/stream',
       data: {
         'session_id': sessionId,
         'message': message,
-        'attachment_ids': <String>[],
+        'attachment_ids': attachmentIds,
       },
     );
     return frames.map((f) => (event: f.event, data: f.data));

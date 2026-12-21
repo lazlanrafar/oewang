@@ -107,6 +107,12 @@ class SettingsScreen extends ConsumerWidget {
                       title: 'Style',
                       onTap: () => context.push(AppRoutes.style),
                     ),
+                    ListRow(
+                      icon: CupertinoIcons.slider_horizontal_3,
+                      title: 'Transactions',
+                      subtitle: 'Week start, start tab, swipe action',
+                      onTap: () => context.push(AppRoutes.transactionSettings),
+                    ),
                     const _AddPasskeyRow(),
                     const SectionLabel('Support'),
                     ListRow(

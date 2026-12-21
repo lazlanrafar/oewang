@@ -51,6 +51,18 @@ void main() {
       expect(vm.canSave, isTrue);
     });
 
+    test('OEW-152 a new account keeps the foreign currency picked', () async {
+      vm
+        ..setName('Travel')
+        ..setGroup('g-cash')
+        ..setCurrency('USD');
+      final res = await vm.submit();
+      expect(
+        res?.fold((w) => w.currency, (e) => throw StateError('$e')),
+        'USD',
+      );
+    });
+
     test('successful save returns the new wallet', () async {
       vm
         ..setName('Spare Cash')

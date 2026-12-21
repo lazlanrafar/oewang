@@ -46,13 +46,16 @@ class MainShell extends ConsumerWidget {
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FloatingActionButton.small(
-                  heroTag: 'scanReceipt',
-                  tooltip: 'Scan a receipt',
-                  onPressed: () => scanReceipt(context, ref),
-                  child: const Icon(CupertinoIcons.doc_text_viewfinder),
-                ),
-                const SizedBox(height: 12),
+                // Hidden where the plan leaves receipt scanning out (D128).
+                if (ref.watch(planAllowsProvider('receipt_scan'))) ...[
+                  FloatingActionButton.small(
+                    heroTag: 'scanReceipt',
+                    tooltip: 'Scan a receipt',
+                    onPressed: () => scanReceipt(context, ref),
+                    child: const Icon(CupertinoIcons.doc_text_viewfinder),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 OewangFab(onPressed: () => _onAddTransaction(context)),
               ],
             )

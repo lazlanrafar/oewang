@@ -17,6 +17,10 @@ class TransactionsRepositoryFake implements TransactionsRepository {
 
   List<Transaction> get items => List.unmodifiable(_items);
 
+  /// What [summary] answers for `by_wallet` and `by_note`, set by a test.
+  List<WalletTotal> byWallet = const [];
+  List<NoteTotal> byNote = const [];
+
   @override
   Future<Result<List<Transaction>, AppError>> list(
     TransactionsListQuery query,
@@ -53,6 +57,8 @@ class TransactionsRepositoryFake implements TransactionsRepository {
         currency: currency,
         income: Money(amount: income, currency: currency),
         expense: Money(amount: expense, currency: currency),
+        byWallet: byWallet,
+        byNote: byNote,
       ),
     );
   }
@@ -86,6 +92,32 @@ class TransactionsRepositoryFake implements TransactionsRepository {
   Future<Result<void, AppError>> delete(String id) async {
     _items.removeWhere((t) => t.id == id);
     return const Success<void, AppError>(null);
+  }
+
+  @override
+  Future<Result<void, AppError>> setCategory(
+    String id,
+    String? categoryId,
+  ) async {
+    final i = _items.indexWhere((t) => t.id == id);
+    if (i < 0) return const Failure(UnknownError('Not found'));
+    final t = _items[i];
+    _items[i] = Transaction(
+      id: t.id,
+      type: t.type,
+      amount: t.amount,
+      date: t.date,
+      walletId: t.walletId,
+      baseAmount: t.baseAmount,
+      toWalletId: t.toWalletId,
+      toAmount: t.toAmount,
+      categoryId: categoryId,
+      name: t.name,
+      description: t.description,
+      wallet: t.wallet,
+      toWallet: t.toWallet,
+    );
+    return const Success(null);
   }
 
   Transaction _from(String id, NewTransactionDraft d) => Transaction(

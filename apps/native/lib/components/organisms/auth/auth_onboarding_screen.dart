@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:oewang/components/atoms/button.dart';
 import 'package:oewang/components/atoms/inputs/input.dart';
 import 'package:oewang/components/molecules/page_app_bar.dart';
 import 'package:oewang/components/organisms/auth/auth_onboarding_view_model.dart';
 import 'package:oewang/components/organisms/settings/currency/settings_currency_picker_screen.dart';
+import 'package:oewang/components/organisms/settings/profile/settings_user_profile_header.dart';
 import 'package:oewang/config/dependencies.dart';
+import 'package:oewang/core/router/app_router.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_radius.dart';
@@ -21,7 +24,11 @@ final onboardingViewModelProvider =
     );
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({this.another = false, super.key});
+
+  /// Opened from the workspace switcher by a user who already has one: it
+  /// goes home in the new workspace when done (MOB-3).
+  final bool another;
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -49,7 +56,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final vm = ref.read(onboardingViewModelProvider);
     final session = await vm.submit();
     if (!mounted || session == null) return;
+    // Entering the new workspace registers the device for push there.
     await ref.read(sessionControllerProvider.notifier).enter(session);
+    if (!mounted || !widget.another) return;
+    ref.invalidate(userProfileProvider);
+    context.go(AppRoutes.trans);
   }
 
   @override
@@ -59,7 +70,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final c = vm.currency;
 
     return Scaffold(
-      appBar: const PageAppBar(title: 'Create workspace'),
+      appBar: PageAppBar(
+        title: widget.another ? 'New workspace' : 'Create workspace',
+      ),
       body: SafeArea(
         // Scrolls when the keyboard leaves too little room (a small phone,
         // an error line); otherwise Continue stays at the bottom.

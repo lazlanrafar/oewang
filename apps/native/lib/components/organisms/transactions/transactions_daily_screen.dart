@@ -7,6 +7,7 @@ import 'package:oewang/components/molecules/empty_state.dart';
 import 'package:oewang/components/molecules/pull_to_refresh.dart';
 import 'package:oewang/components/molecules/sticky_section_list.dart';
 import 'package:oewang/components/organisms/transactions/transactions_daily_group_header.dart';
+import 'package:oewang/components/organisms/transactions/transactions_items_section.dart';
 import 'package:oewang/components/organisms/transactions/transactions_month_controller.dart';
 import 'package:oewang/components/organisms/transactions/transactions_row.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -78,7 +79,7 @@ class _DailyList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A viewer gets no edit and no swipe-to-delete (MOB-5).
+    // A viewer gets no edit and no swipe-to-delete, only the items (MOB-5).
     final canWrite = ref.watch(canWriteProvider);
     if (items.isEmpty) {
       return const EmptyState(message: 'No transactions this month');
@@ -118,7 +119,7 @@ class _DailyList extends ConsumerWidget {
                                 AppRoutes.transactionForm,
                                 extra: t,
                               )
-                            : null,
+                            : () => showTransactionItemsSheet(context, t),
                       ),
                     );
 

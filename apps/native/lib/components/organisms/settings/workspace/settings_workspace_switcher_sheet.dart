@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/core/theme/oewang_colors.dart';
 import 'package:oewang/core/theme/oewang_palette.dart';
 import 'package:oewang/core/theme/oewang_typography.dart';
@@ -15,16 +16,21 @@ class WorkspaceSwitcherSheet extends StatelessWidget {
   const WorkspaceSwitcherSheet({
     required this.profile,
     required this.onPick,
+    this.onNew,
     super.key,
   });
 
   final UserProfile profile;
   final WorkspacePicked onPick;
 
+  /// "New workspace": opens the create flow (MOB-3).
+  final VoidCallback? onNew;
+
   static Future<void> show(
     BuildContext context, {
     required UserProfile profile,
     required WorkspacePicked onPick,
+    VoidCallback? onNew,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -32,7 +38,11 @@ class WorkspaceSwitcherSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => WorkspaceSwitcherSheet(profile: profile, onPick: onPick),
+      builder: (_) => WorkspaceSwitcherSheet(
+        profile: profile,
+        onPick: onPick,
+        onNew: onNew,
+      ),
     );
   }
 
@@ -80,6 +90,15 @@ class WorkspaceSwitcherSheet extends StatelessWidget {
                         Navigator.of(context).pop();
                         if (ws.id == profile.activeWorkspaceId) return;
                         await onPick(ws.id);
+                      },
+                    ),
+                  if (onNew != null)
+                    ListRow(
+                      icon: CupertinoIcons.add,
+                      title: 'New workspace',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onNew!();
                       },
                     ),
                 ],

@@ -34,62 +34,10 @@ List<StatsSlice> slicesFrom(List<CategoryShare> shares) => [
     ),
 ];
 
-/// One row of the Note tab: a note (transaction name), how many transactions
-/// carry it, and their summed amount.
-@immutable
-class NoteRow {
-  const NoteRow({
-    required this.label,
-    required this.count,
-    required this.amount,
-  });
-
-  final String label;
-  final int count;
-  final Money amount;
-}
-
-/// Aggregates a period's transactions by their note (`name`) for one mode.
-/// Transactions with no note collapse into a single blank-label row (mirrors
-/// the WMoney Note tab). Sorted by count desc, then amount desc.
-///
-/// Sums each row's `base_amount`, the workspace-currency figure the API
-/// stored at write time and sums itself, so two currencies never add up.
-// shortcut: the API has no per-note total, so this adds the rows' decimals
-// as the old screen did; a `group=name` summary would replace it.
-List<NoteRow> aggregateNotes({
-  required List<Transaction> transactions,
-  required bool incomeMode,
-  required String currency,
-}) {
-  final byNote = <String, ({int count, Money amount})>{};
-  for (final t in transactions) {
-    final matches = incomeMode ? t.isIncome : t.isExpense;
-    if (!matches) continue;
-    final key = (t.name ?? '').trim();
-    final prev =
-        byNote[key] ?? (count: 0, amount: Money.zero(currency: currency));
-    byNote[key] = (
-      count: prev.count + 1,
-      amount: prev.amount + Money(amount: t.baseAmount, currency: currency),
-    );
-  }
-
-  final rows =
-      byNote.entries
-          .map(
-            (e) => NoteRow(
-              label: e.key,
-              count: e.value.count,
-              amount: e.value.amount,
-            ),
-          )
-          .toList()
-        ..sort((a, b) {
-          final byCount = b.count.compareTo(a.count);
-          return byCount != 0
-              ? byCount
-              : b.amount.amount.compareTo(a.amount.amount);
-        });
-  return rows;
-}
+/// The Note tab's rows for one mode, in the API's order (count, then
+/// total, largest first). No-name transactions are the `note: ""` row.
+List<NoteTotal> notesFor(List<NoteTotal> byNote, {required bool incomeMode}) =>
+    [
+      for (final n in byNote)
+        if (n.type == (incomeMode ? 'income' : 'expense')) n,
+    ];

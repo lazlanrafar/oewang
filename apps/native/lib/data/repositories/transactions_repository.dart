@@ -44,4 +44,9 @@ abstract class TransactionsRepository {
   );
 
   Future<Result<void, AppError>> delete(String id);
+
+  /// One row's category through `POST /v1/transactions/bulk-update`, as the
+  /// web's in-cell change does: it moves no money, so no row is rebuilt
+  /// (TXN-14). Needs a connection.
+  Future<Result<void, AppError>> setCategory(String id, String? categoryId);
 }

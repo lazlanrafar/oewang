@@ -152,7 +152,55 @@ class TransactionsSummary extends Equatable {
     required this.currency,
     required this.income,
     required this.expense,
+    this.byWallet = const [],
+    this.byNote = const [],
   });
+
+  /// `GET /v1/transactions/summary`'s body. Every figure is the API's (D27).
+  factory TransactionsSummary.fromJson(Map<String, dynamic> json) {
+    final currency = json['currency_code'] as String;
+    Money total(String type) {
+      for (final row in (json['by_type'] as List? ?? const [])) {
+        final m = row as Map<String, dynamic>;
+        if (m['type'] == type) {
+          return Money.parse(m['total'] as String, currency: currency);
+        }
+      }
+      return Money.zero(currency: currency);
+    }
+
+    List<Map<String, dynamic>> rows(String key) =>
+        (json[key] as List? ?? const []).cast<Map<String, dynamic>>();
+
+    return TransactionsSummary(
+      currency: currency,
+      income: total('income'),
+      expense: total('expense'),
+      byWallet: [
+        for (final r in rows('by_wallet'))
+          WalletTotal(
+            walletId: r['wallet_id'] as String,
+            walletName: r['wallet_name'] as String? ?? '',
+            type: r['type'] as String,
+            total: Money.parse(r['total'] as String, currency: currency),
+            amount: Money.parse(
+              r['amount'] as String,
+              currency: r['currency_code'] as String? ?? currency,
+            ),
+            count: (r['count'] as num?)?.toInt() ?? 0,
+          ),
+      ],
+      byNote: [
+        for (final r in rows('by_note'))
+          NoteTotal(
+            note: r['note'] as String? ?? '',
+            type: r['type'] as String,
+            total: Money.parse(r['total'] as String, currency: currency),
+            count: (r['count'] as num?)?.toInt() ?? 0,
+          ),
+      ],
+    );
+  }
 
   factory TransactionsSummary.zero(String currency) => TransactionsSummary(
     currency: currency,
@@ -164,8 +212,88 @@ class TransactionsSummary extends Equatable {
   final Money income;
   final Money expense;
 
+  /// Per wallet and type, largest `total` first. A transfer counts under
+  /// the wallet it leaves.
+  final List<WalletTotal> byWallet;
+
+  /// Per note (the trimmed `name`) and type, by count then total.
+  final List<NoteTotal> byNote;
+
   Money get net => income - expense;
 
+  /// The API's shape again, so the offline cache can keep the last answer.
+  Map<String, dynamic> toJson() => {
+    'currency_code': currency,
+    'by_type': [
+      {'type': 'income', 'total': income.amount.toString()},
+      {'type': 'expense', 'total': expense.amount.toString()},
+    ],
+    'by_wallet': [
+      for (final w in byWallet)
+        {
+          'wallet_id': w.walletId,
+          'wallet_name': w.walletName,
+          'currency_code': w.amount.currency,
+          'type': w.type,
+          'total': w.total.amount.toString(),
+          'amount': w.amount.amount.toString(),
+          'count': w.count,
+        },
+    ],
+    'by_note': [
+      for (final n in byNote)
+        {
+          'note': n.note,
+          'type': n.type,
+          'total': n.total.amount.toString(),
+          'count': n.count,
+        },
+    ],
+  };
+
   @override
-  List<Object?> get props => [currency, income, expense];
+  List<Object?> get props => [currency, income, expense, byWallet, byNote];
+}
+
+/// One `by_wallet` row: [total] in the workspace currency, [amount] in the
+/// wallet's own.
+@immutable
+class WalletTotal extends Equatable {
+  const WalletTotal({
+    required this.walletId,
+    required this.walletName,
+    required this.type,
+    required this.total,
+    required this.amount,
+    required this.count,
+  });
+
+  final String walletId;
+  final String walletName;
+  final String type;
+  final Money total;
+  final Money amount;
+  final int count;
+
+  @override
+  List<Object?> get props => [walletId, type, total, amount, count];
+}
+
+/// One `by_note` row; transactions with no name share `note: ""`.
+@immutable
+class NoteTotal extends Equatable {
+  const NoteTotal({
+    required this.note,
+    required this.type,
+    required this.total,
+    required this.count,
+  });
+
+  final String note;
+  final String type;
+  final Money total;
+  final int count;
+
+  @override
+  List<Object?> get props => [note, type, total, count];
 }

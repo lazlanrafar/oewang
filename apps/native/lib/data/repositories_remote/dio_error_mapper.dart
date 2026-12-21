@@ -37,10 +37,21 @@ const _featureNames = {
 /// `FEATURE_NOT_IN_PLAN` names the feature when the API says which one.
 String? _planMessage(String? code, Object? details) {
   if (code != 'FEATURE_NOT_IN_PLAN') return null;
-  final feature = details is Map ? _featureNames[details['feature']] : null;
-  return "This workspace's plan does not include ${feature ?? 'this feature'}. "
-      'Contact Oewang support to change the plan.';
+  return planRefusal(details is Map ? details['feature'] as String? : null);
 }
+
+/// What a screen says where the plan leaves [feature] out (D128, PLN-7),
+/// the same words as the API's refusal.
+String planRefusal(String? feature) =>
+    "This workspace's plan does not include "
+    '${_featureNames[feature] ?? 'this feature'}. '
+    'Contact Oewang support to change the plan.';
+
+/// The plain words for an API error [code] a person can act on, or null
+/// when the code has none. For codes that arrive outside a response, such
+/// as a chat stream's `error` event.
+String? messageForCode(String? code, [Object? details]) =>
+    _shutOut[code] ?? _planMessage(code, details);
 
 /// Single conversion from [DioException] to [AppError], reading the API's
 /// envelope (docs/api/conventions.md#the-envelope).

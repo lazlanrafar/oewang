@@ -117,6 +117,8 @@ class _Issue extends StatelessWidget {
           ? 'Payment'
           : isMergeKind(kind)
           ? 'Contact merge'
+          : isItemKind(kind)
+          ? 'Item'
           : kind);
 
   static const _acts = {

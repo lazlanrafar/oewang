@@ -9,6 +9,7 @@ import 'package:oewang/components/organisms/categories/categories_list_screen.da
 import 'package:oewang/components/organisms/settings/currency/settings_main_currency_screen.dart';
 import 'package:oewang/components/organisms/settings/members/settings_members_screen.dart';
 import 'package:oewang/components/organisms/stats/stats_screen.dart';
+import 'package:oewang/components/organisms/transactions/transactions_summary_screen.dart';
 import 'package:oewang/components/organisms/wallets/wallets_include_in_totals_screen.dart';
 import 'package:oewang/components/organisms/wallets/wallets_screen.dart';
 import 'package:oewang/config/dependencies.dart';
@@ -28,8 +29,12 @@ import 'package:oewang/data/repositories_fake/wallet_groups_repository_fake.dart
 import 'package:oewang/data/repositories_fake/wallets_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/domain/models/category.dart';
+import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/session.dart';
+import 'package:oewang/domain/models/transaction.dart';
 import 'package:oewang/domain/models/wallet.dart';
+
+import '../support/transaction_settings_fake.dart';
 
 /// A signed-in session with [role], without the bootstrap's network call.
 class _FixedSession extends SessionController {
@@ -41,34 +46,41 @@ class _FixedSession extends SessionController {
       AsyncData(Session(userId: 'u', workspaceId: 'ws', role: role));
 }
 
-Widget _app(String role, Widget home, {WalletsRepositoryFake? wallets}) =>
-    ProviderScope(
-      overrides: [
-        sessionControllerProvider.overrideWith(() => _FixedSession(role)),
-        walletsRepositoryProvider.overrideWith(
-          (ref) => (wallets ?? WalletsRepositoryFake()) as WalletsRepository,
-        ),
-        walletGroupsRepositoryProvider.overrideWith(
-          (ref) => WalletGroupsRepositoryFake() as WalletGroupsRepository,
-        ),
-        workspacesRepositoryProvider.overrideWith(
-          (ref) => WorkspacesRepositoryFake() as WorkspacesRepository,
-        ),
-        categoriesRepositoryProvider.overrideWith(
-          (ref) => CategoriesRepositoryFake() as CategoriesRepository,
-        ),
-        budgetsRepositoryProvider.overrideWith(
-          (ref) => BudgetsRepositoryFake() as BudgetsRepository,
-        ),
-        overviewRepositoryProvider.overrideWith(
-          (ref) => OverviewRepositoryFake() as OverviewRepository,
-        ),
-        transactionsRepositoryProvider.overrideWith(
-          (ref) => TransactionsRepositoryFake() as TransactionsRepository,
-        ),
-      ],
-      child: MaterialApp(theme: AppTheme.dark(), home: home),
-    );
+Widget _app(
+  String role,
+  Widget home, {
+  WalletsRepositoryFake? wallets,
+  TransactionsRepositoryFake? transactions,
+}) => ProviderScope(
+  overrides: [
+    transactionSettingsOverride(),
+    sessionControllerProvider.overrideWith(() => _FixedSession(role)),
+    walletsRepositoryProvider.overrideWith(
+      (ref) => (wallets ?? WalletsRepositoryFake()) as WalletsRepository,
+    ),
+    walletGroupsRepositoryProvider.overrideWith(
+      (ref) => WalletGroupsRepositoryFake() as WalletGroupsRepository,
+    ),
+    workspacesRepositoryProvider.overrideWith(
+      (ref) => WorkspacesRepositoryFake() as WorkspacesRepository,
+    ),
+    categoriesRepositoryProvider.overrideWith(
+      (ref) => CategoriesRepositoryFake() as CategoriesRepository,
+    ),
+    budgetsRepositoryProvider.overrideWith(
+      (ref) => BudgetsRepositoryFake() as BudgetsRepository,
+    ),
+    overviewRepositoryProvider.overrideWith(
+      (ref) => OverviewRepositoryFake() as OverviewRepository,
+    ),
+    transactionsRepositoryProvider.overrideWith(
+      (ref) =>
+          (transactions ?? TransactionsRepositoryFake())
+              as TransactionsRepository,
+    ),
+  ],
+  child: MaterialApp(theme: AppTheme.dark(), home: home),
+);
 
 Future<void> _pump(WidgetTester tester, String role, Widget home) async {
   await tester.pumpWidget(_app(role, home));
@@ -76,6 +88,40 @@ Future<void> _pump(WidgetTester tester, String role, Widget home) async {
 }
 
 void main() {
+  testWidgets('OEW-154 the Summary tab lists the API by_wallet expense', (
+    tester,
+  ) async {
+    final transactions = TransactionsRepositoryFake()
+      ..byWallet = [
+        WalletTotal(
+          walletId: 'w-usd',
+          walletName: 'Wise',
+          type: 'expense',
+          total: Money.parse('160000', currency: 'IDR'),
+          amount: Money.parse('10.50', currency: 'USD'),
+          count: 1,
+        ),
+        WalletTotal(
+          walletId: 'w-cash',
+          walletName: 'Cash',
+          type: 'transfer',
+          total: Money.parse('50000', currency: 'IDR'),
+          amount: Money.parse('50000', currency: 'IDR'),
+          count: 1,
+        ),
+      ];
+    await tester.pumpWidget(
+      _app(
+        'admin',
+        Scaffold(body: TransactionsSummaryScreen(month: DateTime(2026, 6))),
+        transactions: transactions,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Exp. (Wise)'), findsOneWidget);
+    expect(find.text('Exp. (Cash)'), findsNothing, reason: 'transfer row');
+  });
+
   group('MOB-4 accounts', () {
     testWidgets('MOB-5 an admin gets add and edit', (tester) async {
       await _pump(tester, 'admin', const WalletsScreen());
@@ -200,6 +246,31 @@ void main() {
       await _pump(tester, 'member', const MembersScreen());
       expect(find.text('Test User'), findsOneWidget);
       expect(find.text('Owner'), findsOneWidget);
+    });
+
+    testWidgets('OEW-151 a member reads the list with no invite', (
+      tester,
+    ) async {
+      await _pump(tester, 'member', const MembersScreen());
+      expect(find.byTooltip('Invite'), findsNothing);
+      await tester.tap(find.text('Test User'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change role'), findsNothing);
+    });
+
+    testWidgets('OEW-151 an admin changes a role through the API', (
+      tester,
+    ) async {
+      await _pump(tester, 'admin', const MembersScreen());
+      expect(find.byTooltip('Invite'), findsOneWidget);
+      await tester.tap(find.text('Test User'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change role'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Admin').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Admin'), findsOneWidget);
+      expect(find.text('Owner'), findsNothing);
     });
   });
 }

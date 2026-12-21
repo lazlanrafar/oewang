@@ -256,6 +256,12 @@ class SyncService {
     try {
       final res = await switch (e.op) {
         QueueOp.create => _api.post(path, data: e.payload, extra: extra),
+        // An item is replaced whole and has no version to match.
+        QueueOp.update when isItemKind(e.kind) => _api.put(
+          path,
+          data: e.payload,
+          extra: extra,
+        ),
         QueueOp.update => _api.patch(
           path,
           data: e.payload,
@@ -536,6 +542,13 @@ String? paymentDebtId(String kind) {
       ? parts[1]
       : null;
 }
+
+/// The queue kind of a transaction's line items: a change replaces
+/// `/transactions/{id}/items/{item_id}` (MOB-11).
+String itemKind(String transactionId) => 'transactions/$transactionId/items';
+
+bool isItemKind(String kind) =>
+    kind.startsWith('transactions/') && kind.endsWith('/items');
 
 /// The queue kind of merging contact [id] into another (CON-4).
 String mergeKind(String id) => 'contacts/$id/merge';

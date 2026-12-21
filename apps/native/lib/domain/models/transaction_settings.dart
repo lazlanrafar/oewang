@@ -38,6 +38,16 @@ class TransactionSettings extends Equatable {
     inputOrder: 'Amount',
   );
 
+  /// The choices the phone offers (OEW-153); anything else reads as the
+  /// default.
+  static const weekStartDays = ['Sunday', 'Monday'];
+  static const startScreens = ['Daily', 'Calendar', 'Monthly', 'Summary'];
+  static const swipeActions = ['Change Date', 'Delete'];
+
+  /// [weeklyStartDay] as a [DateTime] weekday.
+  int get firstWeekday =>
+      weeklyStartDay == 'Monday' ? DateTime.monday : DateTime.sunday;
+
   final int monthlyStartDate;
   final String monthlyStartDateWeekendHandling;
   final String weeklyStartDay;
@@ -111,3 +121,7 @@ class TransactionSettings extends Equatable {
     inputOrder,
   ];
 }
+
+/// How many days [day] is past the first day of its week.
+int daysIntoWeek(DateTime day, int firstWeekday) =>
+    (day.weekday - firstWeekday) % 7;

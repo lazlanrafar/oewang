@@ -10,6 +10,7 @@ import 'package:oewang/core/result/result.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/wallets_repository.dart';
 import 'package:oewang/data/repositories_offline/categories_repository_offline.dart';
+import 'package:oewang/data/repositories_offline/transaction_items_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/transactions_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/wallet_groups_repository_offline.dart';
 import 'package:oewang/data/repositories_offline/wallets_repository_offline.dart';
@@ -35,6 +36,7 @@ class FakeApi implements HttpClientAdapter {
     'categories': {},
     'transactions': {},
     'wallet-groups': {},
+    'items': {},
   };
   final deleted = <String>{};
   final log = <String>[];
@@ -107,6 +109,9 @@ class FakeApi implements HttpClientAdapter {
   ResponseBody _handle(String method, String path, RequestOptions o) {
     if (path == '/wallets/totals') return _ok(200, totals);
     final parts = path.split('/').where((p) => p.isNotEmpty).toList();
+    if (parts.length >= 3 && parts[2] == 'items') {
+      return _items(method, parts, o);
+    }
     final kind = parts[0];
     final table = rows[kind]!;
     final body = o.data is Map
@@ -183,6 +188,24 @@ class FakeApi implements HttpClientAdapter {
         return ResponseBody.fromString('', 204);
     }
     throw StateError('unhandled $method $path');
+  }
+
+  /// `/transactions/{id}/items[/{item_id}]`: a list, and PUT replacing one.
+  ResponseBody _items(String method, List<String> parts, RequestOptions o) {
+    final items = rows['items']!;
+    if (method == 'GET') {
+      return _ok(200, [
+        for (final r in items.values)
+          if (r['transaction_id'] == parts[1]) r,
+      ]);
+    }
+    final id = parts[3];
+    items[id] = {
+      ...Map<String, dynamic>.from(o.data as Map),
+      'id': id,
+      'transaction_id': parts[1],
+    };
+    return _ok(200, items[id]);
   }
 
   void _move(Json t, int sign) {
@@ -265,6 +288,7 @@ class Harness {
       api: api,
       sync: sync,
     );
+    items = TransactionItemsRepositoryOffline(api: api, sync: sync);
   }
 
   final server = FakeApi();
@@ -276,6 +300,7 @@ class Harness {
   late final WalletsRepositoryOffline wallets;
   late final CategoriesRepositoryOffline categories;
   late final WalletGroupsRepositoryOffline groups;
+  late final TransactionItemsRepositoryOffline items;
   int synced = 0;
 
   Future<void> offline() async {
@@ -476,6 +501,38 @@ void main() {
     await h.sync.drain();
     expect(h.server.log, ['POST /transactions', 'POST /transactions']);
     expect(h.server.rows['transactions']!.keys, [a.id, b.id]);
+    expect(await h.queue(), isEmpty);
+  });
+
+  test('MOB-11: an item category change made offline replays as a PUT of '
+      'the whole item', () async {
+    h.server.rows['items']!['i1'] = {
+      'id': 'i1',
+      'transaction_id': 't1',
+      'name': 'Rice',
+      'brand': null,
+      'quantity': '2',
+      'unit': null,
+      'unit_price': '5000.0000',
+      'amount': '10000.0000',
+      'category_id': null,
+      'notes': null,
+    };
+    final item = (await h.items.list('t1')).ok.single;
+    await h.offline();
+
+    final moved = (await h.items.setCategory('t1', item, 'cfood')).ok;
+    expect(moved.categoryId, 'cfood');
+    expect((await h.items.list('t1')).ok.single.categoryId, 'cfood');
+    expect(await h.queue(), hasLength(1));
+
+    h.server.log.clear();
+    await h.online();
+
+    expect(h.server.log, ['PUT /transactions/t1/items/i1']);
+    expect(h.server.rows['items']!['i1'], containsPair('category_id', 'cfood'));
+    expect(h.server.rows['items']!['i1'], containsPair('quantity', '2'));
+    expect(h.server.rows['items']!['i1'], containsPair('name', 'Rice'));
     expect(await h.queue(), isEmpty);
   });
 

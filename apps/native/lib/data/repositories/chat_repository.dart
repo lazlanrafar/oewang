@@ -24,6 +24,14 @@ abstract class ChatRepository {
   /// (CHAT-9).
   Future<Result<Stream<ChatEvent>, AppError>> send(
     String sessionId,
-    String message,
+    String message, {
+    List<String> attachmentIds = const [],
+  });
+
+  /// `POST /v1/ai/sessions/{id}/files`: files sent with no words are stored
+  /// as a user message and start no turn (OEW-135).
+  Future<Result<ChatMessage, AppError>> sendFiles(
+    String sessionId,
+    List<String> attachmentIds,
   );
 }
