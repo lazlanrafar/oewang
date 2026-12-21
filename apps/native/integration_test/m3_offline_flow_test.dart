@@ -37,6 +37,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:oewang/app.dart';
 import 'package:oewang/components/atoms/inputs/contexts/input_context_currency.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/organisms/auth/auth_onboarding_screen.dart';
 import 'package:oewang/components/organisms/auth/auth_register_screen.dart';
 import 'package:oewang/components/organisms/categories/categories_form_screen.dart';
@@ -398,7 +399,8 @@ void main() {
     await waitFor(tester, find.text('Offline, 3 changes saved on this device'));
     await shot(tester, '03-offline-three-queued');
 
-    // 2d. Edit it offline: 25.000 -> 250.000.
+    // 2d. Edit it offline: 25.000 -> 250.000, typed whole (the first digit
+    // over an amount starts a new one).
     await tester.tap(find.text(note));
     final amount = inScreen(
       TransactionFormScreen,
@@ -407,14 +409,14 @@ void main() {
     await waitFor(tester, amount);
     await tester.tap(amount.first);
     await waitFor(tester, find.byType(AmountKeypad));
-    await keypad(tester, '0');
+    await keypad(tester, '250000');
     await saveAndClose(tester, TransactionFormScreen);
     await waitFor(tester, find.textContaining('250.000'));
     await waitFor(tester, find.text('Offline, 4 changes saved on this device'));
 
     // The new wallet's balance is an estimate.
     router.go(AppRoutes.accounts);
-    final walletRow = find.widgetWithText(ListTile, walletName);
+    final walletRow = find.widgetWithText(ListRow, walletName);
     await waitFor(tester, walletRow);
     expect(
       find.descendant(of: walletRow, matching: find.text('Estimate, syncing')),
