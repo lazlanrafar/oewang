@@ -494,7 +494,7 @@ This is adapted from Midday's `internal_id` ([research](research/midday.md#32-de
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | text | CUID2, primary key |
+| `id` | text | CUID2, primary key. A client `id` is accepted on create (D114) |
 | `workspace_id` | text | FK workspaces, cascade |
 | `transaction_id` | text | FK transactions, cascade |
 | `name` | text | Item name, required |

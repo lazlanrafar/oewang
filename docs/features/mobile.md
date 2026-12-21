@@ -90,7 +90,7 @@ Public keys are not secrets. The FCM config files (`google-services.json`, `Goog
 | splash, `/sync` check | `GET /v1/auth/me`, `GET /v1/workspaces`, `POST /v1/auth/switch-workspace` |
 | `transactions/*` daily, calendar, monthly, search | `GET /v1/transactions` |
 | `transactions/transactions_summary_screen` | `GET /v1/transactions/summary`, `GET /v1/overview` |
-| `transactions/transactions_form_screen` | `POST`, `PATCH`, `DELETE /v1/transactions[/{id}]`, `GET`, `PUT /v1/transactions/{id}/items[/{item_id}]` |
+| `transactions/transactions_form_screen` | `POST`, `PATCH`, `DELETE /v1/transactions[/{id}]`, `GET`, `POST`, `PUT /v1/transactions/{id}/items[/{item_id}]` |
 | `stats/stats_screen` | `GET /v1/transactions/summary`, `GET /v1/overview` |
 | `wallets/*` | `/v1/wallets*`, `/v1/wallet-groups*` |
 | `categories/*` | `/v1/categories*` |
@@ -122,7 +122,7 @@ What the transaction screens read, and where they differ from the old app:
 - Settings → Transactions (OEW-153) sets the week start day (Sunday or Monday: the calendar's first column, the Monthly tab's week buckets and the Stats week), the start tab (read when the app opens, so it shows on the next launch) and the swipe action (change the month, or delete a row behind the confirm dialog, writers only). The API has no resource for these, so they are kept on the phone (`PreferencesService`) and do not follow the person to another device. The month always starts on the 1st: every month total comes from the API by calendar month (D27), and a custom month start would need the API to sum by that window, so the screen shows it fixed rather than offering a choice the totals would not follow.
 - A member (the read-only role) sees no add button, opens no row for editing and gets no delete (MOB-5).
 - A row whose items span other categories reads its own category followed by "+N", from the API's `other_category_count` (TXN-26); the count is never worked out on the device. When a row carries `matched_amount`, the matched portion sits under the whole amount, muted (TXN-25). No screen sends a `category_id` filter yet, so that second line does not appear today.
-- An opened transaction lists its line items under the description: name, category and amount, from `GET /v1/transactions/{id}/items` (MOB-11). A writer taps an item to move it to another category with the form's category panel (the transaction's type's categories); the change is a `PUT` of the whole item as cached, so nothing else on it moves. The row's "+N" is reread from the API after the change, never counted here (D27). A viewer's tap on a row opens the same list read-only in a sheet, since a viewer opens no form (MOB-5). Adding or deleting an item stays on the web: `POST …/items` takes no client id, so an item made offline could not be replayed safely.
+- An opened transaction lists its line items under the description: name, category and amount, from `GET /v1/transactions/{id}/items` (MOB-11). A writer taps an item to move it to another category with the form's category panel (the transaction's type's categories), whose first cell, "No category", clears the item's own so it reads as the transaction's; the change is a `PUT` of the whole item as cached, so nothing else on it moves. The row's "+N" is reread from the API after the change, never counted here (D27). A viewer's tap on a row opens the same list read-only in a sheet, since a viewer opens no form (MOB-5). A writer adds an item from "Add item" under the list: a name, then an amount in the transaction's currency, kept as typed and refused when it holds a comma rather than guessed at (D12). It is created without a category and carries a client `id`, so it queues offline like any other create (D114). Deleting an item and editing anything but its category stay on the web.
 
 What the other screens read, and where they differ from the old app:
 
@@ -165,7 +165,7 @@ Adapted from the web app's screens with the old app's components and tokens.
 
 ## Offline (D114, D115)
 
-- Offline writes cover transactions, wallets, categories, debts, debt payments (pay and cancel), contacts, including merge (MOB-10, D120), and a line item's category (MOB-11). Everything else needs a connection and says so.
+- Offline writes cover transactions, wallets, categories, debts, debt payments (pay and cancel), contacts, including merge (MOB-10, D120), and a line item's category and creation (MOB-11). Everything else needs a connection and says so.
 - Each create gets a CUID2 on the device, used as the row's `id` locally and sent to the API (D114). A transaction made offline can name a wallet or category made offline.
 - The queue is a drift table, replayed strictly in order, one request at a time. A create is safe to replay; a `200` for an existing id is success.
 - A queued edit carries `If-Match` with the `updated_at` it was based on. `409 STALE` stops that entry and shows the conflict: discard (drop the entry, take `details.current`) or apply anyway (resend without `If-Match`). Later entries for other rows keep going.

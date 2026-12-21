@@ -1567,6 +1567,33 @@ pub async fn add_item(
     transaction_id: &str,
     input: ItemInput<'_>,
 ) -> Result<ItemRow> {
+    add_item_with_id(pool, actor, None, transaction_id, input)
+        .await
+        .map(|(item, _)| item)
+}
+
+/// The create `POST /v1/transactions/{id}/items` runs: the item, and whether
+/// this call made it (D114).
+///
+/// With a client `id` that already names an item of this workspace, live or
+/// deleted, nothing is written and that item is the answer, so a phone
+/// replaying a queued create does not add the line twice. It is checked
+/// before the transaction is, as `create_with_id` does.
+pub async fn add_item_with_id(
+    pool: &PgPool,
+    actor: Actor<'_>,
+    id: Option<&str>,
+    transaction_id: &str,
+    input: ItemInput<'_>,
+) -> Result<(ItemRow, bool)> {
+    if let Some(id) = id {
+        offline::validate_id(id)?;
+        if offline::is_repeat(pool, actor.workspace_id, offline::TRANSACTION_ITEM, id).await? {
+            return Ok((repeated_item(pool, actor.workspace_id, id).await?, false));
+        }
+    }
+    let id = id.map_or_else(cuid2::create_id, str::to_string);
+
     validate_item(&input)?;
     let name = names::stored(pool, actor, NameKind::Item, input.name, None).await?;
     let input = ItemInput {
@@ -1581,17 +1608,21 @@ pub async fn add_item(
         require_category(&mut tx, actor.workspace_id, category_id).await?;
     }
 
-    let item = vault::insert_item(
+    let item = match vault::insert_item(
         &mut *tx,
-        new_item(
-            &cuid2::create_id(),
-            actor.workspace_id,
-            transaction_id,
-            &input,
-        ),
+        new_item(&id, actor.workspace_id, transaction_id, &input),
     )
     .await
-    .map_err(internal)?;
+    {
+        Ok(item) => item,
+        // A concurrent create with the same id committed first; dropping
+        // `tx` rolls this one back.
+        Err(sqlx::Error::Database(error)) if error.is_unique_violation() => {
+            drop(tx);
+            return Ok((repeated_item(pool, actor.workspace_id, &id).await?, false));
+        }
+        Err(error) => return Err(internal(error)),
+    };
 
     log(
         &mut tx,
@@ -1605,7 +1636,16 @@ pub async fn add_item(
     .await?;
 
     tx.commit().await.map_err(internal)?;
-    Ok(item)
+    Ok((item, true))
+}
+
+/// The item a repeated create names. `None` means the id is held by another
+/// workspace, which is answered without the row.
+async fn repeated_item(pool: &PgPool, workspace_id: &str, id: &str) -> Result<ItemRow> {
+    vault::find_item_for_replay(pool, workspace_id, id)
+        .await
+        .map_err(internal)?
+        .ok_or(AppError::IdTaken)
 }
 
 pub async fn replace_item(

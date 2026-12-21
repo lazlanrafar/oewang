@@ -1,3 +1,5 @@
+import 'package:cuid2/cuid2.dart';
+import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
@@ -49,6 +51,25 @@ class TransactionItemsRepositoryOffline implements TransactionItemsRepository {
       for (final r in await _sync.db.rows(ws, kind))
         TransactionItem.fromJson(r),
     ]);
+  }
+
+  @override
+  Future<Result<TransactionItem, AppError>> create(
+    String transactionId, {
+    required String name,
+    required Decimal amount,
+  }) {
+    final id = cuid();
+    final body = {'id': id, 'name': name, 'amount': amount.toString()};
+    return _sync
+        .write(
+          kind: itemKind(transactionId),
+          op: QueueOp.create,
+          entityId: id,
+          payload: body,
+          optimistic: body,
+        )
+        .mapRow((r) => TransactionItem.fromJson(r!));
   }
 
   @override
