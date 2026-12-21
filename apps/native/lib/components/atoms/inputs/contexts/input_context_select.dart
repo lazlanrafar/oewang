@@ -26,6 +26,8 @@ class EntitySelect<T> {
     this.extraHeaderActions = const [],
     this.onEdit,
     this.onAdd,
+    this.onClear,
+    this.clearLabel = 'None',
   });
 
   final T? value;
@@ -51,6 +53,10 @@ class EntitySelect<T> {
   /// The panel closes before either runs.
   final VoidCallback? onEdit;
   final VoidCallback? onAdd;
+
+  /// Grid picker only: a first cell, [clearLabel], that picks nothing.
+  final VoidCallback? onClear;
+  final String clearLabel;
 
   /// The selected item's display text (with optional leading glyph), or null.
   String? get displayLabel {
@@ -83,6 +89,8 @@ class EntitySelect<T> {
         onSelected: onSelected,
         onEdit: onEdit,
         onAdd: onAdd,
+        onClear: onClear,
+        clearLabel: clearLabel,
       );
     } else {
       openListDrawer<T>(
@@ -138,6 +146,8 @@ void openGridDrawer<T>(
   int columns = 3,
   VoidCallback? onEdit,
   VoidCallback? onAdd,
+  VoidCallback? onClear,
+  String clearLabel = 'None',
 }) {
   final controller = FormDrawerScope.maybeOf(context);
   VoidCallback? closeThen(VoidCallback? action) => action == null
@@ -165,6 +175,8 @@ void openGridDrawer<T>(
       onClose: controller.close,
       onEdit: closeThen(onEdit),
       onAdd: closeThen(onAdd),
+      onClear: closeThen(onClear),
+      clearLabel: clearLabel,
     ),
   );
 }
@@ -221,6 +233,8 @@ class GridPickerContent<T> extends StatelessWidget {
     this.columns = 3,
     this.onEdit,
     this.onAdd,
+    this.onClear,
+    this.clearLabel = 'None',
     super.key,
   });
 
@@ -238,9 +252,14 @@ class GridPickerContent<T> extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onAdd;
 
+  /// A first cell, [clearLabel], for "none of these".
+  final VoidCallback? onClear;
+  final String clearLabel;
+
   @override
   Widget build(BuildContext context) {
-    final count = items.length + (onAdd == null ? 0 : 1);
+    final lead = onClear == null ? 0 : 1;
+    final count = lead + items.length + (onAdd == null ? 0 : 1);
     return ColoredBox(
       color: DrawerMetrics.shade(context),
       child: Column(
@@ -271,7 +290,11 @@ class GridPickerContent<T> extends StatelessWidget {
                 mainAxisExtent: DrawerMetrics.gridRowHeight,
               ),
               itemCount: count,
-              itemBuilder: (context, index) {
+              itemBuilder: (context, cell) {
+                if (lead == 1 && cell == 0) {
+                  return _GridCell(label: clearLabel, onTap: onClear!);
+                }
+                final index = cell - lead;
                 if (index == items.length) {
                   return _GridCell(label: 'Add', onTap: onAdd!);
                 }

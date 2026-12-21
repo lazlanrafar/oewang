@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
 import 'package:oewang/data/repositories/transaction_items_repository.dart';
@@ -24,6 +25,23 @@ class TransactionItemsRepositoryFake implements TransactionItemsRepository {
   ) async {
     if (failWith case final e?) return Failure(e);
     return Success(itemsOf(transactionId));
+  }
+
+  @override
+  Future<Result<TransactionItem, AppError>> create(
+    String transactionId, {
+    required String name,
+    required Decimal amount,
+  }) async {
+    if (failWith case final e?) return Failure(e);
+    final list = _items[transactionId] ??= [];
+    final item = TransactionItem(
+      id: 'item${list.length + 1}',
+      name: name,
+      amount: amount,
+    );
+    list.add(item);
+    return Success(item);
   }
 
   @override

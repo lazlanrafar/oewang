@@ -190,7 +190,8 @@ class FakeApi implements HttpClientAdapter {
     throw StateError('unhandled $method $path');
   }
 
-  /// `/transactions/{id}/items[/{item_id}]`: a list, and PUT replacing one.
+  /// `/transactions/{id}/items[/{item_id}]`: a list, POST adding one under
+  /// its client id (a repeat answers 200), and PUT replacing one.
   ResponseBody _items(String method, List<String> parts, RequestOptions o) {
     final items = rows['items']!;
     if (method == 'GET') {
@@ -198,6 +199,22 @@ class FakeApi implements HttpClientAdapter {
         for (final r in items.values)
           if (r['transaction_id'] == parts[1]) r,
       ]);
+    }
+    if (method == 'POST') {
+      final body = Map<String, dynamic>.from(o.data as Map);
+      final id = body['id'] as String;
+      if (items[id] case final existing?) return _ok(200, existing);
+      items[id] = {
+        'brand': null,
+        'quantity': null,
+        'unit': null,
+        'unit_price': null,
+        'category_id': null,
+        'notes': null,
+        ...body,
+        'transaction_id': parts[1],
+      };
+      return _ok(201, items[id]);
     }
     final id = parts[3];
     items[id] = {
@@ -533,6 +550,45 @@ void main() {
     expect(h.server.rows['items']!['i1'], containsPair('category_id', 'cfood'));
     expect(h.server.rows['items']!['i1'], containsPair('quantity', '2'));
     expect(h.server.rows['items']!['i1'], containsPair('name', 'Rice'));
+    expect(await h.queue(), isEmpty);
+  });
+
+  test('MOB-6: an item added offline queues under its client id, replays '
+      'once, and a category cleared after it follows it', () async {
+    h.server.rows['items']!['i1'] = {
+      'id': 'i1',
+      'transaction_id': 't1',
+      'name': 'Rice',
+      'amount': '10000.0000',
+      'category_id': 'cfood',
+    };
+    await h.items.list('t1');
+    await h.offline();
+
+    final added = (await h.items.create(
+      't1',
+      name: 'Tea',
+      amount: Decimal.parse('5000'),
+    )).ok;
+    expect(added.categoryId, isNull);
+    final cleared = (await h.items.setCategory(
+      't1',
+      (await h.items.list('t1')).ok.firstWhere((i) => i.id == 'i1'),
+      null,
+    )).ok;
+    expect(cleared.categoryId, isNull);
+    expect(await h.queue(), hasLength(2));
+
+    h.server.log.clear();
+    await h.online();
+
+    expect(h.server.log, [
+      'POST /transactions/t1/items',
+      'PUT /transactions/t1/items/i1',
+    ]);
+    expect(h.server.rows['items']!.keys, ['i1', added.id]);
+    expect(h.server.rows['items']![added.id], containsPair('amount', '5000'));
+    expect(h.server.rows['items']!['i1'], containsPair('category_id', null));
     expect(await h.queue(), isEmpty);
   });
 
