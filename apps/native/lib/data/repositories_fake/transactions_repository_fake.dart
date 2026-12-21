@@ -88,6 +88,32 @@ class TransactionsRepositoryFake implements TransactionsRepository {
     return const Success<void, AppError>(null);
   }
 
+  @override
+  Future<Result<void, AppError>> setCategory(
+    String id,
+    String? categoryId,
+  ) async {
+    final i = _items.indexWhere((t) => t.id == id);
+    if (i < 0) return const Failure(UnknownError('Not found'));
+    final t = _items[i];
+    _items[i] = Transaction(
+      id: t.id,
+      type: t.type,
+      amount: t.amount,
+      date: t.date,
+      walletId: t.walletId,
+      baseAmount: t.baseAmount,
+      toWalletId: t.toWalletId,
+      toAmount: t.toAmount,
+      categoryId: categoryId,
+      name: t.name,
+      description: t.description,
+      wallet: t.wallet,
+      toWallet: t.toWallet,
+    );
+    return const Success(null);
+  }
+
   Transaction _from(String id, NewTransactionDraft d) => Transaction(
     id: id,
     type: d.type,

@@ -527,6 +527,28 @@ final isOwnerProvider = Provider<bool>(
 /// `GET /v1/workspaces/current`: the base currency every total is in, and
 /// whether it is locked. Refetched when the session changes workspace;
 /// invalidate it after changing the currency.
+/// The current plan's feature keys (D128, PLN-7), or null when they could
+/// not be read: then nothing is hidden and the API's refusal speaks.
+final planFeaturesProvider = FutureProvider.autoDispose<Set<String>?>((
+  ref,
+) async {
+  final id = ref.watch(
+    sessionControllerProvider.select((s) => s.valueOrNull?.workspaceId),
+  );
+  if (id == null) return null;
+  final res = await ref.watch(workspacesRepositoryProvider).planFeatures();
+  return res.fold((f) => f, (_) => null);
+});
+
+/// False only once the plan is known to leave [feature] out.
+final planAllowsProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  feature,
+) {
+  final features = ref.watch(planFeaturesProvider).valueOrNull;
+  return features == null || features.contains(feature);
+});
+
 final currentWorkspaceProvider = FutureProvider.autoDispose<Workspace?>((
   ref,
 ) async {

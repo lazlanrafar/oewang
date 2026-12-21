@@ -121,6 +121,20 @@ class WorkspacesRepositoryRemote implements WorkspacesRepository {
     }
   }
 
+  @override
+  Future<Result<Set<String>, AppError>> planFeatures() async {
+    try {
+      final data = envelopeData(await _api.get('/workspaces/current/usage'));
+      final plan = data is Map ? data['plan'] : null;
+      final features = plan is Map ? plan['features'] : null;
+      return Success({
+        for (final f in (features as List?) ?? const []) f as String,
+      });
+    } on DioException catch (e) {
+      return Failure(mapDioError(e));
+    }
+  }
+
   Future<Result<void, AppError>> _void(
     Future<Response<dynamic>> Function() send,
   ) async {

@@ -791,14 +791,16 @@ class _DescriptionRowState extends ConsumerState<_DescriptionRow> {
                   onChanged: widget.vm.setDescription,
                 ),
               ),
-              IconButton(
-                onPressed: _pickReceipt,
-                tooltip: 'Attach receipt',
-                icon: Icon(
-                  CupertinoIcons.camera,
-                  color: palette.mutedForeground,
+              // Attaching uploads to the vault, the plan's `vault` (D128).
+              if (ref.watch(planAllowsProvider('vault')))
+                IconButton(
+                  onPressed: _pickReceipt,
+                  tooltip: 'Attach receipt',
+                  icon: Icon(
+                    CupertinoIcons.camera,
+                    color: palette.mutedForeground,
+                  ),
                 ),
-              ),
             ],
           ),
           if (_tiles.isNotEmpty) ...[

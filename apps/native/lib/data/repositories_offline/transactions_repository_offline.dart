@@ -222,6 +222,29 @@ class TransactionsRepositoryOffline implements TransactionsRepository {
     };
   }
 
+  /// Straight to the API; the cached row follows so the month shows it
+  /// before the next refresh.
+  @override
+  Future<Result<void, AppError>> setCategory(
+    String id,
+    String? categoryId,
+  ) async {
+    final res = await _remote.setCategory(id, categoryId);
+    final ws = _sync.workspaceId;
+    final row = ws == null ? null : await _db.row(ws, _kind, id);
+    if (res is Success && ws != null && row != null) {
+      final category = categoryId == null
+          ? null
+          : await _db.row(ws, 'categories', categoryId);
+      await _db.putRow(ws, _kind, {
+        ...row,
+        'category_id': categoryId,
+        'category_name': category?['name'],
+      });
+    }
+    return res;
+  }
+
   @override
   Future<Result<void, AppError>> delete(String id) =>
       _sync.write(kind: _kind, op: QueueOp.delete, entityId: id).mapRow((_) {});

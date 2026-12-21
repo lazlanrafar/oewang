@@ -29,6 +29,17 @@ class ChatViewModel extends ChangeNotifier {
 
   bool get canSend => !turn.isActive && !loading;
 
+  /// Reads the conversation again without the loading state, after a saved
+  /// card changed: the API re-reads each card's row (OEW-135).
+  Future<void> reload() async {
+    final id = _sessionId;
+    if (id == null || turn.isActive) return;
+    if (await _repo.messages(id) case Success(:final value)) {
+      messages = value.where((m) => m.role != ChatRole.system).toList();
+      _notify();
+    }
+  }
+
   Future<void> _load(String id) async {
     loading = true;
     _notify();

@@ -47,7 +47,15 @@ enum ToolStatus { running, ok, failed }
 class ChatArtifact {
   const ChatArtifact(this.kind, this.payload);
 
-  static const kinds = {'spending', 'income', 'burn-rate', 'budget'};
+  /// `transaction` is a saved row's card, drawn as the saved table
+  /// (OEW-135); the rest are analyses.
+  static const kinds = {
+    'spending',
+    'income',
+    'burn-rate',
+    'budget',
+    'transaction',
+  };
 
   /// A kind this app does not draw is dropped, not shown empty.
   static ChatArtifact? read(Object? type, Object? payload) =>

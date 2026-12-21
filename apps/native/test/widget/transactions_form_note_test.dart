@@ -9,10 +9,12 @@ import 'package:oewang/data/repositories/categories_repository.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
 import 'package:oewang/data/repositories/wallets_repository.dart';
+import 'package:oewang/data/repositories/workspaces_repository.dart';
 import 'package:oewang/data/repositories_fake/categories_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/transactions_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/vault_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/wallets_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/domain/models/receipt_draft.dart';
 import 'package:oewang/domain/models/session.dart';
 
@@ -24,6 +26,9 @@ class _FixedSession extends SessionController {
 
 Widget _form(TransactionFormScreen screen) => ProviderScope(
   overrides: [
+    workspacesRepositoryProvider.overrideWith(
+      (ref) => WorkspacesRepositoryFake() as WorkspacesRepository,
+    ),
     sessionControllerProvider.overrideWith(_FixedSession.new),
     walletsRepositoryProvider.overrideWith(
       (ref) => WalletsRepositoryFake() as WalletsRepository,

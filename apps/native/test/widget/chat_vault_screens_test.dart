@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,13 +10,26 @@ import 'package:oewang/components/organisms/chat/chat_screen.dart';
 import 'package:oewang/components/organisms/vault/vault_screen.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/core/theme/app_theme.dart';
+import 'package:oewang/data/repositories/categories_repository.dart';
 import 'package:oewang/data/repositories/chat_repository.dart';
 import 'package:oewang/data/repositories/feedback_repository.dart';
+import 'package:oewang/data/repositories/transaction_items_repository.dart';
+import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
+import 'package:oewang/data/repositories/wallets_repository.dart';
+import 'package:oewang/data/repositories/workspaces_repository.dart';
+import 'package:oewang/data/repositories_fake/categories_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/chat_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/feedback_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/transaction_items_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/transactions_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/vault_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/wallets_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
+import 'package:oewang/domain/models/chat.dart';
+import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/session.dart';
+import 'package:oewang/domain/models/transaction.dart';
 import 'package:oewang/domain/models/vault_file.dart';
 
 class _FixedSession extends SessionController {
@@ -32,8 +46,28 @@ Widget _app(
   String role = 'owner',
   ChatRepositoryFake? chat,
   FeedbackRepositoryFake? feedback,
+  WorkspacesRepositoryFake? workspaces,
+  TransactionsRepositoryFake? transactions,
 }) => ProviderScope(
   overrides: [
+    workspacesRepositoryProvider.overrideWith(
+      (ref) =>
+          (workspaces ?? WorkspacesRepositoryFake()) as WorkspacesRepository,
+    ),
+    transactionsRepositoryProvider.overrideWith(
+      (ref) =>
+          (transactions ?? TransactionsRepositoryFake())
+              as TransactionsRepository,
+    ),
+    transactionItemsRepositoryProvider.overrideWith(
+      (ref) => TransactionItemsRepositoryFake() as TransactionItemsRepository,
+    ),
+    walletsRepositoryProvider.overrideWith(
+      (ref) => WalletsRepositoryFake() as WalletsRepository,
+    ),
+    categoriesRepositoryProvider.overrideWith(
+      (ref) => CategoriesRepositoryFake() as CategoriesRepository,
+    ),
     feedbackRepositoryProvider.overrideWith(
       (ref) => (feedback ?? FeedbackRepositoryFake()) as FeedbackRepository,
     ),
@@ -59,7 +93,132 @@ Widget _app(
   child: MaterialApp(theme: AppTheme.dark(), home: home),
 );
 
+/// A stored reply that saved one expense with one item (OEW-135).
+ChatMessage _savedReply() => ChatMessage(
+  id: 'm1',
+  role: ChatRole.assistant,
+  content: 'Saved.',
+  toolCalls: [
+    ToolCall(
+      id: 'c1',
+      name: 'create_transaction',
+      status: ToolStatus.ok,
+      artifact: ChatArtifact.read('transaction', {
+        'transaction_id': 't1',
+        'type': 'expense',
+        'name': 'Galon',
+        'amount_formatted': 'Rp 20.000',
+        'category_id': 'cat-food',
+        'category_name': 'Food',
+        'wallet_id': 'w-cash',
+        'wallet_name': 'Cash',
+        'date': '2026-11-28',
+        'items': [
+          {
+            'id': 'i1',
+            'name': 'Aqua',
+            'amount': '20000.0000',
+            'amount_formatted': 'Rp 20.000',
+            'category_name': 'Food',
+          },
+        ],
+        'month_total_formatted': 'Rp 1.333.600',
+        'deleted': false,
+      }),
+    ),
+  ],
+);
+
 void main() {
+  testWidgets('OEW-140 a saved transaction reads as the saved table, and an '
+      'owner moves its category', (tester) async {
+    final chat = ChatRepositoryFake()..stored['s1'] = [_savedReply()];
+    final transactions = TransactionsRepositoryFake(
+      seed: [
+        Transaction(
+          id: 't1',
+          type: TransactionType.expense,
+          amount: Money(amount: Decimal.fromInt(20000)),
+          date: DateTime(2026, 11, 28),
+          walletId: 'w-cash',
+          categoryId: 'cat-food',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      _app(
+        const ChatScreen(sessionId: 's1'),
+        chat: chat,
+        transactions: transactions,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saved 1 transaction'), findsOneWidget);
+    expect(find.text('This month: Rp 1.333.600'), findsOneWidget);
+    expect(find.text('Galon · 1 items'), findsWidgets);
+
+    await tester.tap(find.text('Food').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Rent').last);
+    await tester.pumpAndSettle();
+
+    expect(transactions.items.single.categoryId, 'cat-rent');
+  });
+
+  testWidgets('OEW-140 a viewer sees the saved table without controls', (
+    tester,
+  ) async {
+    final chat = ChatRepositoryFake()..stored['s1'] = [_savedReply()];
+    await tester.pumpWidget(
+      _app(
+        const ChatScreen(sessionId: 's1'),
+        chat: chat,
+        role: 'member',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saved 1 transaction'), findsOneWidget);
+    expect(find.byTooltip('Delete'), findsNothing);
+  });
+
+  testWidgets('OEW-140 a plan without chat says so and offers no composer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        const ChatScreen(),
+        workspaces: WorkspacesRepositoryFake()..features = {'vault'},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('does not include the assistant'),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+  });
+
+  testWidgets('OEW-140 a stream refused by the plan shows the plan message', (
+    tester,
+  ) async {
+    final chat = ChatRepositoryFake();
+    await tester.pumpWidget(_app(const ChatScreen(), chat: chat));
+    await tester.enterText(find.byType(TextField), 'Hi');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    chat.nextTurn.add((
+      event: 'error',
+      data: jsonEncode({'code': 'QUOTA_TOKENS_EXCEEDED'}),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('used its AI tokens'), findsOneWidget);
+    expect(find.text('The answer did not finish. Try again.'), findsNothing);
+  });
+
   testWidgets('MOB-8 chat streams an answer with a hatch artifact', (
     tester,
   ) async {

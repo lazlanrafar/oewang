@@ -15,11 +15,13 @@ import 'package:oewang/data/repositories/transaction_items_repository.dart';
 import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/repositories/vault_repository.dart';
 import 'package:oewang/data/repositories/wallets_repository.dart';
+import 'package:oewang/data/repositories/workspaces_repository.dart';
 import 'package:oewang/data/repositories_fake/categories_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/transaction_items_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/transactions_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/vault_repository_fake.dart';
 import 'package:oewang/data/repositories_fake/wallets_repository_fake.dart';
+import 'package:oewang/data/repositories_fake/workspaces_repository_fake.dart';
 import 'package:oewang/domain/models/money.dart';
 import 'package:oewang/domain/models/session.dart';
 import 'package:oewang/domain/models/transaction.dart';
@@ -84,6 +86,9 @@ Widget _app({
       (ref) =>
           (items ?? TransactionItemsRepositoryFake(seed: _items))
               as TransactionItemsRepository,
+    ),
+    workspacesRepositoryProvider.overrideWith(
+      (ref) => WorkspacesRepositoryFake() as WorkspacesRepository,
     ),
     sessionControllerProvider.overrideWith(() => _FixedSession(role)),
     transactionsRepositoryProvider.overrideWith(

@@ -101,6 +101,25 @@ class TransactionsRepositoryRemote implements TransactionsRepository {
   Future<Result<void, AppError>> delete(String id) =>
       throw UnsupportedError('Use TransactionsRepositoryOffline.delete');
 
+  @override
+  Future<Result<void, AppError>> setCategory(
+    String id,
+    String? categoryId,
+  ) async {
+    try {
+      await _api.post(
+        '/transactions/bulk-update',
+        data: {
+          'ids': [id],
+          'category_id': categoryId,
+        },
+      );
+      return const Success(null);
+    } on DioException catch (e) {
+      return Failure(mapDioError(e));
+    }
+  }
+
   /// One row out of the envelope.
   Future<Result<Transaction, AppError>> _write(
     Future<Response<dynamic>> Function() send,

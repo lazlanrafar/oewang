@@ -32,4 +32,8 @@ abstract class WorkspacesRepository {
 
   /// `GET /v1/workspaces/current/members`.
   Future<Result<List<WorkspaceMember>, AppError>> members();
+
+  /// The plan's feature keys, `plan.features` of
+  /// `GET /v1/workspaces/current/usage` (D128, PLN-7).
+  Future<Result<Set<String>, AppError>> planFeatures();
 }

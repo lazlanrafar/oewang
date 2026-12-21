@@ -105,4 +105,18 @@ class WorkspacesRepositoryFake implements WorkspacesRepository {
   @override
   Future<Result<List<WorkspaceMember>, AppError>> members() async =>
       Success(List.unmodifiable(_members));
+
+  /// Every feature unless a test narrows it.
+  Set<String> features = {
+    'chat',
+    'telegram',
+    'receipt_scan',
+    'statement_import',
+    'mcp',
+    'vault',
+  };
+
+  @override
+  Future<Result<Set<String>, AppError>> planFeatures() async =>
+      Success(features);
 }
