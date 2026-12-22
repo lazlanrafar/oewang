@@ -51,6 +51,10 @@
 	<body data-sveltekit-preload-data="hover">
 		<!-- `contents` rather than an inline style, so the policy needs no
 		     exception for this file (SEC-15). -->
+		<!-- Cloudflare would otherwise rewrite every address in the served HTML,
+		     which fails hydration and erases what was typed before it (OEW-159). -->
+		<!--email_off-->
 		<div class="contents">%sveltekit.body%</div>
+		<!--/email_off-->
 	</body>
 </html>
