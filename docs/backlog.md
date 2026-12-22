@@ -590,7 +590,7 @@ Requirements: TG-1, TG-2, TG-3, TG-4, TG-9, TG-10
 - [x] The bot token never reaches a log line: the client's `Debug` omits it and every `reqwest` error is stripped of its URL
 - [x] Apps page: search and All/Connected in the URL, the Telegram card, the details sheet (`?app=telegram`), the connect dialog with a server-drawn QR code, and disconnect behind a confirmation
 - [x] clippy, `cargo test` (the link tests in `telegram/tests.rs`), `bun run check`
-- [ ] Verify in browser and in Telegram with a real bot
+- [x] Verify in browser and in Telegram with a real bot (2026-12-22, by the owner on production)
 
 Note (2026-11-23): `telegram/update_tests.rs` drives `poller::handle` with real update JSON against a stub Bot API and covers TG-2 (group refused, other account and bot sender in a linked chat), TG-4 (demoted member refused, departed member disconnected) and TG-10 (caption, text and bot token absent from captured logs). The real-bot check above still needs a human.
 
@@ -615,7 +615,7 @@ Requirements: TG-8, TG-10, CHAT-4, CHAT-6, CHAT-9
 - [x] Text goes to the link's own conversation through `begin_turn`, the turn budget and the stream pump, and the reply is collected and sent as plain text, split under 4096 characters
 - [x] The turn carries `channel: "telegram"`; the AI service then asks for plain text with no tables and no entity links, and the web prompt is unchanged (golden test)
 - [x] The per-workspace chat limit applies
-- [ ] Verify in Telegram: a question answered from the workspace's data, and a delete that asks before it happens
+- [x] Verify in Telegram: a question answered from the workspace's data, and a delete that asks before it happens (2026-12-22, by the owner on production)
 
 Note (2026-11-23): TG-10's log test in `telegram/update_tests.rs` covers message text and an undeliverable reply; the assistant's streamed turn itself is not driven there.
 
