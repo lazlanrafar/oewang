@@ -238,7 +238,8 @@ void main() {
     await waitFor(tester, find.text('Nasi goreng'));
     await shot(tester, '06-created');
 
-    // 5. Edit: append a zero to the amount, 25.000 -> 250.000.
+    // 5. Edit the amount, 25.000 -> 250.000, typed whole: the first digit
+    // over an existing amount starts a new one.
     await tester.tap(find.text('Nasi goreng'));
     final formAmount = find.descendant(
       of: find.byType(TransactionFormScreen),
@@ -247,7 +248,7 @@ void main() {
     await waitFor(tester, formAmount);
     await tester.tap(formAmount.first);
     await waitFor(tester, find.byType(AmountKeypad));
-    await keypad(tester, '0');
+    await keypad(tester, '250000');
     await shot(tester, '07-form-edit');
     await saveForm(tester);
     await waitFor(tester, find.textContaining('250.000'));

@@ -84,7 +84,7 @@ test.describe('creating a transaction', () => {
 		await signIn(page);
 		await page.goto('/transactions?canvas=receipt&id=notafile');
 
-		const panel = page.getByRole('heading', { name: 'Check this receipt' });
+		const panel = page.getByRole('heading', { name: 'Receipt', exact: true });
 		await expect(panel).toBeVisible();
 
 		await actUntil(

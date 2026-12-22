@@ -26,30 +26,40 @@
 // platform is replaced by one that hands back a fixture file.
 
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:decimal/decimal.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:oewang/app.dart';
+import 'package:oewang/components/molecules/list_row.dart';
 import 'package:oewang/components/organisms/auth/auth_onboarding_screen.dart';
 import 'package:oewang/components/organisms/auth/auth_register_screen.dart';
 import 'package:oewang/components/organisms/chat/chat_artifact_card.dart';
 import 'package:oewang/components/organisms/chat/chat_screen.dart';
 import 'package:oewang/components/organisms/chat/chat_sessions_screen.dart';
+import 'package:oewang/components/organisms/chat/chat_view_model.dart';
+import 'package:oewang/components/organisms/settings/settings_screen.dart';
 import 'package:oewang/components/organisms/transactions/transactions_form_screen.dart';
 import 'package:oewang/components/organisms/vault/vault_screen.dart';
 import 'package:oewang/config/dependencies.dart';
 import 'package:oewang/config/env.dart';
 import 'package:oewang/core/result/app_error.dart';
 import 'package:oewang/core/result/result.dart';
+import 'package:oewang/data/repositories/transactions_repository.dart';
 import 'package:oewang/data/services/push/push_messaging.dart';
 import 'package:oewang/data/services/storage/preferences_service.dart';
 import 'package:oewang/data/services/storage/secure_storage_service.dart';
 import 'package:oewang/domain/models/category.dart';
+import 'package:oewang/domain/models/chat.dart';
+import 'package:oewang/domain/models/transaction.dart';
 import 'package:oewang/domain/models/wallet.dart';
 
 const _fixtures = String.fromEnvironment('FIXTURES');
@@ -102,6 +112,51 @@ class _FixturePicker extends ImagePickerPlatform {
   }) async => XFile(next.removeAt(0));
 }
 
+/// A file on disk, as the document picker hands one back.
+final class _DiskFile extends PlatformFile {
+  _DiskFile(this.file);
+
+  final File file;
+
+  @override
+  String get name => file.uri.pathSegments.last;
+  @override
+  Uri get uri => file.uri;
+  @override
+  XFile get xFile => XFile(file.path);
+  @override
+  int? lengthSync() => file.lengthSync();
+  @override
+  Future<int?> length() async => file.length();
+  @override
+  Future<Uint8List> readAsBytes() => file.readAsBytes();
+  @override
+  Stream<Uint8List> readAsByteStream() =>
+      file.openRead().map(Uint8List.fromList);
+}
+
+/// Hands back the next queued file instead of opening the Files app.
+class _FixtureDocuments extends FilePickerPlatform {
+  final next = <String>[];
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    // The platform interface's own signature.
+    // ignore: inference_failure_on_function_return_type
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => _DiskFile(File(next.removeAt(0)));
+}
+
 void main() {
   // Pushing the action sheet from inside a long press makes the Navigator
   // cancel the held pointer. That cancel is a device event, which the live
@@ -149,7 +204,20 @@ void main() {
   /// Opens a row of the More tab, scrolling to it first.
   Future<void> openFromMore(WidgetTester tester, String title) async {
     await tester.tap(find.text('More').last);
-    await waitFor(tester, find.text('Assistant'));
+    await waitFor(tester, find.text('Settings'));
+    // The row may sit off screen, where the lazy list has not built it, and
+    // the list keeps its scroll between visits.
+    final list = find
+        .descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    // Back to the top, then down to the row.
+    await tester.drag(list, const Offset(0, 3000));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.scrollUntilVisible(find.text(title), 200, scrollable: list);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text(title).last);
     await tester.pump(const Duration(milliseconds: 600));
   }
@@ -163,6 +231,19 @@ void main() {
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 250));
     }
+  }
+
+  /// Types into the open dialog's field. On iOS it is a CupertinoTextField,
+  /// which a TextField finder misses and so types into the screen behind.
+  Future<void> fillDialog(WidgetTester tester, String text) async {
+    final field = find.descendant(
+      of: find.byWidgetPredicate(
+        (w) => w is CupertinoAlertDialog || w is AlertDialog,
+      ),
+      matching: find.byType(EditableText),
+    );
+    await waitFor(tester, field);
+    await tester.enterText(field.first, text);
   }
 
   Future<void> back(WidgetTester tester) async {
@@ -181,6 +262,8 @@ void main() {
     );
     final picker = _FixturePicker();
     ImagePickerPlatform.instance = picker;
+    final documents = _FixtureDocuments();
+    FilePickerPlatform.instance = documents;
 
     await Firebase.initializeApp();
     await SecureStorageService().clear();
@@ -306,7 +389,24 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tapText(tester, 'Save');
       await waitGone(tester, form);
-      await waitFor(tester, find.textContaining('60.000'));
+      // The receipt is dated by its paper, often last month, while the list
+      // opens on this one: read the save back from the API instead.
+      final now = DateTime.now();
+      final saved = await container
+          .read(transactionsRepositoryProvider)
+          .list(
+            TransactionsListQuery(
+              from: now.subtract(const Duration(days: 90)),
+              to: now,
+            ),
+          );
+      expect(
+        (saved as Success<List<Transaction>, AppError>).value.any(
+          (t) => t.amount.amount == Decimal.fromInt(60000),
+        ),
+        isTrue,
+        reason: 'the receipt transaction was not saved',
+      );
       await shot(tester, '02-receipt-saved');
     }
 
@@ -336,8 +436,7 @@ void main() {
     await waitFor(tester, find.byTooltip('Rename'));
     await shot(tester, '04-vault-sheet');
     await tester.tap(find.byTooltip('Rename'));
-    await waitFor(tester, find.text('Rename'));
-    await tester.enterText(find.byType(TextField).last, 'vault-renamed.jpg');
+    await fillDialog(tester, 'vault-renamed.jpg');
     await tapText(tester, 'Save');
     await waitFor(tester, find.text('vault-renamed.jpg'));
     await shot(tester, '05-vault-renamed');
@@ -401,15 +500,14 @@ void main() {
     final sessions = find.byType(ChatSessionsScreen);
     await waitFor(
       tester,
-      find.descendant(of: sessions, matching: find.byType(ListTile)),
+      find.descendant(of: sessions, matching: find.byType(ListRow)),
     );
     await tester.longPress(
-      find.descendant(of: sessions, matching: find.byType(ListTile)).first,
+      find.descendant(of: sessions, matching: find.byType(ListRow)).first,
     );
     await waitFor(tester, find.text('Rename'));
     await tester.tap(find.text('Rename').last);
-    await waitFor(tester, find.byType(TextField));
-    await tester.enterText(find.byType(TextField).last, 'M4 spending');
+    await fillDialog(tester, 'M4 spending');
     await tapText(tester, 'Save');
     await waitFor(
       tester,
@@ -426,5 +524,105 @@ void main() {
       find.descendant(of: sessions, matching: find.text('M4 spending')),
     );
     await shot(tester, '09-chat-deleted');
+
+    // 6. MOB-8 parity (OEW-150, OEW-156): an empty chat's suggestions, an
+    // answer drawn as Markdown, a PDF through the vault, and a photo with no
+    // words that shows the reader's status and then the saved table.
+    await tester.tap(find.byTooltip('New chat'));
+    await waitFor(tester, find.byType(ChatScreen));
+    await waitFor(tester, find.text(chatSuggestions.first));
+    await shot(tester, '10-chat-suggestions');
+
+    ChatViewModel chatVm() => container.read(
+      chatVmProvider(
+        tester.widget<ChatScreen>(find.byType(ChatScreen)).sessionId,
+      ),
+    );
+    Future<void> ask(String words) async {
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(ChatScreen),
+          matching: find.byType(TextField),
+        ),
+        words,
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump(const Duration(milliseconds: 500));
+      final end = DateTime.now().add(const Duration(seconds: 120));
+      var seen = false;
+      while (DateTime.now().isBefore(end)) {
+        await tester.pump(const Duration(milliseconds: 200));
+        final turn = chatVm().turn;
+        if (turn.isActive) seen = true;
+        if (seen && !turn.isActive) break;
+      }
+      expect(chatVm().turn.errorCode, isNull, reason: 'the turn failed');
+    }
+
+    await ask(
+      'Reply with exactly this Markdown and nothing else: '
+      'a line "**Groceries** first", then a list "- apples" and "- bread".',
+    );
+    await waitFor(tester, find.byType(MarkdownBody));
+    final drawn = tester
+        .widgetList<RichText>(
+          find.descendant(
+            of: find.byType(MarkdownBody),
+            matching: find.byType(RichText),
+          ),
+        )
+        .map((t) => t.text.toPlainText())
+        .join(' | ');
+    _out('M4_MARKDOWN $drawn');
+    expect(drawn, contains('Groceries'));
+    expect(drawn, isNot(contains('**')), reason: 'bold drawn as raw stars');
+    await shot(tester, '11-chat-markdown');
+
+    documents.next.add('$_fixtures/statement.pdf');
+    await tester.tap(find.byTooltip('Attach a photo or PDF'));
+    await waitFor(tester, find.text('Choose a PDF'));
+    await tester.tap(find.text('Choose a PDF'));
+    await waitFor(
+      tester,
+      find.widgetWithText(InputChip, 'statement.pdf'),
+      timeout: const Duration(seconds: 40),
+    );
+    await shot(tester, '12-chat-pdf-attached');
+    await ask('Reply with the single word: received');
+    final sent = chatVm().messages.lastWhere((m) => m.role == ChatRole.user);
+    _out('M4_PDF files=${sent.files}');
+    expect(
+      sent.files,
+      isNotEmpty,
+      reason: 'the PDF did not go with the message',
+    );
+
+    picker.next.add('$_fixtures/receipt.jpg');
+    await tester.tap(find.byTooltip('Attach a photo or PDF'));
+    await waitFor(tester, find.text('Choose from gallery'));
+    await tester.tap(find.text('Choose from gallery'));
+    await waitFor(
+      tester,
+      find.byType(InputChip),
+      timeout: const Duration(seconds: 40),
+    );
+    await tester.tap(find.byTooltip('Send'));
+    await waitFor(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            (w.data?.startsWith('Reading and saving the receipt') ?? false),
+      ),
+      timeout: const Duration(seconds: 30),
+    );
+    await shot(tester, '13-chat-receipt-reading');
+    await waitFor(
+      tester,
+      find.text('Saved 1 transaction'),
+      timeout: const Duration(seconds: 180),
+    );
+    await shot(tester, '14-chat-receipt-saved');
   });
 }

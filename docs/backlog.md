@@ -989,7 +989,7 @@ Requirements: DEBT-16, MOB-10
 - [x] Debt, payment and contact writes queue offline with client ids and `If-Match`; a queued payment's wallet delta joins the balance estimate
 - [x] A replay refused by the API (for example `PAYMENT_EXCEEDS_REMAINING`) is marked failed and shown in the sync banner; a `STALE` edit offers discard or apply anyway
 - [x] `fvm flutter analyze` and `fvm flutter test` pass
-- [ ] Verified on a device: pay offline, reconnect, the payment lands once and the balance matches the API
+- [ ] Verified on a device: pay offline, reconnect, the payment lands once and the balance matches the API (on the simulator it does: `m7_debts_offline_flow_test.dart`, 2026-12-22; a phone is still to do)
 
 ## M15. Category per item
 
@@ -1048,7 +1048,7 @@ Requirements: MOB-11
 - [x] Category picker per item; "+N" on a row
 - [ ] The matched portion under a category filter (the row renders `matched_amount`; no mobile screen filters by category yet)
 - [x] An item's category change queues offline (`PUT` of the whole item; the item routes take no `If-Match`)
-- [ ] Item creates with client ids (needs `POST …/items` to take an `id`; no mobile screen adds an item)
+- [x] Item creates with client ids: `POST …/items` takes an `id`, and the transaction form adds an item offline that replays under that id (OEW-157, the M6 device flow)
 - [x] The transaction form lists the items with name, amount and category; a viewer sees them read-only (MOB-5)
 - [x] `fvm flutter analyze` and `fvm flutter test` pass
 - [ ] Verified on a device
