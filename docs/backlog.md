@@ -872,7 +872,7 @@ Requirements: MCP-9
 - [x] Discovery metadata, dynamic client registration, consent page with the workspace choice, PKCE S256, single-use codes, rotating refresh tokens with replay revoking the grant (Rust tests)
 - [x] Connected apps listed and disconnectable in Account → MCP; MCP in the avatar menu
 - [x] Verified locally end to end: discovery, registration (a foreign http redirect refused), consent limited to one workspace, a wrong verifier spends the code, the right one yields tokens that see only that workspace, refresh rotation, replay revoking, Disconnect
-- [ ] Verify with claude.ai and ChatGPT connectors against production
+- [x] Verify with claude.ai and ChatGPT connectors against production (2026-12-22, by the owner on production)
 
 ### US-062: Sign up without a workspace, and passkeys
 Requirements: WS-5, WS-7, AUTH-14
@@ -882,9 +882,9 @@ Requirements: WS-5, WS-7, AUTH-14
 - [x] `/workspace-create` in the old onboarding look: name and base currency, sign out above
 - [x] Passkeys added and removed in Account, Security; "Sign in with a passkey" on the login page (Rust tests cover ceremonies, ownership and removal)
 - [x] Verified locally through the app's routes: sign up, check page, create workspace, overview, sign in again
-- [ ] Verify a real passkey registration and sign-in in a browser
+- [x] Verify a real passkey registration and sign-in in a browser (2026-12-22, by the owner on production)
   - 2026-11-23: `e2e/passkey.spec.ts` passes with Chromium's virtual WebAuthn authenticator (add, sign in with no password, last used, remove, a removed passkey refused). Left open for one sign-in with Touch ID, which a virtual authenticator cannot stand in for
-- [ ] Verify in production after deploy (`APP_URL` is the relying party)
+- [x] Verify in production after deploy (`APP_URL` is the relying party) (2026-12-22, by the owner on production)
 
 ### US-063: Mobile foundation and online transactions (OEW-085)
 Requirements: MOB-1, MOB-2, MOB-3, MOB-4, MOB-5
