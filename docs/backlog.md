@@ -605,7 +605,7 @@ Requirements: TG-5, TG-6, TG-7, AI-2, AI-11
 - [x] Category buttons recategorise and rewrite the message; Delete asks once more, then soft-deletes. Every tap re-reads the link, the sender and the role, and looks the ids up in the link's workspace
 - [x] A member sees a refusal and nothing is saved
 - [x] Unit tests for the reply format, the button data, and categorize (pytest)
-- [ ] Verify with a real receipt: the transaction, its items and its attachment in the web app, and the totals equal to the dashboard's
+- [x] Verify with a real receipt: the transaction, its items and its attachment in the web app, and the totals equal to the dashboard's (2026-12-22, by the owner on production)
 
 Note (2026-11-23): TG-5 end to end in `telegram/update_tests.rs`: a photo update through the vault, a stub AI service over real OWE1, and `create_with_items` gives an expense with items, category, `source = 'telegram'` and the photo attached; no total saves nothing; an unreachable reader queues a `receipt_jobs` row.
 
